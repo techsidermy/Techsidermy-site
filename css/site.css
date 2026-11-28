@@ -76,6 +76,15 @@ body::before {
 .pin[aria-current="page"] { color: var(--ink); }
 .pin[aria-current="page"]::before { background: var(--accent); border-color: var(--ink); }
 .pin--cta { color: var(--ink); }
+/* desktop: quiet the header. no running trace, lighter pads; the active page keeps its orange pad */
+@media (min-width: 821px) {
+  .bus { gap: clamp(14px, 2.4vw, 34px); }
+  .bus::before { display: none; }
+  .pin { padding: 6px 4px; background: none; letter-spacing: .16em; color: var(--ink-2); }
+  .pin::before { width: 7px; height: 7px; border-width: 1px; border-color: var(--trace); background: none; }
+  .pin:hover::before { border-color: var(--ink-2); }
+  .pin[aria-current="page"]::before { border-color: var(--accent); background: var(--accent); }
+}
 .head-rule { height: 1px; background: var(--rule); }
 
 /* route trace: draws across the top on page change */

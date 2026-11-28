@@ -7,9 +7,12 @@
   const page = document.body.dataset.page;
 
   /* ---------- shared header + footer ---------- */
+  /* Blog stays out of the live menu until it launches; it still shows on blog pages themselves */
+  const BLOG_LIVE = false;
   const NAV = [
     ['index.html', 'Index', 'home'],
     ['archive.html', 'Archive', 'archive'],
+    ['last-seen-virtual-boy.html', 'Blog', 'lastseen'],
     ['submit.html', 'Submit', 'submit'],
     ['practice.html', 'Practice', 'practice'],
     ['status.html', 'Status', 'status']
@@ -22,7 +25,7 @@
         <a href="index.html" class="wordmark" aria-label="Techsidermy Lab, home"><b>TECHSIDERMY</b><i>LAB</i></a>
         <button class="menu-btn" aria-expanded="false" aria-controls="bus">Menu</button>
         <nav class="bus" id="bus" aria-label="Primary">
-          ${NAV.map(([href, label, key]) => `<a class="pin" href="${href}" ${key === page ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+          ${NAV.filter(([, , key]) => key !== 'lastseen' || BLOG_LIVE || page === 'lastseen').map(([href, label, key]) => `<a class="pin" href="${href}" ${key === page ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
         </nav>
       </div>
       <div class="head-rule"></div>`;
