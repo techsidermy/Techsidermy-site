@@ -14,7 +14,7 @@
 
   /* what the carousel shows, in order */
   const SHOW = [
-    { num: '0001', img: 'assets/img/0001-plate-real.webp', view: 'Mounted plate', w: 1540, h: 1960 },
+    { num: '0001', img: 'assets/img/0001-plate-clips.webp', view: 'Mounted plate' },
     { num: '0002', img: 'assets/img/0002-blueprint.webp', view: 'Blueprint' },
     { num: '0001', img: 'assets/img/0001-blueprint.webp', view: 'Blueprint' },
     { commission: true }
