@@ -1,7 +1,8 @@
 /* ==========================================================================
    TECHSIDERMY LAB: command center (/lab)
-   Pages (by link): /lab (overview) · #week · #blog · #submissions · #bench ·
-                    #due · #archive · #inventory · #books · #parts
+   Sections (sidebar): Today · Calendar (week/month) · Content (board/schedule) ·
+   Pipeline (board/due) · Supplies (inventory/parts) · Money (books/archive).
+   Old links (#bench, #blog, #week…) still land in the right section.
    Preview builds (not techsidermy.store) can open /lab?demo with sample data.
    Data lives in Supabase. Row level security only lets lab admins in,
    so this page holds no secrets of its own.
@@ -63,6 +64,7 @@
   function show(session) {
     $('#gate').hidden = !!session; $('#app').hidden = !session; $('#signout').hidden = !session;
     if (!session) setTimeout(() => $('#login-user').focus(), 30);
+    state.session = session;
     if (session && !booted) { booted = true; loadAll(); }
   }
   function fail(error) {
@@ -152,79 +154,160 @@
     return String((nums.length ? Math.max(...nums) : 0) + 1).padStart(4, '0');
   }
 
-  /* ---------- pages + nav ---------- */
-  const PAGES = [
-    ['overview',    'Overview',    () => ''],
-    ['week',        'Week',        () => weekOpen().length, 'to do'],
-    ['blog',        'Blog',        () => state.posts.filter((x) => x.publish_on && x.status !== 'published' && daysFrom(x.publish_on) >= 0 && daysFrom(x.publish_on) <= 91).length, 'next 3 mo'],
-    ['submissions', 'Submissions', () => submissions().length, 'to review'],
-    ['bench',       'Bench',       () => onBench().length, 'in progress'],
-    ['due',         'Due',         () => dueWeek().length, 'this week'],
-    ['archive',     'Archive',     () => archive().filter((x) => x.sale_status === 'available').length, 'for sale'],
-    ['inventory',   'Inventory',   () => lowStock().length, 'low'],
-    ['books',       'Books',       () => money(books().outstanding), 'unpaid'],
-    ['parts',       'Parts',       () => `${state.parts.filter((x) => x.bought).length}/${state.parts.length}`, 'bought']
+  /* ---------- sections + sidebar ---------- */
+  const SECTIONS = [
+    ['today',    'Today',    () => todayItems().length,  () => todayItems().some((x) => x.hot)],
+    ['calendar', 'Calendar', () => weekOpen().length,    () => overdueSteps().length > 0],
+    ['content',  'Content',  () => state.posts.filter((x) => x.status !== 'published' && x.status !== 'idea').length, () => false],
+    ['pipeline', 'Pipeline', () => submissions().length + onBench().length, () => submissions().length > 0 || dated().some((x) => daysFrom(x.due_on) < 0)],
+    ['supplies', 'Supplies', () => lowStock().length || '', () => lowStock().length > 0],
+    ['money',    'Money',    () => owedTotal() ? money(owedTotal()) : '', () => false]
   ];
-  const ALERT = { week: () => overdueSteps().length > 0, submissions: () => submissions().length > 0, due: () => dueWeek().length > 0, inventory: () => lowStock().length > 0 };
-  const route = () => { const h = location.hash.replace('#', ''); return PAGES.some((p) => p[0] === h) ? h : 'overview'; };
+  const SUBS = {
+    calendar: [['week', 'Week'], ['month', 'Month']],
+    content:  [['board', 'Board'], ['schedule', '13 weeks']],
+    pipeline: [['board', 'Board'], ['due', 'Due dates']],
+    supplies: [['inventory', 'Inventory'], ['parts', 'Parts list']],
+    money:    [['books', 'Books'], ['archive', 'Archive pricing']]
+  };
+  const ALIAS = { overview: 'today', week: 'calendar/week', blog: 'content/schedule', submissions: 'pipeline', bench: 'pipeline', due: 'pipeline/due',
+                  inventory: 'supplies/inventory', parts: 'supplies/parts', books: 'money/books', archive: 'money/archive' };
+  const owedTotal = () => unpaid().reduce((a, x) => a + owedOn(x), 0);
+  const route = () => {
+    let h = location.hash.replace('#', ''); h = ALIAS[h] || h;
+    const [sec, sub] = h.split('/');
+    if (!SECTIONS.some((x) => x[0] === sec)) return { sec: 'today', sub: '' };
+    return { sec, sub: SUBS[sec] && SUBS[sec].some((x) => x[0] === sub) ? sub : (SUBS[sec] ? SUBS[sec][0][0] : '') };
+  };
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
   function nav() {
-    const cur = route();
-    $('#lab-nav').innerHTML = PAGES.map(([key, label, num, unit]) => {
-      const n = num();
-      return `<a href="${key === 'overview' ? '#' : '#' + key}" class="nav-btn${ALERT[key] && ALERT[key]() ? ' hot' : ''}" ${key === cur ? 'aria-current="page"' : ''}>
-        <span class="nav-label">${label}</span>${n !== '' ? `<span class="nav-num">${n}</span><span class="nav-unit">${unit}</span>` : '<span class="nav-num nav-home">■</span><span class="nav-unit">today</span>'}</a>`;
-    }).join('');
-    $$('#lab-nav a[href="#"]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); history.pushState('', '', location.pathname + location.search); render(); }));
+    const { sec } = route();
+    $('#lab-nav').innerHTML = `<div class="side-list">${SECTIONS.map(([key, label, num, hot]) => { const n = num();
+      return `<a href="#${key}" class="side-btn${hot() ? ' hot' : ''}" ${key === sec ? 'aria-current="page"' : ''}><span class="side-pad"></span><span class="side-label">${label}</span>${n !== '' && n !== 0 ? `<span class="side-num">${n}</span>` : ''}</a>`; }).join('')}</div>
+      <div class="side-new"><button type="button" class="btn btn--sm side-new-btn" id="new-btn" aria-expanded="false">New</button>
+        <div class="new-menu" id="new-menu" hidden>${NEW.map(([k, l]) => `<button type="button" data-new="${k}">${l}</button>`).join('')}</div></div>`;
+    const btn = $('#new-btn'), menu = $('#new-menu');
+    btn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
+    $$('[data-new]', menu).forEach((b) => b.addEventListener('click', () => { menu.hidden = true; NEW.find((x) => x[0] === b.dataset.new)[2](); }));
+  }
+  document.addEventListener('click', () => { const m = $('#new-menu'); if (m && !m.hidden) { m.hidden = true; $('#new-btn').setAttribute('aria-expanded', 'false'); } });
+  const NEW = [
+    ['task', 'Task', () => editTask(null)],
+    ['file', 'Blog File', () => editPost(null, { publish_on: nextOpenWeek() })],
+    ['sub', 'Submission', () => edit(null, { stage: 'submitted', submitted_on: today() })],
+    ['piece', 'Archive piece', () => edit(null, { kind: 'archive', stage: 'received', sale_status: 'not_listed', edition: '1 of 1', num: nextNum() })],
+    ['supply', 'Supply item', () => editInv(null)],
+    ['note', 'Note or to-buy', () => drawer('Add a note', NOTE_FIELDS, { kind: 'note' }, 'lab_notes', null)]
+  ];
+  const NOTE_FIELDS = [['kind', 'Type', 'select', { options: [['note', 'Note to self'], ['buy', 'To buy']] }], ['body', 'Note', 'textarea']];
+
+  function subnav() {
+    const { sec, sub } = route(), opts = SUBS[sec];
+    $('#subnav').innerHTML = opts ? `<div class="seg" role="tablist">${opts.map(([k, l]) => `<a href="#${sec}/${k}" role="tab" ${k === sub ? 'aria-selected="true"' : 'aria-selected="false"'}>${l}</a>`).join('')}</div>` : '';
+    $('#subnav').hidden = !opts;
   }
 
   function render() {
     if (!state.loaded) return;
-    nav();
-    const page = route();
-    ({ overview: () => { overview(); bindJot(); }, week: pageWeek, blog: pageBlog, submissions: pageSubmissions, bench: pageBench, due: pageDue, archive: pageArchive, inventory: pageInventory, books: pageBooks, parts: pageParts })[page]();
+    nav(); subnav();
+    const { sec, sub } = route();
+    document.body.dataset.sec = sec;
+    ({
+      today: () => { pageToday(); bindJot(); },
+      calendar: () => sub === 'month' ? pageMonth() : pageWeek(),
+      content: () => sub === 'schedule' ? pageBlog() : pageBoard(),
+      pipeline: () => sub === 'due' ? pageDue() : pagePipeline(),
+      supplies: () => sub === 'parts' ? pageParts() : pageInventory(),
+      money: () => sub === 'archive' ? pageArchive() : pageBooks()
+    })[sec]();
     bindCommon();
+  }
+  function toast(msg) {
+    const t = $('#toast'); if (!t) return;
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3800);
+  }
+  /* drag a card onto a column; phones use the buttons on each card instead */
+  function dnd(onDrop) {
+    $$('#view [draggable="true"]').forEach((c) => {
+      c.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
+      c.addEventListener('dragend', () => c.classList.remove('dragging'));
+    });
+    $$('#view [data-col]').forEach((col) => {
+      col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('over'); });
+      col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+      col.addEventListener('drop', (e) => { e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) onDrop(id, col.dataset.col); });
+    });
   }
   const head = (eyebrow, title, right = '') => `<div class="block-head">
     <div><span class="label">${eyebrow}</span><h1 class="h2 mt-1">${title}<span class="dot">.</span></h1></div>${right}</div>`;
 
-  /* ---------- OVERVIEW: money, today, stock, bench at a glance ---------- */
-  function overview() {
-    const b = books(), low = lowStock(), Q = submissions(), B = onBench();
-    const todo = todayList();
+  /* ---------- TODAY: one list of everything that needs you, the week at a glance ---------- */
+  function todayItems() {
+    const T = today(), out = [];
+    overdueSteps().forEach((t) => out.push({ type: 'content', hot: true, title: t.label, sub: `File ${fileNo(t.post)} · ${esc(t.post.device || t.post.title)} · ${plural(-daysFrom(t.date), 'day')} behind`, step: t }));
+    stepsOn(T).filter((t) => !t.done).forEach((t) => out.push({ type: t.step === 'publish' ? 'publish' : 'content', hot: t.step === 'publish', title: t.label, sub: `File ${fileNo(t.post)} · ${esc(t.post.device || t.post.title)}`, step: t }));
+    state.tasks.filter((x) => !x.done && x.due_on <= T).forEach((x) => out.push({ type: 'task', hot: x.due_on < T, title: esc(x.title), sub: x.due_on < T ? `${plural(-daysFrom(x.due_on), 'day')} late` : TASK_KIND[x.kind] || 'Task', task: x }));
+    unreadSpecimens().forEach((x) => out.push({ type: 'intake', hot: true, title: `Reply to ${esc(x.customer_name || 'client')}`, sub: `${esc(x.device)} · ${plural(unreadFor(x.id).length, 'new message')}`, edit: x.id }));
+    const Q = submissions();
+    if (Q.length) out.push({ type: 'intake', hot: true, title: `Review ${plural(Q.length, 'submission')}`, sub: `oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#pipeline' });
+    dated().forEach((x) => { const d = daysFrom(x.due_on), name = (x.num ? 'Nº ' + esc(x.num) + ' ' : '') + esc(x.device);
+      if (d < 0) out.push({ type: 'bench', hot: true, title: `${name} is late`, sub: `${plural(-d, 'day')} · ${LABEL[x.stage]}`, edit: x.id });
+      else if (d <= 3) out.push({ type: 'bench', hot: d <= 1, title: `${name} due ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'}`, sub: LABEL[x.stage], edit: x.id }); });
+    unpaid().forEach((x) => out.push({ type: 'intake', hot: true, title: 'Collect payment', sub: `${esc(x.device)} · ${money(owedOn(x))}`, edit: x.id }));
+    state.specimens.filter((x) => x.stage === 'awaiting_device' && x.accepted_on && daysFrom(x.accepted_on) <= -14)
+      .forEach((x) => out.push({ type: 'intake', title: `Nudge ${esc(x.customer_name || 'client')} to ship`, sub: `${esc(x.device)} · accepted ${ago(x.accepted_on)}`, edit: x.id }));
+    lowStock().forEach((x) => out.push({ type: 'supply', title: `Reorder ${esc(x.item)}`, sub: `${Number(x.qty)} ${esc(x.unit)} left`, href: '#supplies' }));
+    return out;
+  }
+  function itemRow(it) {
+    const box = it.step ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-step="${it.step.post.id}:${it.step.step}" aria-label="Mark ${esc(it.title)} done">`
+      : it.task ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-task="${it.task.id}" aria-label="Mark ${esc(it.title)} done">`
+      : '<span class="wk-pad"></span>';
+    const open = it.step ? `data-post="${it.step.post.id}"` : it.task ? `data-task-edit="${it.task.id}"` : it.edit ? `data-edit="${it.edit}"` : it.href ? `data-href="${it.href}"` : '';
+    const pub = it.step && it.step.step === 'publish' && !it.done ? `<button type="button" class="pub-btn" data-publish="${it.step.post.id}">Publish</button>` : '';
+    return `<li class="wk-item t-${it.type}${it.done ? ' done' : ''}${it.hot ? ' hot' : ''}${it.step && it.step.current ? ' now' : ''}">${box}
+      <button type="button" class="wk-open" ${open}><span class="wk-t">${it.title}</span><span class="wk-s">${it.sub}</span></button>${pub}</li>`;
+  }
+  function bindItems() {
+    bindContent();
+    $$('#view [data-task-edit]').forEach((b) => b.addEventListener('click', () => editTask(b.dataset.taskEdit)));
+    $$('#view [data-task]').forEach((c) => c.addEventListener('change', () => save('lab_tasks', c.dataset.task, { done: c.checked })));
+    $$('#view [data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
+    $$('#view [data-publish]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); publishPost(b.dataset.publish); }));
+  }
+  function pageToday() {
+    const items = todayItems(), b = books();
+    const sun = mondayOf(today()), days = Array.from({ length: 7 }, (_, i) => addDays(sun, i));
+    const next = state.posts.filter((x) => x.publish_on && x.status !== 'published' && x.publish_on >= today()).sort((a, c) => a.publish_on.localeCompare(c.publish_on)).slice(0, 4);
     $('#view').innerHTML = `
-      ${head(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), 'Overview')}
-
-      <section class="ov-money" aria-label="Money">
-        <div class="ov-big"><span class="label">Received</span><b>${money(b.received)}</b><span class="sub">of ${money(b.booked)} booked</span>
-          <span class="meter" aria-hidden="true"><i style="width:${b.booked ? Math.min(100, (b.received / b.booked) * 100) : 0}%"></i></span></div>
-        <div><span class="label">Awaiting payment</span><b>${money(b.outstanding)}</b><span class="sub">${plural(unpaid().length, 'accepted piece')} not yet paid</span></div>
-        <div><span class="label">Spent</span><b>${money(b.spent)}</b><span class="sub">${money(b.supplies)} supplies · ${money(b.pieceCosts)} on pieces</span></div>
-        <div><span class="label">Net so far</span><b class="${b.net < 0 ? 'neg' : ''}">${money(b.net)}</b><span class="sub">received minus spent</span></div>
-      </section>
-
-      <div class="ov-grid">
-        <section class="ov-panel ov-today" aria-labelledby="ov-today-h">
-          <div class="ov-panel-head"><h2 class="label" id="ov-today-h">Needs you today</h2><span class="label">${todo.length || ''}</span></div>
-          ${todo.length ? `<ol class="todo">${todo.map((t) => `<li class="${t.hot ? 'hot' : ''}">
-              <a href="${t.href}" ${t.edit ? `data-edit="${t.edit}"` : ''}><span class="todo-t">${t.text}</span><span class="todo-s">${t.sub || ''}</span><span class="todo-go">→</span></a></li>`).join('')}</ol>`
-            : '<p class="empty">Nothing urgent. The bench is on schedule.</p>'}
+      ${head(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), 'Today')}
+      <ol class="wkstrip" aria-label="This week">${days.map((d) => { const its = state.contentMissing ? [] : dayItems(d), open = its.filter((x) => !x.done).length, pub = its.some((x) => x.type === 'publish');
+        return `<li><a href="#calendar/week" class="wkstrip-day${d === today() ? ' today' : ''}${d < today() ? ' past' : ''}${pub ? ' pub' : ''}" data-day="${d}">
+          <span class="wkstrip-dow">${dow(d)}</span><span class="wkstrip-date">${dow(d, { day: 'numeric' })}</span>
+          <span class="wkstrip-n">${pub ? 'Goes live' : open ? plural(open, 'item') : 'Clear'}</span></a></li>`; }).join('')}</ol>
+      <div class="td-grid">
+        <section class="td-panel" aria-labelledby="td-h">
+          <div class="ov-panel-head"><h2 class="label" id="td-h">Needs you</h2><span class="label">${items.length || ''}</span></div>
+          ${items.length ? `<ul class="wk-list td-list">${items.map(itemRow).join('')}</ul>` : '<p class="empty">All clear. Nothing is due or waiting on you.</p>'}
+          <button type="button" class="lab-link" id="td-add">+ Add a task for today</button>
         </section>
-
-        <section class="ov-panel" aria-labelledby="ov-inv-h">
-          <div class="ov-panel-head"><h2 class="label" id="ov-inv-h">Inventory</h2><a class="lab-link" href="#inventory">All ${state.inventory.length} →</a></div>
-          ${state.inventory.length ? `<ul class="ov-inv">${[...state.inventory].sort((x, y) => ratio(x) - ratio(y)).slice(0, 6).map((x) => {
-              const isLow = x.reorder_at != null && Number(x.qty) <= Number(x.reorder_at);
-              const pct = x.reorder_at ? Math.min(100, (Number(x.qty) / (Number(x.reorder_at) * 3)) * 100) : 100;
-              return `<li class="${isLow ? 'low' : ''}"><span class="ov-inv-name">${esc(x.item)}</span>
-                <span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span>
-                <span class="ov-inv-q">${Number(x.qty)} <small>${esc(x.unit)}</small></span></li>`; }).join('')}</ul>`
-            : '<p class="empty">No inventory yet.</p>'}
-          ${low.length ? `<p class="sub">${plural(low.length, 'item')} at or below reorder point.</p>` : ''}
-        </section>
+        <div class="td-side">
+          <section class="td-panel" aria-labelledby="td-next-h">
+            <div class="ov-panel-head"><h2 class="label" id="td-next-h">Next Files</h2><a class="lab-link" href="#content">Board →</a></div>
+            ${next.length ? `<ul class="td-files">${next.map((x) => { const cur = ORDER.indexOf(x.status);
+              return `<li><button type="button" data-post="${x.id}"><span class="td-file-date">${dow(x.publish_on, { month: 'short', day: 'numeric' })}</span>
+                <span class="td-file-main"><b>${esc(x.title)}</b><span class="sub">File ${fileNo(x)} · ${STATUS_LABEL[x.status]}</span></span>
+                <span class="bl-track">${STEPS.map((_, i) => `<i class="${cur > i + 1 ? 'past' : cur === i + 1 ? 'now' : ''}"></i>`).join('')}</span></button></li>`; }).join('')}</ul>`
+              : '<p class="empty">No Files scheduled. Plan one from New.</p>'}
+          </section>
+          <section class="td-panel td-money" aria-labelledby="td-m-h">
+            <div class="ov-panel-head"><h2 class="label" id="td-m-h">Money</h2><a class="lab-link" href="#money">Books →</a></div>
+            <dl><div><dt class="label">Received</dt><dd>${money(b.received)}</dd></div><div><dt class="label">Awaiting</dt><dd>${money(b.outstanding)}</dd></div><div><dt class="label">Net</dt><dd class="${b.net < 0 ? 'neg' : ''}">${money(b.net)}</dd></div></dl>
+          </section>
+        </div>
       </div>
-
       <section class="ov-panel ov-jot" aria-labelledby="ov-buy-h">
         <div class="jot-cols">
           <div class="jot-col">
@@ -254,7 +337,11 @@
           <button class="btn btn--sm" type="submit">Add</button>
         </form>
       </section>`;
+    $('#td-add').addEventListener('click', () => editTask(null));
+    $$('.wkstrip-day').forEach((a) => a.addEventListener('click', () => { weekStart = mondayOf(a.dataset.day); }));
+    bindItems();
   }
+
   /* need to purchase: low stock + unbought parts + anything added by hand */
   const notes = () => state.notes.filter((x) => x.kind === 'note' && !x.done);
   function buyList() {
@@ -327,6 +414,8 @@
     ['publish',  'Publish post + reel',   0, 'Post goes live; reel to Instagram']
   ];
   const STATUS = [['idea', 'Idea'], ...STEPS.map(([k, l]) => [k, l]), ['published', 'Published']];
+  STATUS[STATUS.findIndex((x) => x[0] === 'publish')] = ['publish', 'Scheduled'];
+  STATUS[0] = ['idea', 'Ideas'];
   const STATUS_LABEL = Object.fromEntries(STATUS);
   const ORDER = STATUS.map(([k]) => k);
   const PUBLISH_DOW = 2;   /* Tuesday: the default day new Files are scheduled on */
@@ -382,16 +471,9 @@
     const thisWeek = weekStart === mondayOf(today());
     const range = `${dow(days[0], { month: 'short', day: 'numeric' })} – ${dow(days[6], { month: 'short', day: 'numeric' })}`;
     const live = state.posts.filter((x) => x.publish_on && x.publish_on >= days[0] && x.publish_on <= days[6]);
-    const item = (it) => {
-      const box = it.step ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-step="${it.step.post.id}:${it.step.step}" aria-label="Mark ${esc(it.title)} done">`
-        : it.task ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-task="${it.task.id}" aria-label="Mark ${esc(it.title)} done">`
-        : `<span class="wk-pad"></span>`;
-      const open = it.step ? `data-post="${it.step.post.id}"` : it.task ? `data-task-edit="${it.task.id}"` : it.edit ? `data-edit="${it.edit}"` : it.href ? `data-href="${it.href}"` : '';
-      return `<li class="wk-item t-${it.type}${it.done ? ' done' : ''}${it.step && it.step.current ? ' now' : ''}">${box}
-        <button type="button" class="wk-open" ${open}><span class="wk-t">${it.title}</span><span class="wk-s">${it.sub}</span></button></li>`;
-    };
+    const item = itemRow;
     $('#view').innerHTML = `
-      ${head(thisWeek ? 'This week' : 'Week of ' + dow(days[0], { month: 'long', day: 'numeric' }), 'Week', `<div class="wk-nav">
+      ${head(thisWeek ? 'This week' : 'Week of ' + dow(days[0], { month: 'long', day: 'numeric' }), 'Calendar', `<div class="wk-nav">
         <button class="lab-link" type="button" data-wk="-7">← Prev</button>
         ${thisWeek ? '' : '<button class="lab-link" type="button" data-wk="0">Today</button>'}
         <span class="label">${range}</span>
@@ -408,11 +490,8 @@
         </li>`; }).join('')}</ol>
       <div class="sub wk-key"><span><i class="k k-publish"></i>Publish</span><span><i class="k k-content"></i>Content step</span><span><i class="k k-bench"></i>Bench</span><span><i class="k k-intake"></i>Intake</span><span><i class="k k-task"></i>Your tasks</span><span class="wk-key-note">Steps come from each File's publish date. Tick one to move the File along.</span></div>`;
     $$('[data-wk]').forEach((b) => b.addEventListener('click', () => { const n = Number(b.dataset.wk); weekStart = n ? addDays(weekStart, n) : mondayOf(today()); render(); }));
-    bindContent();
+    bindItems();
     $$('[data-add]').forEach((b) => b.addEventListener('click', () => editTask(null, { due_on: b.dataset.add })));
-    $$('[data-task-edit]').forEach((b) => b.addEventListener('click', () => editTask(b.dataset.taskEdit)));
-    $$('[data-task]').forEach((c) => c.addEventListener('change', () => save('lab_tasks', c.dataset.task, { done: c.checked })));
-    $$('[data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
   }
 
   /* ticking a step moves the File to the step after it; unticking moves it back */
@@ -420,9 +499,10 @@
     $$('[data-step]').forEach((c) => c.addEventListener('change', () => {
       const [id, step] = c.dataset.step.split(':');
       const i = ORDER.indexOf(step);
+      if (c.checked && step === 'publish') return publishPost(id);
       save('blog_posts', id, { status: c.checked ? ORDER[i + 1] : step });
     }));
-    $$('[data-post]').forEach((b) => b.addEventListener('click', () => editPost(b.dataset.post)));
+    $$('#view [data-post]').forEach((b) => b.addEventListener('click', () => editPost(b.dataset.post)));
   }
 
   /* ---------- BLOG: the next 3 months, one File a week ---------- */
@@ -448,7 +528,7 @@
       </button>`;
     };
     $('#view').innerHTML = `
-      ${head('Last Seen · one File a week', 'Blog', '<button class="lab-link" type="button" id="new-post">+ Plan a File</button>')}
+      ${head('Last Seen · one File a week', 'Content', '<button class="lab-link" type="button" id="new-post">+ Plan a File</button>')}
       <section class="bl-sum"><div><span class="label">Next 13 weeks</span><b>${planned}<small>/13</small></b><span class="sub">weeks with a File</span></div>
         <div><span class="label">In production</span><b>${state.posts.filter((x) => x.publish_on && x.status !== 'published' && x.status !== 'idea' && addDays(x.publish_on, -14) <= today()).length}</b><span class="sub">research has started</span></div>
         <div><span class="label">Published</span><b>${state.posts.filter((x) => x.status === 'published').length}</b><span class="sub">Files live</span></div>
@@ -463,7 +543,7 @@
       ${past.length ? `<details class="drawer-sec"><summary><span class="label">Earlier Files · ${past.length}</span></summary><div class="bl-table">${past.map(row).join('')}</div></details>` : ''}`;
     $('#new-post').addEventListener('click', () => editPost(null, { publish_on: nextOpenWeek() }));
     $$('[data-plan]').forEach((b) => b.addEventListener('click', () => editPost(null, { publish_on: b.dataset.plan, status: 'research' })));
-    bindContent();
+    bindItems();
   }
   function nextOpenWeek() {
     let w = mondayOf(today());
@@ -499,6 +579,124 @@
   function editTask(id, defaults = {}) {
     const x = state.tasks.find((t) => t.id === id) || { kind: 'task', due_on: today(), ...defaults };
     drawer(id ? x.title : 'Add to ' + dow(x.due_on, { weekday: 'long', month: 'short', day: 'numeric' }), TASK_FIELDS, x, 'lab_tasks', id);
+  }
+
+
+  /* ---------- CONTENT BOARD: every File as a card, dragged through the steps ---------- */
+  function pageBoard() {
+    if (state.contentMissing) return missingContent('Content');
+    const live = state.posts.filter((x) => x.status === 'published').sort((a, c) => (c.publish_on || '').localeCompare(a.publish_on || ''));
+    const cols = STATUS.map(([k, l]) => [k, l, k === 'published' ? live.slice(0, 4) : state.posts.filter((x) => x.status === k).sort((a, c) => (a.publish_on || '9').localeCompare(c.publish_on || '9'))]);
+    const stepFor = (x) => STEPS.find(([k]) => k === x.status);
+    const cardHtml = (x) => {
+      const st = stepFor(x), due = st && x.publish_on ? addDays(x.publish_on, st[2]) : null, d = due ? daysFrom(due) : null;
+      const chip = x.status === 'published' ? `<span class="tag ok">Live ${x.publish_on ? fmtDate(x.publish_on) : ''}</span>`
+        : x.status === 'publish' ? `<span class="tag">Goes live ${fmtDate(x.publish_on)}</span>`
+        : d == null ? '' : d < 0 ? `<span class="due soon">${plural(-d, 'day')} behind</span>` : `<span class="due${d <= 1 ? ' soon' : ''}">Due ${fmtDate(due)}</span>`;
+      return `<article class="kb-card" draggable="true" data-id="${x.id}">
+        <button type="button" class="kb-open" data-post="${x.id}"><span class="spec-top"><span class="label">File ${fileNo(x)}</span>${x.publish_on ? `<span class="label">${dow(x.publish_on, { month: 'short', day: 'numeric' })}</span>` : ''}</span>
+          <span class="kb-title">${esc(x.title)}</span>${x.device ? `<span class="spec-meta">${esc(x.device)}</span>` : ''}</button>
+        <div class="kb-foot">${chip}${x.status === 'publish' ? `<button type="button" class="pub-btn" data-publish="${x.id}">Publish</button>` : x.status !== 'published' ? `<button type="button" class="kb-next" data-adv="${x.id}" aria-label="Move to next step">→</button>` : ''}</div>
+      </article>`;
+    };
+    $('#view').innerHTML = `
+      ${head('Last Seen Files', 'Content', '<button class="lab-link" type="button" id="new-post">+ Plan a File</button>')}
+      <div class="kb" style="--cols:${cols.length}">${cols.map(([k, l, list]) => `<section class="kb-col${k === 'publish' ? ' kb-sched' : ''}${k === 'published' ? ' kb-live' : ''}" data-col="${k}">
+        <header class="kb-head"><span class="side-pad"></span><span class="label">${l}</span><span class="kb-n">${k === 'published' ? live.length : list.length}</span></header>
+        <div class="kb-cards">${(k === 'research' && list.length > 4 ? list.slice(0, 4) : list).map(cardHtml).join('') || '<p class="kb-empty">Drop here</p>'}
+          ${k === 'research' && list.length > 4 ? `<a class="kb-more" href="#content/schedule">+ ${list.length - 4} queued further out</a>` : ''}
+          ${k === 'published' && live.length > 4 ? `<a class="kb-more" href="#content/schedule">+ ${live.length - 4} earlier</a>` : ''}</div>
+      </section>`).join('')}</div>
+      <p class="sub">Drag a card to move it, or tap → for the next step. Dates for each step come from the publish date.</p>`;
+    $('#new-post').addEventListener('click', () => editPost(null, { publish_on: nextOpenWeek() }));
+    $$('[data-adv]').forEach((b) => b.addEventListener('click', () => { const x = state.posts.find((p) => p.id === b.dataset.adv); const n = ORDER[ORDER.indexOf(x.status) + 1]; n === 'published' ? publishPost(x.id) : save('blog_posts', x.id, { status: n }); }));
+    bindItems();
+    dnd((id, col) => { const x = state.posts.find((p) => p.id === id); if (!x || x.status === col) return; col === 'published' ? publishPost(id) : save('blog_posts', id, { status: col }); });
+  }
+
+  /* Publish: marks the File live, then asks the site to rebuild (once publishing is connected) */
+  async function publishPost(id) {
+    const x = state.posts.find((p) => p.id === id); if (!x) return;
+    const patch = { status: 'published' };
+    if (!x.post_url && x.slug) patch.post_url = 'https://techsidermy.store/' + x.slug;
+    if (!(await save('blog_posts', id, patch))) return;
+    if (cfg.publishUrl && state.session && state.session.access_token) {
+      try {
+        const r = await fetch(cfg.publishUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.session.access_token }, body: JSON.stringify({ id }) });
+        toast(r.ok ? `File ${fileNo(x)} published. The site is rebuilding and will be live in about a minute.` : 'Marked live, but the rebuild didn’t start. Try Publish again.');
+      } catch (e) { toast('Marked live, but the site couldn’t be reached. Try again in a minute.'); }
+    } else toast(DEMO ? `File ${fileNo(x)} published (demo). On the live lab this rebuilds the site.` : `File ${fileNo(x)} marked live. Connect publishing to rebuild the site automatically.`);
+  }
+
+  /* ---------- PIPELINE: commissions and Archive pieces, submission to shipped ---------- */
+  const PIPE = [
+    ['submitted', 'Submitted', ['submitted']],
+    ['accepted', 'Accepted', ['accepted', 'awaiting_device']],
+    ['bench', 'On the bench', ['received', 'dissection', 'plate_ordered', 'mounting']],
+    ['framed', 'Framed', ['framed']],
+    ['shipped', 'Shipped', ['shipped']]
+  ];
+  let pipeFilter = 'all';
+  function pagePipeline() {
+    const pool = state.specimens.filter((x) => pipeFilter === 'all' || (pipeFilter === 'archive' ? isArchive(x) : !isArchive(x)));
+    const done = pool.filter((x) => ['complete', 'declined'].includes(x.stage));
+    const subCard = (x) => `<article class="kb-card" draggable="true" data-id="${x.id}">
+        <button type="button" class="kb-open" data-edit="${x.id}"><span class="spec-top"><span class="label">New · ${ago(x.submitted_on || x.created_at)}</span>${x.frame_size ? `<span class="tag">${esc(x.frame_size)}</span>` : ''}</span>
+          <span class="kb-title">${esc(x.device)}</span><span class="spec-meta">${esc(x.customer_name || '')}${x.price ? ' · ' + money(x.price) : ''}</span>
+          ${x.story ? `<span class="kb-note">“${esc(x.story)}”</span>` : ''}</button>
+        <div class="kb-foot"><button type="button" class="pub-btn" data-accept="${x.id}">Accept</button><button type="button" class="lab-link danger" data-decline="${x.id}">Decline</button></div>
+      </article>`;
+    $('#view').innerHTML = `
+      ${head('Submission to shipped', 'Pipeline', `<div class="chips-row">${[['all', 'All'], ['commission', 'Commissions'], ['archive', 'Archive']].map(([k, l]) => `<button type="button" class="chip" data-pf="${k}" aria-pressed="${pipeFilter === k}">${l}</button>`).join('')}</div>`)}
+      <div class="kb kb-pipe" style="--cols:${PIPE.length}">${PIPE.map(([k, l, stages]) => { const list = pool.filter((x) => stages.includes(x.stage)).sort((a, c) => (a.due_on || '9').localeCompare(c.due_on || '9'));
+        return `<section class="kb-col" data-col="${k}"><header class="kb-head"><span class="side-pad"></span><span class="label">${l}</span><span class="kb-n">${list.length}</span></header>
+          <div class="kb-cards">${list.map((x) => k === 'submitted' ? subCard(x) : card(x).replace('<article class="spec-card">', `<article class="spec-card kb-card" draggable="true" data-id="${x.id}">`)).join('') || '<p class="kb-empty">Drop here</p>'}</div></section>`; }).join('')}</div>
+      <p class="sub">Drag a card to move it, or use the buttons on each card. Accepting gives a piece its Archive number; payment is taken in full on acceptance.</p>
+      ${done.length ? `<details class="drawer-sec"><summary><span class="label">Delivered and declined · ${done.length}</span></summary>
+        <ul class="mini">${done.map((x) => `<li><button type="button" data-edit="${x.id}"><span>${x.num ? 'Nº ' + esc(x.num) + ' · ' : ''}${esc(x.device)}</span><span class="tag${x.stage === 'complete' ? ' ok' : ''}">${LABEL[x.stage]}</span></button></li>`).join('')}</ul></details>` : ''}`;
+    $$('[data-pf]').forEach((b) => b.addEventListener('click', () => { pipeFilter = b.dataset.pf; render(); }));
+    $$('[data-accept]').forEach((b) => b.addEventListener('click', () => { const x = byId(b.dataset.accept); save('specimens', x.id, { stage: 'accepted', accepted_on: today(), num: x.num || nextNum() }); toast(`Accepted. ${x.device} is Nº ${x.num || nextNum()}.`); }));
+    $$('[data-decline]').forEach((b) => twoTap(b, 'Tap again', () => save('specimens', b.dataset.decline, { stage: 'declined' })));
+    $$('[data-paid]').forEach((b) => b.addEventListener('click', () => { const x = byId(b.dataset.paid); save('specimens', x.id, { paid: Number(x.price) }); }));
+    $$('[data-next]').forEach((b) => b.addEventListener('click', () => advance(byId(b.dataset.next), NEXT[byId(b.dataset.next).stage])));
+    dnd((id, col) => {
+      const x = byId(id), target = PIPE.find((p) => p[0] === col);
+      if (!x || !target || target[2].includes(x.stage)) return;
+      if (col === 'accepted' && x.stage === 'submitted') return save('specimens', x.id, { stage: 'accepted', accepted_on: today(), num: x.num || nextNum() });
+      advance(x, target[2][0]);
+    });
+  }
+  function advance(x, stage) {
+    const patch = { stage };
+    if (stage === 'received' && !x.received_on) patch.received_on = today();
+    if (stage === 'shipped' && !x.shipped_on) patch.shipped_on = today();
+    save('specimens', x.id, patch);
+  }
+
+  /* ---------- CALENDAR: month ---------- */
+  let monthStart = null;
+  function pageMonth() {
+    if (state.contentMissing) return missingContent('Calendar');
+    monthStart = monthStart || today().slice(0, 8) + '01';
+    const first = mondayOf(monthStart), m = monthStart.slice(0, 7);
+    const cells = Array.from({ length: 42 }, (_, i) => addDays(first, i));
+    const label = new Date(monthStart + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const shift = (n) => { const d = new Date(monthStart + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 8) + '01'; };
+    $('#view').innerHTML = `
+      ${head('Month', 'Calendar', `<div class="wk-nav"><button class="lab-link" type="button" data-mo="-1">← Prev</button>
+        ${m === today().slice(0, 7) ? '' : '<button class="lab-link" type="button" data-mo="0">Today</button>'}<span class="label">${label}</span>
+        <button class="lab-link" type="button" data-mo="1">Next →</button></div>`)}
+      <div class="mo"><div class="mo-dows">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => `<span>${d}</span>`).join('')}</div>
+        <ol class="mo-grid">${cells.map((d) => { const its = dayItems(d).filter((x) => x.type !== 'intake'), pub = its.filter((x) => x.type === 'publish');
+          return `<li class="mo-day${d.slice(0, 7) !== m ? ' out' : ''}${d === today() ? ' today' : ''}"><button type="button" data-goweek="${d}">
+            <span class="mo-date">${Number(d.slice(8))}</span>
+            ${pub.map((x) => `<span class="mo-ev pub">${x.sub.replace(/^File (\d+) · (.*)$/, 'File $1 live · $2')}</span>`).join('')}
+            ${its.filter((x) => x.type !== 'publish').slice(0, 3).map((x) => `<span class="mo-ev${x.done ? ' done' : ''} t-${x.type}">${x.title}</span>`).join('')}
+            ${its.filter((x) => x.type !== 'publish').length > 3 ? `<span class="mo-more">+${its.filter((x) => x.type !== 'publish').length - 3}</span>` : ''}
+          </button></li>`; }).join('')}</ol></div>
+      <p class="sub">Tap a day to open its week.</p>`;
+    $$('[data-mo]').forEach((b) => b.addEventListener('click', () => { const n = Number(b.dataset.mo); monthStart = n ? shift(n) : today().slice(0, 8) + '01'; render(); }));
+    $$('[data-goweek]').forEach((b) => b.addEventListener('click', () => { weekStart = mondayOf(b.dataset.goweek); location.hash = '#calendar/week'; }));
   }
 
   /* ---------- SUBMISSIONS ---------- */

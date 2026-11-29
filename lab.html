@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/site.css?v=19">
-<link rel="stylesheet" href="css/lab.css?v=4">
+<link rel="stylesheet" href="css/lab.css?v=5">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -48,10 +48,13 @@
   </section>
 
   <!-- signed in -->
-  <section id="app" hidden>
-    <nav class="lab-nav" id="lab-nav" aria-label="Command center"></nav>
-    <p class="lab-error" id="err" role="alert" hidden></p>
-    <div id="view" class="view"></div>
+  <section id="app" class="shell" hidden>
+    <nav class="side" id="lab-nav" aria-label="Command center"></nav>
+    <div class="shell-main">
+      <p class="lab-error" id="err" role="alert" hidden></p>
+      <div id="subnav" class="subnav" hidden></div>
+      <div id="view" class="view"></div>
+    </div>
   </section>
 </main>
 
@@ -66,9 +69,10 @@
     </div>
   </form>
 </aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/lab-config.js?v=2"></script>
-<script src="js/lab.js?v=4"></script>
+<script src="js/lab.js?v=5"></script>
 </body>
 </html>
