@@ -1,7 +1,8 @@
 /* ==========================================================================
    TECHSIDERMY LAB: command center (/lab)
-   Pages (by link): /lab (overview) · #submissions · #bench · #due ·
-                    #inventory · #books · #parts
+   Pages (by link): /lab (overview) · #week · #blog · #submissions · #bench ·
+                    #due · #archive · #inventory · #books · #parts
+   Preview builds (not techsidermy.store) can open /lab?demo with sample data.
    Data lives in Supabase. Row level security only lets lab admins in,
    so this page holds no secrets of its own.
    ========================================================================== */
@@ -28,12 +29,14 @@
                  plate_ordered: 'mounting', mounting: 'framed', framed: 'shipped', shipped: 'complete' };
 
   const cfg = window.LAB_CONFIG || {};
-  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase) { $('#setup').hidden = false; return; }
-  const db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  const DEMO = new URLSearchParams(location.search).has('demo') && !/techsidermy\.(store|shop)$/.test(location.hostname);
+  if (!DEMO && (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase)) { $('#setup').hidden = false; return; }
+  const db = DEMO ? demoDb() : window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
-  const state = { specimens: [], inventory: [], parts: [], notes: [], messages: [], settings: { overhead_monthly: 0, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }, loaded: false };
+  const state = { specimens: [], inventory: [], parts: [], notes: [], messages: [], posts: [], tasks: [], contentMissing: false, settings: { overhead_monthly: 0, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }, loaded: false };
 
   /* ---------- auth: username + password ---------- */
+  if (DEMO) { document.body.classList.add('demo'); }
   $('#login').addEventListener('submit', async (e) => {
     e.preventDefault();
     const user = $('#login-user').value.trim().toLowerCase();
@@ -48,9 +51,12 @@
     msg.textContent = '';
     show(data.session);
   });
-  $('#signout').addEventListener('click', async () => { await db.auth.signOut(); location.hash = ''; location.reload(); });
-  db.auth.onAuthStateChange((_e, session) => show(session));
-  db.auth.getSession().then(({ data }) => show(data.session));
+  $('#signout').addEventListener('click', async () => { if (DEMO) { location.href = location.pathname; return; } await db.auth.signOut(); location.hash = ''; location.reload(); });
+  if (DEMO) setTimeout(() => show({ demo: true }), 0);
+  else {
+    db.auth.onAuthStateChange((_e, session) => show(session));
+    db.auth.getSession().then(({ data }) => show(data.session));
+  }
 
   let booted = false;
   function show(session) {
@@ -68,14 +74,21 @@
     return true;
   }
   async function loadAll() {
-    const [s, i, p, n, st, m] = await Promise.all([
+    const [s, i, p, n, st, m, bp, lt] = await Promise.all([
       db.from('specimens').select('*').order('created_at', { ascending: false }),
       db.from('inventory').select('*').order('category').order('item'),
       db.from('parts').select('*').order('sort'),
       db.from('lab_notes').select('*').order('created_at', { ascending: false }),
       db.from('lab_settings').select('*').eq('id', 1).single(),
-      db.from('specimen_messages').select('*').order('created_at')
+      db.from('specimen_messages').select('*').order('created_at'),
+      db.from('blog_posts').select('*').order('publish_on'),
+      db.from('lab_tasks').select('*').order('due_on')
     ]);
+    /* the content tables arrive with their own migration; until it's run, Week and Blog say so */
+    const missing = (r) => r.error && /does not exist|schema cache|relation/i.test(r.error.message);
+    state.contentMissing = missing(bp) || missing(lt);
+    if (!state.contentMissing && fail(bp.error || lt.error)) return;
+    state.posts = bp.data || []; state.tasks = lt.data || [];
     if (fail(s.error || i.error || p.error || n.error)) return;
     if (st.data) state.settings = st.data;
     if (m.data) state.messages = m.data;
@@ -141,6 +154,8 @@
   /* ---------- pages + nav ---------- */
   const PAGES = [
     ['overview',    'Overview',    () => ''],
+    ['week',        'Week',        () => weekOpen().length, 'to do'],
+    ['blog',        'Blog',        () => state.posts.filter((x) => x.publish_on && x.status !== 'published' && daysFrom(x.publish_on) >= 0 && daysFrom(x.publish_on) <= 91).length, 'next 3 mo'],
     ['submissions', 'Submissions', () => submissions().length, 'to review'],
     ['bench',       'Bench',       () => onBench().length, 'in progress'],
     ['due',         'Due',         () => dueWeek().length, 'this week'],
@@ -149,7 +164,7 @@
     ['books',       'Books',       () => money(books().outstanding), 'unpaid'],
     ['parts',       'Parts',       () => `${state.parts.filter((x) => x.bought).length}/${state.parts.length}`, 'bought']
   ];
-  const ALERT = { submissions: () => submissions().length > 0, due: () => dueWeek().length > 0, inventory: () => lowStock().length > 0 };
+  const ALERT = { week: () => overdueSteps().length > 0, submissions: () => submissions().length > 0, due: () => dueWeek().length > 0, inventory: () => lowStock().length > 0 };
   const route = () => { const h = location.hash.replace('#', ''); return PAGES.some((p) => p[0] === h) ? h : 'overview'; };
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
@@ -167,7 +182,7 @@
     if (!state.loaded) return;
     nav();
     const page = route();
-    ({ overview: () => { overview(); bindJot(); }, submissions: pageSubmissions, bench: pageBench, due: pageDue, archive: pageArchive, inventory: pageInventory, books: pageBooks, parts: pageParts })[page]();
+    ({ overview: () => { overview(); bindJot(); }, week: pageWeek, blog: pageBlog, submissions: pageSubmissions, bench: pageBench, due: pageDue, archive: pageArchive, inventory: pageInventory, books: pageBooks, parts: pageParts })[page]();
     bindCommon();
   }
   const head = (eyebrow, title, right = '') => `<div class="block-head">
@@ -289,7 +304,200 @@
     state.specimens.filter((x) => x.stage === 'awaiting_device' && x.accepted_on && daysFrom(x.accepted_on) <= -14)
       .forEach((x) => out.push({ text: `Nudge ${esc(x.customer_name || 'client')} to ship ${esc(x.device)}`, sub: `accepted ${ago(x.accepted_on)}`, href: '#bench', edit: x.id }));
     lowStock().forEach((x) => out.push({ text: `Reorder ${esc(x.item)}`, sub: `${Number(x.qty)} ${esc(x.unit)} left`, href: '#inventory' }));
+    overdueSteps().forEach((t) => out.push({ text: `${t.label}: ${esc(t.post.title)}`, sub: `File ${fileNo(t.post)} · ${plural(-daysFrom(t.date), 'day')} behind`, href: '#week', hot: true }));
+    stepsOn(today()).filter((t) => !t.done).forEach((t) => out.push({ text: `${t.label}: ${esc(t.post.title)}`, sub: `File ${fileNo(t.post)} · ${t.step === 'publish' ? 'goes live today' : 'due today'}`, href: '#week', hot: t.step === 'publish' }));
+    state.tasks.filter((x) => !x.done && x.due_on <= today()).forEach((x) => out.push({ text: esc(x.title), sub: x.due_on < today() ? `${plural(-daysFrom(x.due_on), 'day')} late` : 'today', href: '#week' }));
     return out;
+  }
+
+
+  /* ==========================================================================
+     CONTENT CALENDAR: Week + Blog
+     Every File has one publish date. The workflow steps hang off it, so the
+     calendar fills itself: research −14 · script −10 · record −7 · edit −5 ·
+     build −3 · publish on the day. A post's status is the step it's on.
+     ========================================================================== */
+  const STEPS = [
+    ['research', 'Research',            -14, 'Deep research: sources, facts, angle'],
+    ['script',   'Write post + VO',     -10, 'Draft the article and the voiceover script'],
+    ['record',   'Record voiceover',     -7, 'Record and clean the VO'],
+    ['edit',     'Edit reel',            -5, 'Animate and cut the reel to the VO'],
+    ['build',    'Build post page',      -3, 'Page, figures, SEO block, schedule'],
+    ['publish',  'Publish post + reel',   0, 'Post goes live; reel to Instagram']
+  ];
+  const STATUS = [['idea', 'Idea'], ...STEPS.map(([k, l]) => [k, l]), ['published', 'Published']];
+  const STATUS_LABEL = Object.fromEntries(STATUS);
+  const ORDER = STATUS.map(([k]) => k);
+  const PUBLISH_DOW = 2;   /* Tuesday: the default day new Files are scheduled on */
+  const addDays = (iso, n) => { const d = new Date(iso.slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const mondayOf = (iso) => { const d = new Date(iso.slice(0, 10) + 'T12:00:00'); return addDays(iso, -d.getDay()); };   /* weeks run Sunday to Saturday */
+  const dow = (iso, o = { weekday: 'short' }) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', o);
+  const fileNo = (x) => x.file_no != null ? String(x.file_no).padStart(2, '0') : '—';
+  const stepDone = (x, key) => x.status !== 'idea' && ORDER.indexOf(x.status) > ORDER.indexOf(key);
+
+  /* every workflow step of every scheduled File, with its date */
+  function allSteps() {
+    const out = [];
+    state.posts.filter((x) => x.publish_on && x.status !== 'idea').forEach((post) => STEPS.forEach(([step, label, off, hint]) =>
+      out.push({ post, step, label, hint, date: addDays(post.publish_on, off), done: stepDone(post, step), current: post.status === step })));
+    return out;
+  }
+  const stepsOn = (iso) => allSteps().filter((t) => t.date === iso);
+  const overdueSteps = () => allSteps().filter((t) => !t.done && t.date < today());
+
+  /* everything that lands on one day: content steps, bench dates, intake, your own tasks */
+  function dayItems(iso) {
+    const items = [];
+    stepsOn(iso).forEach((t) => items.push({ type: t.step === 'publish' ? 'publish' : 'content', done: t.done, title: t.label, sub: `File ${fileNo(t.post)} · ${esc(t.post.device || t.post.title)}`, step: t }));
+    state.specimens.filter((x) => BENCH.includes(x.stage) && x.due_on === iso)
+      .forEach((x) => items.push({ type: 'bench', title: `Due: ${x.num ? 'Nº ' + esc(x.num) + ' ' : ''}${esc(x.device)}`, sub: LABEL[x.stage], edit: x.id }));
+    state.specimens.filter((x) => x.shipped_on === iso).forEach((x) => items.push({ type: 'bench', done: true, title: `Shipped ${esc(x.device)}`, sub: x.tracking ? esc(x.tracking) : 'shipped', edit: x.id }));
+    if (iso === today()) {
+      const Q = submissions();
+      if (Q.length) items.push({ type: 'intake', title: `Review ${plural(Q.length, 'submission')}`, sub: `oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#submissions' });
+      state.specimens.filter((x) => x.stage === 'awaiting_device' && x.accepted_on && daysFrom(x.accepted_on) <= -14)
+        .forEach((x) => items.push({ type: 'intake', title: `Nudge ${esc(x.customer_name || 'client')} to ship`, sub: esc(x.device), edit: x.id }));
+      unpaid().forEach((x) => items.push({ type: 'intake', title: `Collect payment`, sub: `${esc(x.device)} · ${money(owedOn(x))}`, edit: x.id }));
+    }
+    state.tasks.filter((x) => x.due_on === iso).forEach((x) => items.push({ type: 'task', done: x.done, title: esc(x.title), sub: TASK_KIND[x.kind] || 'Task', task: x }));
+    const rank = { publish: 0, content: 1, bench: 2, intake: 3, task: 4 };
+    return items.sort((a, b) => (a.done - b.done) || rank[a.type] - rank[b.type]);
+  }
+  function weekOpen() {
+    const mon = mondayOf(today());
+    const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+    return days.flatMap(dayItems).filter((x) => !x.done && x.type !== 'bench' || x.type === 'bench' && !x.done && x.title.startsWith('Due'));
+  }
+  const TASK_KIND = { task: 'Task', content: 'Content', bench: 'Bench', admin: 'Admin', social: 'Social' };
+
+  /* ---------- WEEK ---------- */
+  let weekStart = null;
+  function pageWeek() {
+    if (state.contentMissing) return missingContent('Week');
+    weekStart = weekStart || mondayOf(today());
+    const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+    const late = overdueSteps();
+    const lateTasks = state.tasks.filter((x) => !x.done && x.due_on < weekStart);
+    const thisWeek = weekStart === mondayOf(today());
+    const range = `${dow(days[0], { month: 'short', day: 'numeric' })} – ${dow(days[6], { month: 'short', day: 'numeric' })}`;
+    const live = state.posts.filter((x) => x.publish_on && x.publish_on >= days[0] && x.publish_on <= days[6]);
+    const item = (it) => {
+      const box = it.step ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-step="${it.step.post.id}:${it.step.step}" aria-label="Mark ${esc(it.title)} done">`
+        : it.task ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-task="${it.task.id}" aria-label="Mark ${esc(it.title)} done">`
+        : `<span class="wk-pad"></span>`;
+      const open = it.step ? `data-post="${it.step.post.id}"` : it.task ? `data-task-edit="${it.task.id}"` : it.edit ? `data-edit="${it.edit}"` : it.href ? `data-href="${it.href}"` : '';
+      return `<li class="wk-item t-${it.type}${it.done ? ' done' : ''}${it.step && it.step.current ? ' now' : ''}">${box}
+        <button type="button" class="wk-open" ${open}><span class="wk-t">${it.title}</span><span class="wk-s">${it.sub}</span></button></li>`;
+    };
+    $('#view').innerHTML = `
+      ${head(thisWeek ? 'This week' : 'Week of ' + dow(days[0], { month: 'long', day: 'numeric' }), 'Week', `<div class="wk-nav">
+        <button class="lab-link" type="button" data-wk="-7">← Prev</button>
+        ${thisWeek ? '' : '<button class="lab-link" type="button" data-wk="0">Today</button>'}
+        <span class="label">${range}</span>
+        <button class="lab-link" type="button" data-wk="7">Next →</button></div>`)}
+      ${live.length ? `<div class="wk-live">${live.map((x) => `<button type="button" data-post="${x.id}"><span class="wk-live-pad"></span><span class="label">Goes live ${dow(x.publish_on, { weekday: 'long' })}</span><b>File ${fileNo(x)} · ${esc(x.title)}</b><span class="tag${x.status === 'published' ? ' ok' : ''}">${STATUS_LABEL[x.status]}</span></button>`).join('')}</div>` : ''}
+      ${thisWeek && (late.length || lateTasks.length) ? `<section class="wk-late"><h2 class="label">Behind · ${late.length + lateTasks.length}</h2><ul class="wk-list">
+        ${late.map((t) => item({ type: 'content', title: `${t.label}`, sub: `File ${fileNo(t.post)} · ${esc(t.post.device || t.post.title)} · was due ${fmtDate(t.date)}`, step: t })).join('')}
+        ${lateTasks.map((x) => item({ type: 'task', title: esc(x.title), sub: `was due ${fmtDate(x.due_on)}`, task: x })).join('')}</ul></section>` : ''}
+      <ol class="wk-grid">${days.map((d) => { const its = dayItems(d);
+        return `<li class="wk-day${d === today() ? ' today' : ''}${d < today() ? ' past' : ''}">
+          <div class="wk-head"><span class="wk-dow">${dow(d)}</span><span class="wk-date">${dow(d, { day: 'numeric' })}</span>${its.filter((x) => !x.done).length ? `<span class="wk-n">${its.filter((x) => !x.done).length}</span>` : ''}</div>
+          ${its.length ? `<ul class="wk-list">${its.map(item).join('')}</ul>` : '<p class="wk-empty">Clear</p>'}
+          <button type="button" class="wk-add" data-add="${d}" aria-label="Add a task on ${dow(d, { weekday: 'long' })}">+</button>
+        </li>`; }).join('')}</ol>
+      <div class="sub wk-key"><span><i class="k k-publish"></i>Publish</span><span><i class="k k-content"></i>Content step</span><span><i class="k k-bench"></i>Bench</span><span><i class="k k-intake"></i>Intake</span><span><i class="k k-task"></i>Your tasks</span><span class="wk-key-note">Steps come from each File's publish date. Tick one to move the File along.</span></div>`;
+    $$('[data-wk]').forEach((b) => b.addEventListener('click', () => { const n = Number(b.dataset.wk); weekStart = n ? addDays(weekStart, n) : mondayOf(today()); render(); }));
+    bindContent();
+    $$('[data-add]').forEach((b) => b.addEventListener('click', () => editTask(null, { due_on: b.dataset.add })));
+    $$('[data-task-edit]').forEach((b) => b.addEventListener('click', () => editTask(b.dataset.taskEdit)));
+    $$('[data-task]').forEach((c) => c.addEventListener('change', () => save('lab_tasks', c.dataset.task, { done: c.checked })));
+    $$('[data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
+  }
+
+  /* ticking a step moves the File to the step after it; unticking moves it back */
+  function bindContent() {
+    $$('[data-step]').forEach((c) => c.addEventListener('change', () => {
+      const [id, step] = c.dataset.step.split(':');
+      const i = ORDER.indexOf(step);
+      save('blog_posts', id, { status: c.checked ? ORDER[i + 1] : step });
+    }));
+    $$('[data-post]').forEach((b) => b.addEventListener('click', () => editPost(b.dataset.post)));
+  }
+
+  /* ---------- BLOG: the next 3 months, one File a week ---------- */
+  function pageBlog() {
+    if (state.contentMissing) return missingContent('Blog');
+    const start = mondayOf(today());
+    const weeks = Array.from({ length: 13 }, (_, i) => addDays(start, i * 7));
+    const end = addDays(start, 13 * 7 - 1);
+    const inRange = state.posts.filter((x) => x.publish_on && x.publish_on >= start && x.publish_on <= end);
+    const past = state.posts.filter((x) => x.publish_on && x.publish_on < start).sort((a, b) => b.publish_on.localeCompare(a.publish_on));
+    const later = state.posts.filter((x) => x.publish_on && x.publish_on > end).sort((a, b) => a.publish_on.localeCompare(b.publish_on));
+    const ideas = state.posts.filter((x) => !x.publish_on || x.status === 'idea' && !x.publish_on);
+    const planned = weeks.filter((w) => inRange.some((x) => mondayOf(x.publish_on) === w)).length;
+    const row = (x) => {
+      const cur = ORDER.indexOf(x.status);
+      return `<button type="button" class="bl-row${x.status === 'published' ? ' is-live' : ''}" data-post="${x.id}">
+        <span class="bl-date">${x.publish_on ? dow(x.publish_on, { month: 'short', day: 'numeric' }) : '—'}</span>
+        <span class="bl-file">File ${fileNo(x)}</span>
+        <span class="bl-main"><b>${esc(x.title)}</b><span class="sub">${[x.device, x.keywords && 'targets: ' + x.keywords.split(',')[0]].filter(Boolean).map(esc).join(' · ')}</span></span>
+        <span class="bl-track" aria-label="${STATUS_LABEL[x.status]}">${STEPS.map(([k, l], i) => `<i class="${x.status === 'published' || cur > i + 1 ? 'past' : cur === i + 1 ? 'now' : ''}" title="${l}"></i>`).join('')}</span>
+        <span class="bl-status">${STATUS_LABEL[x.status]}</span>
+        <span class="bl-arch">${x.archive_num ? 'Nº ' + esc(x.archive_num) : ''}</span>
+      </button>`;
+    };
+    $('#view').innerHTML = `
+      ${head('Last Seen · one File a week', 'Blog', '<button class="lab-link" type="button" id="new-post">+ Plan a File</button>')}
+      <section class="bl-sum"><div><span class="label">Next 13 weeks</span><b>${planned}<small>/13</small></b><span class="sub">weeks with a File</span></div>
+        <div><span class="label">In production</span><b>${state.posts.filter((x) => x.publish_on && x.status !== 'published' && x.status !== 'idea' && addDays(x.publish_on, -14) <= today()).length}</b><span class="sub">research has started</span></div>
+        <div><span class="label">Published</span><b>${state.posts.filter((x) => x.status === 'published').length}</b><span class="sub">Files live</span></div>
+        <div><span class="label">Behind</span><b class="${overdueSteps().length ? 'hot' : ''}">${overdueSteps().length}</b><span class="sub">steps past due</span></div></section>
+      <section><h2 class="label bl-h">The next 3 months</h2>
+        <div class="bl-table">${weeks.map((w) => {
+          const here = inRange.filter((x) => mondayOf(x.publish_on) === w);
+          return here.length ? here.map(row).join('') : `<button type="button" class="bl-row bl-open" data-plan="${addDays(w, PUBLISH_DOW)}"><span class="bl-date">${dow(addDays(w, PUBLISH_DOW), { month: 'short', day: 'numeric' })}</span><span class="bl-file">Open</span><span class="bl-main"><b>No File this week</b><span class="sub">Tap to plan one</span></span></button>`;
+        }).join('')}</div></section>
+      ${later.length ? `<section><h2 class="label bl-h">Further out · ${later.length}</h2><div class="bl-table">${later.map(row).join('')}</div></section>` : ''}
+      ${ideas.length ? `<section><h2 class="label bl-h">Ideas, not scheduled · ${ideas.length}</h2><div class="bl-table">${ideas.map(row).join('')}</div></section>` : ''}
+      ${past.length ? `<details class="drawer-sec"><summary><span class="label">Earlier Files · ${past.length}</span></summary><div class="bl-table">${past.map(row).join('')}</div></details>` : ''}`;
+    $('#new-post').addEventListener('click', () => editPost(null, { publish_on: nextOpenWeek() }));
+    $$('[data-plan]').forEach((b) => b.addEventListener('click', () => editPost(null, { publish_on: b.dataset.plan, status: 'research' })));
+    bindContent();
+  }
+  function nextOpenWeek() {
+    let w = mondayOf(today());
+    for (let i = 0; i < 52; i++, w = addDays(w, 7)) if (!state.posts.some((x) => x.publish_on && mondayOf(x.publish_on) === w)) return addDays(w, PUBLISH_DOW);
+    return '';
+  }
+  function missingContent(name) {
+    $('#view').innerHTML = `${head('Content calendar', name)}<p class="empty">The content tables aren't in the database yet. Run <code>supabase/migrations/20261129000000_content.sql</code> in the Supabase SQL editor, then reload.</p>`;
+  }
+
+  const POST_FIELDS = [
+    ['title', 'Working headline', 'text', { required: true, ph: 'How the Sony Mavica saved photos to floppy disks' }],
+    ['file_no', 'File Nº', 'number'], ['device', 'Device', 'text', { ph: 'Sony Mavica MVC-FD5' }],
+    ['publish_on', 'Publish on', 'date'], ['status', 'Step', 'select', { options: STATUS }],
+    ['keywords', 'Target searches', 'text', { ph: 'sony mavica floppy, how did the mavica work' }], ['slug', 'Page slug', 'text', { ph: 'last-seen-sony-mavica' }],
+    ['archive_num', 'Archive tie-in Nº', 'text', { ph: 'Optional' }],
+    ['angle', 'Angle / hook', 'textarea'], ['research', 'Research + sources', 'textarea'],
+    ['reel_url', 'Reel link', 'url'], ['post_url', 'Post link', 'url'], ['internal', 'Notes (private)', 'textarea']
+  ];
+  function editPost(id, defaults = {}) {
+    const x = state.posts.find((p) => p.id === id) || { status: 'research', file_no: Math.max(0, ...state.posts.map((p) => Number(p.file_no) || 0)) + 1, ...defaults };
+    drawer(id ? `File ${fileNo(x)} · ${x.title}` : 'Plan a File', POST_FIELDS, x, 'blog_posts', id);
+    if (x.publish_on) {
+      const box = document.createElement('div'); box.className = 'breakdown full';
+      box.innerHTML = `<span class="label">Workflow for ${fmtDate(x.publish_on)}</span>${STEPS.map(([k, l, off]) => `<div class="bd-row${stepDone(x, k) ? ' done' : ''}"><span>${stepDone(x, k) ? '✓ ' : ''}${l}</span><span>${dow(addDays(x.publish_on, off), { weekday: 'short', month: 'short', day: 'numeric' })}</span></div>`).join('')}<span class="sub">Dates follow the publish date. Change it and the whole plan moves.</span>`;
+      $('#drawer-fields').prepend(box);
+    }
+  }
+  const TASK_FIELDS = [
+    ['title', 'Task', 'text', { required: true, ph: 'Order 11×14 frames' }], ['due_on', 'Day', 'date', { required: true }],
+    ['kind', 'Kind', 'select', { options: Object.entries(TASK_KIND) }], ['done', 'Done', 'checkbox']
+  ];
+  function editTask(id, defaults = {}) {
+    const x = state.tasks.find((t) => t.id === id) || { kind: 'task', due_on: today(), ...defaults };
+    drawer(id ? x.title : 'Add to ' + dow(x.due_on, { weekday: 'long', month: 'short', day: 'numeric' }), TASK_FIELDS, x, 'lab_tasks', id);
   }
 
   /* ---------- SUBMISSIONS ---------- */
@@ -638,7 +846,7 @@
   }
 
   /* ---------- shared: save, drawer, two-tap ---------- */
-  const KEY = { lab_notes: 'notes', specimen_messages: 'messages' };
+  const KEY = { lab_notes: 'notes', specimen_messages: 'messages', blog_posts: 'posts', lab_tasks: 'tasks' };
   const ZERO = ['paid', 'costs', 'qty', 'device_cost', 'labor_hours', 'ship_charged', 'ship_cost'];
   async function save(table, id, patch) {
     const q = id ? db.from(table).update(patch).eq('id', id).select().single()
@@ -704,4 +912,71 @@
     state[KEY[table] || table] = state[KEY[table] || table].filter((r) => r.id !== id);
     close(); render();
   });
+
+  /* ==========================================================================
+     DEMO: sample data in memory, so preview builds can be clicked through
+     without a login. Never runs on techsidermy.store. Nothing is saved.
+     ========================================================================== */
+  function demoDb() {
+    const T = new Date().toISOString().slice(0, 10);
+    const add = (n) => { const d = new Date(T + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+    const tue = (() => { const d = new Date(T + 'T12:00:00'); const k = (2 - d.getDay() + 7) % 7; return add(k); })();
+    const wk = (i) => { const d = new Date(tue + 'T12:00:00'); d.setDate(d.getDate() + i * 7); return d.toISOString().slice(0, 10); };
+    let n = 0; const id = () => 'demo-' + (++n);
+    const lineup = [
+      ['How the Virtual Boy worked (and why it failed)', 'Nintendo Virtual Boy', 'publish', 'virtual boy, how did the virtual boy work'],
+      ['The camera that saved photos to floppy disks', 'Sony Mavica MVC-FD5', 'record', 'sony mavica floppy disk camera'],
+      ['Nokia N-Gage: the taco phone', 'Nokia N-Gage', 'script', 'nokia n-gage, taco phone'],
+      ['The 64DD: Nintendo’s Japan-only disk drive', 'Nintendo 64DD', 'research', 'nintendo 64dd'],
+      ['Apple Newton: the PDA that was too early', 'Apple MessagePad', 'research', 'apple newton messagepad'],
+      ['HP TouchPad: dead in 49 days', 'HP TouchPad', 'research', 'hp touchpad fire sale'],
+      ['Sega Nomad: a Genesis in your hands', 'Sega Nomad', 'research', 'sega nomad'],
+      ['The Power Glove, honestly', 'Nintendo Power Glove', 'research', 'power glove nes'],
+      ['Microsoft Kin: the 48-day phone', 'Microsoft Kin', 'research', 'microsoft kin phone'],
+      ['RCA CED: video on a needle', 'RCA SelectaVision CED', 'research', 'rca ced videodisc'],
+      ['Sony Aibo: the robot dog that got funerals', 'Sony Aibo ERS-110', 'research', 'sony aibo'],
+      ['Tiger Game.com: the handheld with internet', 'Tiger Game.com', 'research', 'tiger game.com'],
+      ['Apple QuickTake: Apple’s first digital camera', 'Apple QuickTake 100', 'research', 'apple quicktake']
+    ];
+    const tables = {
+      specimens: [
+        { id: id(), num: '0003', device: 'Game Boy Color (Atomic Purple)', kind: 'commission', customer_name: 'Dana R.', customer_email: 'dana@example.com', frame_size: 'M', stage: 'dissection', price: 225, paid: 225, costs: 38, due_on: add(4), submitted_on: add(-20), accepted_on: add(-18), created_at: add(-20) },
+        { id: id(), num: null, device: 'iPod Classic 5th gen', kind: 'commission', customer_name: 'Marcus T.', customer_email: 'marcus@example.com', frame_size: 'M', device_type: 'Music player', device_year: '2005', story: 'Got me through college. Every song I loved is still on it.', stage: 'submitted', price: 225, paid: 0, costs: 0, submitted_on: add(-2), created_at: add(-2) },
+        { id: id(), num: '0004', device: 'Nokia 3310', kind: 'archive', stage: 'mounting', sale_status: 'not_listed', list_price: 260, device_cost: 22, costs: 31, paid: 0, due_on: add(9), created_at: add(-10) }
+      ],
+      inventory: [
+        { id: id(), item: '3mm acrylic rod', category: 'Supplies', qty: 6, unit: 'rods', reorder_at: 8 },
+        { id: id(), item: '11×14 shadowbox', category: 'Frames', qty: 3, unit: 'ea', reorder_at: 2 }
+      ],
+      parts: [], lab_notes: [{ id: id(), kind: 'note', body: 'Ask a gallery about a spring wall.', done: false, created_at: add(-1) }],
+      lab_settings: [{ id: 1, overhead_monthly: 120, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }],
+      specimen_messages: [],
+      blog_posts: lineup.map(([title, device, status, keywords], i) => ({ id: id(), file_no: i + 1, title, device, status, keywords, publish_on: wk(i), slug: 'last-seen-' + device.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''), archive_num: i === 2 ? '0005' : null })),
+      lab_tasks: [
+        { id: id(), title: 'Order 11×14 frames', due_on: add(1), kind: 'bench', done: false },
+        { id: id(), title: 'Story: teaser for File 02', due_on: add(3), kind: 'social', done: false },
+        { id: id(), title: 'Back up reel project files', due_on: add(-2), kind: 'admin', done: false }
+      ]
+    };
+    const ok = (data) => Promise.resolve({ data, error: null });
+    return { auth: {}, from(t) {
+      const rows = tables[t] || [];
+      const q = { _rows: rows, _filters: [], _single: false, _op: 'select', _patch: null,
+        select() { return q; }, order() { return q; }, in(k, v) { q._filters.push((r) => v.includes(r[k])); return q; },
+        eq(k, v) { q._filters.push((r) => r[k] === v); return q; }, single() { q._single = true; return q; },
+        insert(p) { q._op = 'insert'; q._patch = p; return q; }, update(p) { q._op = 'update'; q._patch = p; return q; }, delete() { q._op = 'delete'; return q; },
+        then(res, rej) {
+          let out;
+          if (q._op === 'insert') { const r = { id: id(), created_at: new Date().toISOString(), ...q._patch }; rows.unshift(r); out = r; }
+          else {
+            const hit = rows.filter((r) => q._filters.every((f) => f(r)));
+            if (q._op === 'update') hit.forEach((r) => Object.assign(r, q._patch));
+            if (q._op === 'delete') hit.forEach((r) => rows.splice(rows.indexOf(r), 1));
+            out = q._single ? { ...hit[0] } : hit.map((r) => ({ ...r }));
+          }
+          return ok(out).then(res, rej);
+        } };
+      return q;
+    } };
+  }
 })();

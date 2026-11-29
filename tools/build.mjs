@@ -35,9 +35,13 @@ for (const f of fs.readdirSync(root)) {
 /* ---------- one page per specimen ---------- */
 for (const s of specimens) {
   const url = `${BASE}/specimen-${s.num}`;
-  const title = `${s.name}, framed and dissected · Specimen Nº ${s.num} | Techsidermy Lab`;
+  const title = `${s.name}, Dissected and Framed · Nº ${s.num} | Techsidermy`;
   const what = [s.device, s.issued].filter(Boolean).join(', ');
-  const desc = `${s.summary} ${what ? what + '.' : ''} ${forSale(s) ? 'Available framed and ready to hang.' : 'Preserved at 1:1 in a shadowbox.'}`.replace(/\s+/g, ' ').trim().slice(0, 158);
+  /* under 155 characters: keep the closing line only if it fits, otherwise trim at a word */
+  const base = `${s.summary} ${what ? what + '.' : ''}`.replace(/\s+/g, ' ').trim();
+  const tail = forSale(s) ? 'Framed and ready to hang.' : 'Preserved at 1:1 in a shadowbox.';
+  const desc = (base + ' ' + tail).length <= 155 ? base + ' ' + tail
+    : base.length <= 155 ? base : base.slice(0, 152).replace(/\s+\S*$/, '') + '…';
   const img0 = s.images[0];
   const imgUrl = (im) => `${BASE}/${im.src}`;
   const record = [['Device', s.device], ['Issued', s.issued], ['Origin', s.origin], ['Received', s.received], ['Format', s.size], ['Edition', s.edition], ['Series', s.series]]
@@ -92,8 +96,8 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=17">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/site.css?v=19">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">

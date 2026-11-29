@@ -6,7 +6,7 @@ Plain HTML, CSS and JavaScript. No build step and nothing to install.
 index.html      Home: premise, featured specimens, the object, commission CTA
 archive.html    The Archive (store): filterable specimen grid + detail panels
 submit.html     Submissions: pricing, 6-step process, 4-step intake form, protocols
-practice.html   The story, method, exhibition (Sedona) and series
+practice.html   The story, method, exhibition (Arizona) and series
 lab.html        Private command center (/lab), backed by Supabase
 css/site.css    The whole design system (colors, type, circuit components)
 js/data.js      ← EDIT THIS to add specimens, prices, Stripe links
