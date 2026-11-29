@@ -192,6 +192,6 @@ window.POSTS = [
     url: 'last-seen-virtual-boy.html',
     date: '2026-12-01',
     read: '7 min',
-    image: 'assets/last-seen/01/poster.jpg'
+    image: 'assets/last-seen/01/cover.jpg'
   }
 ];
