@@ -176,16 +176,36 @@
     });
   }
 
-  // home: featured strip (real specimens first, then open drawers to fill three)
+  // home: pieces for sale (the section stays hidden until something is available)
   const feat = $('#featured-grid');
   if (feat && window.SPECIMENS) {
-    const list = visible().filter(([sp]) => sp.images.length).slice(0, 3);
-    feat.innerHTML = list.map(([sp, i]) => cardHTML(sp, i)).join('') + slotsHTML(Math.max(0, 3 - list.length));
+    const list = visible().filter(([sp]) => sp.status === 'available' && sp.images.length).slice(0, 3);
+    if (list.length) {
+      feat.innerHTML = list.map(([sp, i]) => cardHTML(sp, i)).join('');
+      $('#home-shop').hidden = false;
+      observeReveals();
+      feat.addEventListener('click', (e) => { const card = e.target.closest('.card'); if (card) openSpecimen(+card.dataset.i, card); });
+    }
+  }
+
+  // home: newest Last Seen Files (hidden until the blog launches)
+  const files = $('#files-grid');
+  if (files && BLOG_LIVE && window.POSTS && window.POSTS.length) {
+    const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const P = window.POSTS.slice(0, 3);
+    const next = Math.max(...window.POSTS.map((x) => x.file)) + 1;
+    files.innerHTML = P.map((x) => `
+      <a class="file-card rv${P.length === 1 ? ' file-card--lead' : ''}" href="${x.url}">
+        <div class="file-media"><img src="${x.image}" alt="" loading="lazy"><span class="file-no">File ${String(x.file).padStart(2, '0')}</span></div>
+        <div class="file-body"><span class="label">${fmt(x.date)} · ${x.read} read</span><h3 class="file-title">${x.title}</h3><p class="mono-sm">${x.dek}</p><span class="file-go">Read the File →</span></div>
+      </a>`).join('') + (P.length < 3 ? `
+      <div class="file-card file-card--next rv" aria-label="Next File in progress">
+        <div class="file-media"><div class="file-wait"><span class="label">In progress</span></div><span class="file-no">File ${String(next).padStart(2, '0')}</span></div>
+        <div class="file-body"><span class="label">Filing soon</span><h3 class="file-title">The next File is already in progress<span class="dot">.</span></h3><p class="mono-sm">A new one every week. Follow along on Instagram: @techsidermy.lab.</p></div>
+      </div>` : '');
+    $('#home-files').hidden = false;
+    const num = $('[data-files-num]'); if (num) num.textContent = $('#home-shop') && !$('#home-shop').hidden ? '§ 04' : '§ 03';
     observeReveals();
-    feat.addEventListener('click', (e) => {
-      const card = e.target.closest('.card');
-      if (card) openSpecimen(+card.dataset.i, card);
-    });
   }
 
   /* ---------- specimen dialog ---------- */
