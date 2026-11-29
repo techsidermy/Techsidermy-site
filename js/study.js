@@ -61,7 +61,7 @@
   const PCB = '#3D6A50', CHIP = '#1D2023', GOLD = '#C9963A', METAL = '#B9BEC3', TRACE = '#7FA08B';
   const STUDY = [
     {
-      key: 'dmg', name: 'Game Boy', model: 'DMG-01', year: '1989', W: 90, H: 148, ztop: 68,
+      key: 'dmg', tab: 'Game Boy', name: 'Game Boy', model: 'DMG-01', year: '1989', W: 90, H: 148, ztop: 68,
       outline: () => gbOutline(0, 0, 90, 148, 18),
       record: [['Released', 'April 1989, Japan'], ['Size', '90 × 148 × 32 mm'], ['Display', '160 × 144 · 4 shades'], ['Power', '4 × AA']],
       layers: [
@@ -130,7 +130,7 @@
       ]
     },
     {
-      key: 'n64', name: 'Nintendo 64 Controller', short: 'N64 Controller', model: 'NUS-005', year: '1996', W: 160, H: 120, ztop: 38, s: 1.62,
+      key: 'n64', tab: 'N64', name: 'Nintendo 64 Controller', short: 'N64 Controller', model: 'NUS-005', year: '1996', W: 160, H: 120, ztop: 38, s: 1.62,
       outline: () => trident(),
       record: [['Released', 'June 1996, Japan'], ['Inputs', 'Analog stick · D-pad · 10 buttons'], ['Port', 'Accessory slot (Controller Pak, Rumble Pak)'], ['Console', 'Nintendo 64 · four controller ports']],
       layers: [
@@ -181,7 +181,7 @@
       ]
     },
     {
-      key: 'walkman', name: 'Walkman', model: 'TPS-L2', year: '1979', W: 89, H: 134, ztop: 88,
+      key: 'walkman', tab: 'Walkman', name: 'Walkman', model: 'TPS-L2', year: '1979', W: 89, H: 134, ztop: 88,
       outline: () => rrect(0, 0, 89, 134, 5),
       record: [['Released', 'July 1979, Japan'], ['Price', '¥33,000'], ['Format', 'Cassette · playback only'], ['Power', '2 × AA']],
       layers: [
@@ -240,7 +240,7 @@
   const buzz = () => { if (navigator.vibrate && matchMedia('(pointer: coarse)').matches) navigator.vibrate(6); };
 
   root.innerHTML = `
-    <div class="study-devs" role="tablist" aria-label="Choose a device">${STUDY.map((d, i) => `<button type="button" role="tab" data-dev="${i}"><span class="sd-pad"></span>${esc(d.short || d.name)}<span class="sd-yr">${d.year}</span></button>`).join('')}</div>
+    <div class="study-devs" role="tablist" aria-label="Choose a device" style="--n:${STUDY.length}">${STUDY.map((d, i) => `<button type="button" role="tab" data-dev="${i}" aria-label="${esc(d.name)}, ${d.year}"><span class="sd-name"><span class="sd-pad"></span>${esc(d.tab || d.short || d.name)}</span><span class="sd-yr">${d.year}</span></button>`).join('')}</div>
     <div class="study-stage" data-stage>
       <div class="study-tilt" data-tilt><svg class="study-svg" role="img" aria-label=""></svg></div>
       <button type="button" class="sn-toggle" data-toggle aria-pressed="false">Assemble</button>
@@ -338,7 +338,7 @@
     $('[data-seg]').innerHTML = list.map(([, name], i) => `<button type="button" data-segi="${i}" aria-label="${pad2(i + 1)} ${esc(name)}"><i></i></button>`).join('');
     $$('[data-part]').forEach((b) => b.addEventListener('click', () => pick(+b.dataset.part, true)));
     $$('[data-segi]').forEach((b) => b.addEventListener('click', () => { pick(+b.dataset.segi, true); buzz(); }));
-    $$('[data-dev]').forEach((b, i) => { b.setAttribute('aria-selected', String(i === dev)); if (i === dev && window.innerWidth <= 900) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); });
+    $$('[data-dev]').forEach((b, i) => { b.setAttribute('aria-selected', String(i === dev));  });
   }
 
   function paint() {
