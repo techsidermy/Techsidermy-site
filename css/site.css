@@ -834,3 +834,11 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
 }
 .study-svg .ly.on { filter: drop-shadow(0 16px 14px rgba(15,18,21,.22)); }
 @media (max-width: 900px) { .study-svg { max-height: 74vh; width: 100%; margin: 0 auto; } }
+
+/* specimen study floats on the page: no panel, no frame */
+.study-stage { background: none; border: 0; padding: 0; }
+.study-stage > .br { display: none; }
+.study-nav { margin: 6px 0 0; padding: 12px 0 0; border-top: 1px solid var(--rule); }
+.study-arrow, .study-toggle { background: transparent; }
+@media (max-width: 900px) { .study-stage { padding: 0; } .study-nav { margin: 6px 0 0; } }
+@media (max-width: 620px) { .study-stage { padding: 0; margin-inline: 0; } .study-nav { margin: 4px 0 0; padding: 10px 0 0; } }
