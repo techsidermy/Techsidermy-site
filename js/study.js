@@ -10,7 +10,8 @@
   if (!root) return;
 
   /* ---------- isometric kit ---------- */
-  const C = Math.cos(Math.PI / 6), S = 2.05;
+  const C = Math.cos(Math.PI / 6);
+  let S = 2.05;
   let GAP = 84;
   let OX = 330, OY = 0;
   const P = (x, y, z) => [OX + (x - y) * C * S, OY + (x + y) * 0.5 * S - z * S];
@@ -27,6 +28,9 @@
   const gbOutline = (x, y, w, d, r) => { const o = [[x, y], [x + w, y]];
     for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI / 2; o.push([x + w - r + r * Math.cos(a), y + d - r + r * Math.sin(a)]); }
     o.push([x, y + d]); return o; };
+  /* N64 controller: the three-prong outline (inset shrinks it toward the middle) */
+  const trident = (k = 0) => [[10, 10], [30, 2], [80, 0], [130, 2], [150, 10], [158, 30], [156, 50], [150, 95], [144, 112], [134, 118], [124, 114], [118, 98], [116, 70], [108, 58], [100, 62], [98, 100], [92, 114], [80, 118], [68, 114], [62, 100], [60, 62], [52, 58], [44, 70], [42, 98], [36, 114], [26, 118], [16, 112], [10, 95], [4, 50], [2, 30]]
+    .map(([x, y]) => [x + (80 - x) * k / 80, y + (60 - y) * k / 60]);
   const cross = (cx, cy, a, t) => [[cx - t, cy - a], [cx + t, cy - a], [cx + t, cy - t], [cx + a, cy - t], [cx + a, cy + t], [cx + t, cy + t], [cx + t, cy + a], [cx - t, cy + a], [cx - t, cy + t], [cx - a, cy + t], [cx - a, cy - t], [cx - t, cy - t]];
 
   /* extruded shape: visible sides (shaded by direction) then the top */
@@ -126,6 +130,57 @@
       ]
     },
     {
+      key: 'n64', name: 'Nintendo 64 Controller', short: 'N64 Controller', model: 'NUS-005', year: '1996', W: 160, H: 120, ztop: 38, s: 1.62,
+      outline: () => trident(),
+      record: [['Released', 'June 1996, Japan'], ['Inputs', 'Analog stick · D-pad · 10 buttons'], ['Port', 'Accessory slot (Controller Pak, Rumble Pak)'], ['Console', 'Nintendo 64 · four controller ports']],
+      layers: [
+        ['rear', 'Rear shell', 'The back of the three-prong shell, with the accessory slot for a Controller Pak memory card or the Rumble Pak.', () => {
+          const o = trident();
+          return { svg: prism(o, 0, 11, '#9C9FA4') + top(trident(4), 11, '#86898E')
+            + top(rect(64, 72, 32, 30), 11, '#2A2C2F') + line([[66, 76], [94, 76]], 11, '#55585C')
+            + [[30, 40], [130, 40], [80, 16], [80, 96]].map(([x, y]) => cyl(x, y, 2.6, 11, 1.2, '#7A7D82', { sw: 0.5 })).join(''),
+            a: anchor(o, 11) };
+        }],
+        ['z', 'Z trigger', 'The trigger under the middle grip. Hold the center prong and your index finger lands right on it.', () => {
+          const b = rrect(72, 60, 16, 22, 4);
+          return { svg: prism(b, 14, 7, '#6E7177'), a: anchor(b, 21) };
+        }],
+        ['main', 'Main board', 'A small controller chip reads every button and the stick, then sends it all down the cable to the console.', () => {
+          const b = rrect(18, 8, 124, 46, 6);
+          return { svg: prism(b, 24, 1.6, PCB)
+            + line([[40, 30], [60, 30], [60, 44], [100, 44], [100, 30], [120, 30]], 25.6, TRACE) + line([[80, 12], [80, 24]], 25.6, TRACE)
+            + [[28, 38], [106, 36], [118, 46], [138, 30]].map(([x, y]) => top(rect(x - 4, y - 4, 8, 8), 25.6, GOLD, { sw: 0.4 })).join('')
+            + box(70, 14, 20, 12, 25.6, 2.4, CHIP) + box(76, 0, 8, 10, 25.6, 4, '#26292C') + top(rect(64, 28, 32, 20), 25.6, '#2F5A42', { sw: 0.4 }),
+            a: anchor(b, 25.6) };
+        }],
+        ['stick', 'Analog stick', 'The stick turns two slotted wheels between light sensors. That plastic grinds down with use, which is why old sticks feel loose.', () => {
+          const b = rect(66, 38, 28, 28);
+          return { svg: prism(b, 30, 9, '#C9CCD0') + prism(circ(70, 52, 5, 16), 39, 1.4, '#E2E3DF') + prism(circ(80, 42, 5, 16), 39, 1.4, '#E2E3DF')
+            + top(rect(68, 40, 4, 4), 39, '#C9963A', { sw: 0.4 }) + top(rect(88, 60, 4, 4), 39, '#C9963A', { sw: 0.4 })
+            + cyl(80, 52, 3, 39, 6, '#3A3D41'),
+            a: anchor(b, 39) };
+        }],
+        ['front', 'Front shell', 'Three prongs: hold the left and middle for the D-pad, or the middle and right for the stick.', () => {
+          const o = trident();
+          return { svg: prism(o, 26, 9, '#B8BBC0')
+            + top(cross(28, 38, 11, 4.4), 35, '#7E8186', { sw: 0.5 })
+            + top(circ(80, 52, 10, 20), 35, '#55585C', { sw: 0.5 })
+            + [[118, 46], [106, 36], [80, 26], [138, 22], [146, 30], [138, 38], [130, 30]].map(([x, y], i) => top(circ(x, y, i < 2 ? 6.4 : i === 2 ? 4.4 : 4.2, 14), 35, '#7E8186', { sw: 0.5 })).join(''),
+            a: anchor(o, 35) };
+        }],
+        ['btns', 'Buttons', 'A and B, four yellow C buttons for the camera, Start in the middle, the D-pad, and L and R along the top edge.', () => ({
+          svg: prism(cross(28, 38, 10, 4), 37, 3, '#4A4D52')
+            + prism(rrect(8, -4, 34, 7, 3), 34, 4, '#8E9196') + prism(rrect(118, -4, 34, 7, 3), 34, 4, '#8E9196')
+            + cyl(80, 26, 4, 37, 2.6, '#B8343A')
+            + cyl(106, 36, 5.8, 37, 3, '#3F7A4A') + cyl(118, 46, 5.8, 37, 3, '#2F5FA8')
+            + [[138, 22], [146, 30], [138, 38], [130, 30]].map(([x, y]) => cyl(x, y, 3.8, 37, 2.6, '#D9B23A')).join(''),
+          a: anchor(rect(8, -4, 144, 54), 40) })],
+        ['cap', 'Stick cap', 'The cap of the 3D Stick: one of the first analog sticks on a mainstream console controller.', () => ({
+          svg: cyl(80, 52, 2.6, 43, 5, '#3A3D41') + cyl(80, 52, 8, 48, 3, '#9C9FA4') + top(circ(80, 52, 6, 18), 51, '#8C8F94', { sw: 0.5 }),
+          a: anchor(circ(80, 52, 8), 51) })]
+      ]
+    },
+    {
       key: 'walkman', name: 'Walkman', model: 'TPS-L2', year: '1979', W: 89, H: 134, ztop: 88,
       outline: () => rrect(0, 0, 89, 134, 5),
       record: [['Released', 'July 1979, Japan'], ['Price', '¥33,000'], ['Format', 'Cassette · playback only'], ['Power', '2 × AA']],
@@ -186,10 +241,11 @@
     <div class="study-stage brackets" data-stage><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bnr"></span>
       <div class="study-tilt" data-tilt><svg class="study-svg" role="img" aria-label=""></svg></div>
       <div class="study-nav">
-        <button type="button" class="study-arrow" data-go="-1" aria-label="Previous device">←</button>
-        <div class="study-dots" role="tablist" aria-label="Devices">${STUDY.map((d, i) => `<button type="button" role="tab" data-dev="${i}" aria-label="${esc(d.name)} ${esc(d.model)}"></button>`).join('')}</div>
-        <button type="button" class="study-toggle" data-toggle>Assemble</button>
-        <button type="button" class="study-arrow" data-go="1" aria-label="Next device">→</button>
+        <button type="button" class="sn-btn" data-go="-1" aria-label="Previous device">←</button>
+        <span class="sn-count" data-ncount></span>
+        <button type="button" class="sn-btn" data-go="1" aria-label="Next device">→</button>
+        <span class="sn-next" data-nnext></span>
+        <button type="button" class="sn-toggle" data-toggle>Assemble</button>
       </div>
     </div>
     <div class="study-panel">
@@ -206,7 +262,7 @@
   /* the label column sits right of the drawing; the floor grid and shadow sit under it */
   function build(d) {
     const n = d.layers.length;
-    GAP = window.innerWidth <= 620 ? 64 : 84; svg.style.setProperty('--gap', GAP + 'px');
+    S = d.s || 2.05; GAP = window.innerWidth <= 620 ? 64 : 84; svg.style.setProperty('--gap', GAP + 'px');
     OX = d.H * C * S + 30;
     OY = 26 + (n - 1) * GAP + d.ztop * S;
     const LX = OX + d.W * C * S + 40;
@@ -246,12 +302,14 @@
       paint();
     }, reduce ? 0 : 200);
     $('[data-count]').textContent = `Specimen study · ${pad2(dev + 1)} of ${pad2(STUDY.length)}`;
-    $('[data-title]').innerHTML = `${esc(d.name)} <span class="nw">${esc(d.model)}<span class="dot">.</span></span>`;
+    $('[data-title]').innerHTML = `${esc(d.short || d.name)} <span class="nw">${esc(d.model)}<span class="dot">.</span></span>`;
     $('[data-year]').textContent = d.year;
     $('[data-record]').innerHTML = d.record.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-    $('[data-parts]').innerHTML = [...d.layers].reverse().map(([, name], i) => `<li><button type="button" data-part="${i}"><span class="sp-n">${pad2(i + 1)}</span><span class="sp-name">${esc(name)}</span></button></li>`).join('');
+    $('[data-parts]').innerHTML = [...d.layers].reverse().map(([, name], i) => `<li><button type="button" data-part="${i}"><span class="sp-n">${pad2(i + 1)}</span><span class="sp-name">${esc(name)}</span><span class="sp-go" aria-hidden="true">→</span></button></li>`).join('');
     $$('[data-part]').forEach((b) => b.addEventListener('click', () => pick(+b.dataset.part, true)));
-    $$('[data-dev]').forEach((b, i) => b.setAttribute('aria-selected', String(i === dev)));
+    const nx = STUDY[(dev + 1) % STUDY.length];
+    $('[data-ncount]').textContent = `${pad2(dev + 1)} / ${pad2(STUDY.length)}`;
+    $('[data-nnext]').textContent = `Next: ${nx.short || nx.name}`;
   }
   function paint() {
     const list = [...STUDY[dev].layers].reverse(), p = sel >= 0 ? list[sel] : null;

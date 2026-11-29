@@ -12,7 +12,7 @@
   const NAV = [
     ['index.html', 'Index', 'home'],
     ['archive.html', 'Archive', 'archive'],
-    ['last-seen-virtual-boy.html', 'Blog', 'lastseen'],
+    ['last-seen.html', 'Blog', 'lastseen'],
     ['submit.html', 'Submit', 'submit'],
     ['practice.html', 'Practice', 'practice'],
     ['status.html', 'Status', 'status']
