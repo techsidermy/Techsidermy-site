@@ -193,9 +193,9 @@
     const U = (window.UPCOMING || []).slice(0, 3);
     if (!U.length) return '';
     const md = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const items = U.map((x) => `<b>${x.device}</b> <span>${md(x.date)}</span>`);
-    const line = items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1] : items[0];
-    return `<div class="coming-up"><span class="label">Coming up</span><p>${line}.</p></div>`;
+    const start = Math.max(0, ...(window.POSTS || []).map((x) => x.file)) + 1;
+    return `<div class="coming-up"><span class="label">Coming up</span>
+      <ol class="cu-list">${U.map((x, i) => `<li class="cu-box"><span class="cu-top"><span>File ${String(start + i).padStart(2, '0')}</span><span>${md(x.date)}</span></span><b>${x.device}</b><span class="cu-st"><i></i>${i === 0 ? 'In progress' : 'Queued'}</span></li>`).join('')}</ol></div>`;
   }
   window.TSL_COMING_UP = comingUp;
 

@@ -39,7 +39,7 @@
       <a class="lsi-show" href="${esc(lead.url)}">
         <span class="lsi-show-media brackets"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bnr"></span>${cover(lead, true)}</span>
         <span class="lsi-show-body">
-          <span class="label label--accent">Featured · ${label(lead)}${lead.category ? ' · ' + esc(lead.category) : ''}</span>
+          <span class="label">${label(lead)}${lead.category ? ' · ' + esc(lead.category) : ''}</span>
           <h2 class="lsi-show-title">${esc(lead.title)}<span class="dot">.</span></h2>
           <span class="lsi-show-dek">${esc(lead.dek)}</span>
           <span class="lsi-show-meta"><span>${fmt(lead.date)}</span><span>${esc(lead.read)} read</span>${lead.device ? `<span>${esc(lead.device)}</span>` : ''}</span>
