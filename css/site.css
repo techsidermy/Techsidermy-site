@@ -758,7 +758,7 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
 
 /* ---------- SPECIMEN STUDY v2: exploded isometric layers ---------- */
 .study-stage { perspective: 1400px; }
-.study-tilt { transition: transform .5s var(--ease); transform-style: preserve-3d; will-change: transform; }
+.study-tilt { transition: transform .5s var(--ease); transform-style: preserve-3d; }
 .study-svg { aspect-ratio: auto; height: auto; overflow: visible; }
 .study-svg .ly { transition: transform 1s var(--ease), opacity .3s var(--ease), filter .3s var(--ease); transition-delay: calc(var(--i) * 55ms), 0s; cursor: pointer; }
 .study-svg.open .ly { transform: translateY(calc(var(--i) * var(--gap, 84px) * -1)); }
@@ -1052,3 +1052,10 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
   .hs-item[data-k="-1"] { transform: translateX(-52%) translateZ(-260px) rotateY(32deg); }
   .hs-item[data-k="1"] { transform: translateX(52%) translateZ(-260px) rotateY(-32deg); }
 }
+
+/* hero showcase: frames are posed in JS (hero.js) so they track a drag.
+   Smoother turn; no transition while a finger or mouse is holding it. */
+.hs-item { transition: transform .8s cubic-bezier(.22,.8,.24,1), opacity .6s cubic-bezier(.22,.8,.24,1); }
+.hs-stage.is-drag .hs-item { transition: none; }
+.hs-item img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .hs-stage { cursor: grab; } .hs-stage.is-drag, .hs-stage.is-drag .hs-item { cursor: grabbing; } }
