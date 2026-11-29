@@ -34,19 +34,20 @@
     : `<div class="lsi-fb"><span class="label">${p.demo ? 'File ' + String(p.n).padStart(2, '0') : no(p.file)}</span><b>${esc((p.device || '').split(' · ')[0])}</b><span class="lsi-fb-yr">${esc((p.device || '').split(' · ')[1] || '')}</span></div>`;
   const label = (p) => p.demo ? 'File ' + String(p.n).padStart(2, '0') : no(p.file);
 
-  /* latest File, large */
-  const lead = real[0];
+  /* showcase: the File marked featured (or the newest), shown large */
+  const lead = real.find((p) => p.featured) || real[0];
   if (lead) {
     $('#lsi-feature').innerHTML = `
-      <a class="lsi-feature rv" href="${esc(lead.url)}">
-        <div class="lsi-feature-media">${cover(lead, true)}</div>
-        <div class="lsi-feature-body">
-          <span class="label label--accent">${label(lead)} · Latest${lead.category ? ' · ' + esc(lead.category) : ''}</span>
-          <h2 class="lsi-feature-title">${esc(lead.title)}</h2>
-          <p class="lsi-feature-dek">${esc(lead.dek)}</p>
-          <span class="file-meta"><span>${fmt(lead.date)}</span><span>${esc(lead.read)} read</span><span class="file-go">Read the File →</span></span>
+      <article class="lsi-show">
+        <a class="lsi-show-media brackets" href="${esc(lead.url)}" aria-label="${esc(lead.title)}"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bnr"></span>${cover(lead, true)}</a>
+        <div class="lsi-show-body">
+          <span class="label label--accent">Featured · ${label(lead)}${lead.category ? ' · ' + esc(lead.category) : ''}</span>
+          <h2 class="lsi-show-title"><a href="${esc(lead.url)}">${esc(lead.title)}</a><span class="dot">.</span></h2>
+          <p class="lsi-show-dek">${esc(lead.dek)}</p>
+          <div class="lsi-show-meta"><span>${fmt(lead.date)}</span><span>${esc(lead.read)} read</span>${lead.device ? `<span>${esc(lead.device)}</span>` : ''}</div>
+          <a class="btn" href="${esc(lead.url)}">Read the File</a>
         </div>
-      </a>`;
+      </article>`;
   }
 
   /* categories: only the ones in use, with counts */

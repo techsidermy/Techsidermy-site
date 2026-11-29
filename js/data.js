@@ -182,12 +182,14 @@ window.COMMISSION = {
 /* ==========================================================================
    LAST SEEN: published Files, newest first. The home page shows the latest
    three (once the blog is live) and the Last Seen index lists them all.
-   Add each new File to the top. category: Gaming · Audio · Cameras · Phones · Computing · Oddities
+   Add each new File to the top. Mark one featured: true to showcase it at the
+   top of the Last Seen page (otherwise the newest is shown). category: Gaming · Audio · Cameras · Phones · Computing · Oddities
    ========================================================================== */
 window.POSTS = [
   {
     file: 1,
     category: 'Gaming',
+    featured: true,          // the File shown large at the top of the Last Seen page
     title: 'How the Virtual Boy worked (and why it failed)',
     device: 'Nintendo Virtual Boy · 1995',
     dek: 'A 3D console with no screen: one strip of red LEDs, a mirror swinging 50 times a second, and five months on sale in Japan.',

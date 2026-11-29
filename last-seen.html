@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/site.css?v=25">
-<link rel="stylesheet" href="css/last-seen.css?v=5">
+<link rel="stylesheet" href="css/last-seen.css?v=6">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -30,14 +30,14 @@
 <header data-site-head></header>
 
 <main>
-  <!-- HERO -->
-  <section class="lsi-hero">
-    <div class="wrap lsi-hero-grid">
-      <div>
+  <!-- HEADER STRIP -->
+  <section class="lsi-head">
+    <div class="wrap lsi-head-grid">
+      <div class="lsi-head-l">
         <span class="label label--accent">Last Seen · The Files</span>
-        <h1 class="display lsi-title">Last Seen<span class="dot">.</span></h1>
-        <p class="lede">Field notes on rare and forgotten technology: how it worked, why it vanished and what’s left of it. A new File every week.</p>
+        <h1 class="lsi-title">Last Seen<span class="dot">.</span></h1>
       </div>
+      <p class="lsi-head-lede">Field notes on rare and forgotten technology: how it worked, why it vanished and what’s left of it. A new File every week.</p>
       <dl class="lsi-stats">
         <div><dt class="label">Files</dt><dd data-stat="files">0</dd></div>
         <div><dt class="label">Latest</dt><dd data-stat="latest">—</dd></div>
@@ -46,7 +46,7 @@
     </div>
   </section>
 
-  <!-- LATEST -->
+  <!-- SHOWCASE: the featured File -->
   <section class="lsi-feature-sec">
     <div class="wrap"><div id="lsi-feature"></div></div>
   </section>
@@ -77,8 +77,8 @@
 </main>
 
 <footer data-site-foot></footer>
-<script src="js/data.js?v=18"></script>
+<script src="js/data.js?v=19"></script>
 <script src="js/site.js?v=17"></script>
-<script src="js/files.js?v=1"></script>
+<script src="js/files.js?v=2"></script>
 </body>
 </html>
