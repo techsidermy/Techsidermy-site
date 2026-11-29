@@ -542,7 +542,6 @@ body.demo .lab-head .label::after { content: " · demo data"; color: var(--accen
 .kb-foot .pub-btn { margin-left: auto; }
 .kb-foot .lab-link.danger { margin-left: auto; }
 .kb-pipe .spec-card { border: 1px solid var(--rule); }
-.kb-pipe .spec-card .card-actions { padding: 8px 12px; }
 .chips-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ---------- CALENDAR: month ---------- */
@@ -577,3 +576,29 @@ body.demo .lab-head .label::after { content: " · demo data"; color: var(--accen
 .kb-open .spec-top { gap: 8px; }
 .kb-foot .due, .kb-foot .tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kb-col, .kb-cards, .kb-card, .kb-open { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- fit pass: items never wider than their day/column ---------- */
+.wk-list { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.wk-item { grid-template-columns: 14px minmax(0, 1fr); min-width: 0; }
+.wk-item:has(.pub-btn) { grid-template-columns: 14px minmax(0, 1fr) auto; }
+.wk-grid .wk-item:has(.pub-btn) { grid-template-columns: 14px minmax(0, 1fr); }
+.wk-grid .wk-item .pub-btn { grid-column: 1 / -1; justify-self: start; margin-top: 4px; }
+.wk-open { min-width: 0; }
+@media (max-width: 1240px) and (min-width: 961px) {
+  .wk-grid { grid-template-columns: repeat(7, minmax(150px, 1fr)); overflow-x: auto; }
+}
+.lab-head .wrap { max-width: 1400px; }
+@media (max-width: 1240px) { .td-grid { grid-template-columns: 1fr; } .td-side { grid-template-columns: 1fr 1fr; align-items: start; } }
+@media (max-width: 760px) { .td-side { grid-template-columns: 1fr; } }
+.td-files button { grid-template-columns: 52px minmax(0, 1fr) 66px; }
+.kb-pipe .card-actions { display: grid; gap: 0; padding: 0; border-top: 1px solid var(--rule); }
+.kb-pipe .card-actions > button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 11px 12px; text-align: left; white-space: normal; line-height: 1.35; border-top: 1px solid var(--rule); }
+.kb-pipe .card-actions > button:first-child { border-top: 0; }
+.kb-pipe .card-actions > button:hover { background: var(--paper); }
+@media (max-width: 620px) {
+  .kb, .kb-pipe { grid-auto-columns: 86%; }
+  .kb-col { min-height: 240px; }
+  .side-new-btn { height: 44px; }
+}
+.kb-pipe .card-actions > .pay { justify-content: flex-start; }
+.kb-foot .pub-btn:first-child { margin-left: 0; }

@@ -229,7 +229,14 @@
     clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3800);
   }
   /* drag a card onto a column; phones use the buttons on each card instead */
+  /* phones: open a board at its first column that has cards */
+  function boardStart() {
+    if (window.innerWidth > 620) return;
+    const kb = $('#view .kb'), first = kb && [...kb.children].find((c) => c.querySelector('.kb-card'));
+    if (first) kb.scrollLeft = first.offsetLeft - kb.offsetLeft;
+  }
   function dnd(onDrop) {
+    boardStart();
     $$('#view [draggable="true"]').forEach((c) => {
       c.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
       c.addEventListener('dragend', () => c.classList.remove('dragging'));
