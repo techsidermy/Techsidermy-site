@@ -232,32 +232,38 @@
   ];
 
   /* ---------- markup ---------- */
-  let dev = 0, sel = -1, auto = null, touched = false;
+  let dev = 0, sel = -1, auto = null, touched = false, forced = null, scrollE = 0;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const STEP = 3000;
   const pad2 = (n) => String(n).padStart(2, '0');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const buzz = () => { if (navigator.vibrate && matchMedia('(pointer: coarse)').matches) navigator.vibrate(6); };
 
   root.innerHTML = `
-    <div class="study-stage brackets" data-stage><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bnr"></span>
+    <div class="study-devs" role="tablist" aria-label="Choose a device">${STUDY.map((d, i) => `<button type="button" role="tab" data-dev="${i}"><span class="sd-pad"></span>${esc(d.short || d.name)}<span class="sd-yr">${d.year}</span></button>`).join('')}</div>
+    <div class="study-stage" data-stage>
       <div class="study-tilt" data-tilt><svg class="study-svg" role="img" aria-label=""></svg></div>
-      <div class="study-nav">
-        <button type="button" class="sn-btn" data-go="-1" aria-label="Previous device">←</button>
-        <span class="sn-count" data-ncount></span>
-        <button type="button" class="sn-btn" data-go="1" aria-label="Next device">→</button>
-        <span class="sn-next" data-nnext></span>
-        <button type="button" class="sn-toggle" data-toggle>Assemble</button>
-      </div>
+      <button type="button" class="sn-toggle" data-toggle aria-pressed="false">Assemble</button>
     </div>
     <div class="study-panel">
-      <span class="label label--accent" data-count></span>
+      <span class="label label--accent study-kicker" data-count></span>
       <h3 class="h2 mt-1" data-title></h3>
-      <div class="record mt-2"><header><span class="label">Specimen record</span><span class="label" data-year></span></header><dl data-record></dl></div>
       <ol class="study-parts" data-parts></ol>
-      <div class="study-detail" data-detail aria-live="polite"></div>
+      <div class="study-sheet" data-sheet>
+        <div class="ss-seg" data-seg></div>
+        <div class="ss-row">
+          <button type="button" class="ss-btn" data-step="-1" aria-label="Previous layer">‹</button>
+          <div class="ss-head"><span class="ss-n" data-sn></span><span class="ss-name" data-sname></span></div>
+          <button type="button" class="ss-btn" data-step="1" aria-label="Next layer">›</button>
+        </div>
+        <p class="ss-note" data-snote aria-live="polite"></p>
+      </div>
+      <details class="study-rec record"><summary><span class="label">Specimen record</span><span class="label" data-year></span></summary><dl data-record></dl></details>
     </div>`;
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
   const svg = $('.study-svg');
   svg.style.setProperty('--gap', GAP + 'px');
+  if (window.innerWidth > 900) $('.study-rec').open = true;
 
   /* the label column sits right of the drawing; the floor grid and shadow sit under it */
   function build(d) {
@@ -285,72 +291,101 @@
     return { vb: `0 0 ${w.toFixed(0)} ${h.toFixed(0)}`, html: `<g class="floor">${floor}${shadow}</g>${body}` };
   }
 
+  /* ---------- explode amount: follows the scroll, unless someone takes over ---------- */
+  const amount = () => (forced != null ? forced : scrollE);
+  function apply() {
+    const e = amount();
+    svg.style.setProperty('--e', e.toFixed(3));
+    svg.classList.toggle('open', e > 0.6);
+    const t = $('[data-toggle]');
+    t.textContent = e > 0.5 ? 'Assemble' : 'Explode';
+    t.setAttribute('aria-pressed', String(e <= 0.5));
+  }
+  function onScroll() {
+    const r = $('[data-stage]').getBoundingClientRect(), vh = window.innerHeight;
+    scrollE = reduce ? 1 : Math.max(0, Math.min(1, (vh * 0.78 - r.top) / (vh * 0.5)));
+    if (forced == null) apply();
+    /* phones: the layer card pins to the bottom of the screen only once the specimen is in view */
+    $('[data-sheet]').classList.toggle('is-pinned', r.top < vh * 0.55 && r.bottom > vh * 0.35);
+  }
+  let ticking = false;
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; onScroll(); }); } }, { passive: true });
+  window.addEventListener('resize', onScroll);
+
   function draw() {
     const d = STUDY[dev];
-    svg.classList.add('swap'); svg.classList.remove('open');
+    svg.classList.add('swap');
     setTimeout(() => {
       const b = build(d);
       svg.setAttribute('viewBox', b.vb); svg.innerHTML = b.html;
       svg.setAttribute('aria-label', `Exploded view of the ${d.name} ${d.model}: ${d.layers.map((l) => l[1]).reverse().join(', ')}.`);
-      svg.classList.remove('swap');
       $$('.study-svg .ly').forEach((g) => {
         const i = d.layers.length - 1 - d.layers.findIndex((l) => l[0] === g.dataset.p);
         g.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) pick(i, true); });
-        g.addEventListener('click', () => pick(i, true));
+        g.addEventListener('click', () => { pick(i, true); buzz(); });
       });
-      setTimeout(() => { svg.classList.add('open'); $('[data-toggle]').textContent = 'Assemble'; }, reduce ? 0 : 500);
+      /* a new device arrives assembled, then comes apart */
+      svg.classList.add('anim'); svg.style.setProperty('--e', '0'); svg.classList.remove('open');
+      requestAnimationFrame(() => { svg.classList.remove('swap'); setTimeout(() => { apply(); setTimeout(() => svg.classList.remove('anim'), 1100); }, reduce ? 0 : 260); });
       paint();
-    }, reduce ? 0 : 200);
-    $('[data-count]').textContent = `Specimen study · ${pad2(dev + 1)} of ${pad2(STUDY.length)}`;
+    }, reduce ? 0 : 180);
+    $('[data-count]').textContent = `Specimen ${pad2(dev + 1)} of ${pad2(STUDY.length)} · ${d.year}`;
     $('[data-title]').innerHTML = `${esc(d.short || d.name)} <span class="nw">${esc(d.model)}<span class="dot">.</span></span>`;
     $('[data-year]').textContent = d.year;
     $('[data-record]').innerHTML = d.record.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-    $('[data-parts]').innerHTML = [...d.layers].reverse().map(([, name], i) => `<li><button type="button" data-part="${i}"><span class="sp-n">${pad2(i + 1)}</span><span class="sp-name">${esc(name)}</span><span class="sp-go" aria-hidden="true">→</span></button></li>`).join('');
+    const list = [...d.layers].reverse();
+    $('[data-parts]').innerHTML = list.map(([, name], i) => `<li><button type="button" data-part="${i}"><span class="sp-n">${pad2(i + 1)}</span><span class="sp-name">${esc(name)}</span><span class="sp-go" aria-hidden="true">→</span></button></li>`).join('');
+    $('[data-seg]').innerHTML = list.map(([, name], i) => `<button type="button" data-segi="${i}" aria-label="${pad2(i + 1)} ${esc(name)}"><i></i></button>`).join('');
     $$('[data-part]').forEach((b) => b.addEventListener('click', () => pick(+b.dataset.part, true)));
-    const nx = STUDY[(dev + 1) % STUDY.length];
-    $('[data-ncount]').textContent = `${pad2(dev + 1)} / ${pad2(STUDY.length)}`;
-    $('[data-nnext]').textContent = `Next: ${nx.short || nx.name}`;
+    $$('[data-segi]').forEach((b) => b.addEventListener('click', () => { pick(+b.dataset.segi, true); buzz(); }));
+    $$('[data-dev]').forEach((b, i) => { b.setAttribute('aria-selected', String(i === dev)); if (i === dev && window.innerWidth <= 900) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); });
   }
+
   function paint() {
-    const list = [...STUDY[dev].layers].reverse(), p = sel >= 0 ? list[sel] : null;
+    const layers = STUDY[dev].layers, list = [...layers].reverse(), p = sel >= 0 ? list[sel] : null;
     svg.classList.toggle('focus', !!p);
-    const at = p ? STUDY[dev].layers.findIndex((l) => l[0] === p[0]) : -1;
+    const at = p ? layers.findIndex((l) => l[0] === p[0]) : -1;
     $$('.study-svg .ly').forEach((g, k) => { g.classList.toggle('on', !!p && g.dataset.p === p[0]); g.classList.toggle('above', !!p && k > at); });
     $$('[data-part]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.part === sel)));
-    $('[data-detail]').innerHTML = p
-      ? `<span class="label">${pad2(sel + 1)} · ${esc(p[1])}</span><p>${esc(p[2])}</p>`
-      : `<span class="label">Select a layer</span><p>Hover or tap any layer of the specimen to see what it does.</p>`;
-    const on = root.querySelector(`[data-part="${sel}"]`);
-    if (on && touched && window.innerWidth <= 900) on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    $$('[data-segi]').forEach((b) => { const i = +b.dataset.segi; b.classList.toggle('done', sel >= 0 && i < sel); b.classList.toggle('now', i === sel); b.classList.toggle('run', i === sel && !!auto); });
+    $('[data-sn]').textContent = p ? `${pad2(sel + 1)} / ${pad2(list.length)}` : `${pad2(list.length)} layers`;
+    $('[data-sname]').textContent = p ? p[1] : 'Tap a layer';
+    $('[data-snote]').textContent = p ? p[2] : 'Tap any layer of the specimen, or step through them with the arrows.';
   }
   function pick(i, byUser) {
-    if (byUser) { touched = true; stop(); }
-    if (!svg.classList.contains('open')) { svg.classList.add('open'); $('[data-toggle]').textContent = 'Assemble'; }
+    if (byUser) { touched = true; stop(); if (amount() < 0.95) { forced = 1; svg.classList.add('anim'); apply(); setTimeout(() => svg.classList.remove('anim'), 1000); } }
     sel = i; paint();
   }
-  function go(n) { dev = (dev + n + STUDY.length) % STUDY.length; sel = -1; draw(); }
+  function step(n) {
+    const len = STUDY[dev].layers.length;
+    pick(sel < 0 ? (n > 0 ? 0 : len - 1) : (sel + n + len) % len, true); buzz();
+  }
+  function setDev(i) { dev = (i + STUDY.length) % STUDY.length; sel = -1; draw(); }
 
-  $$('[data-go]').forEach((b) => b.addEventListener('click', () => { touched = true; stop(); go(+b.dataset.go); }));
-  root.addEventListener('click', (e) => { const b = e.target.closest('[data-dev]'); if (b) { touched = true; stop(); dev = +b.dataset.dev; sel = -1; draw(); } });
+  root.addEventListener('click', (e) => { const b = e.target.closest('[data-dev]'); if (b) { touched = true; stop(); setDev(+b.dataset.dev); } });
+  $$('[data-step]').forEach((b) => b.addEventListener('click', () => step(+b.dataset.step)));
   $('[data-toggle]').addEventListener('click', () => {
     touched = true; stop();
-    const open = svg.classList.toggle('open');
-    if (!open) { sel = -1; paint(); }
-    $('[data-toggle]').textContent = open ? 'Assemble' : 'Explode';
+    forced = amount() > 0.5 ? 0 : 1;
+    if (forced === 0) { sel = -1; paint(); }
+    svg.classList.add('anim'); apply(); setTimeout(() => svg.classList.remove('anim'), 1000);
   });
 
-  /* swipe the stage to change devices */
-  let x0 = null, y0 = null;
-  const stage = $('[data-stage]');
-  stage.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
-  stage.addEventListener('pointerup', (e) => {
-    if (x0 == null) return;
-    const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) { touched = true; stop(); go(dx < 0 ? 1 : -1); }
-  });
+  /* swipes: across the specimen changes device, across the card changes layer */
+  function swipe(el, fn) {
+    let x0 = null, y0 = null;
+    el.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
+    el.addEventListener('pointerup', (e) => {
+      if (x0 == null) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) { touched = true; stop(); fn(dx < 0 ? 1 : -1); }
+    });
+  }
+  swipe($('[data-stage]'), (n) => setDev(dev + n));
+  swipe($('[data-sheet]'), (n) => step(n));
 
-  /* 3D: the specimen tilts toward the pointer */
-  const tilt = $('[data-tilt]');
+  /* 3D: the specimen tilts toward the pointer (desktop) */
+  const tilt = $('[data-tilt]'), stage = $('[data-stage]');
   if (!reduce && matchMedia('(hover: hover)').matches) {
     stage.addEventListener('pointermove', (e) => {
       const r = stage.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
@@ -359,10 +394,14 @@
     stage.addEventListener('pointerleave', () => { tilt.style.transform = ''; });
   }
 
-  /* until someone touches it, walk through the layers while it's on screen */
-  function start() { if (reduce || touched || auto) return; auto = setInterval(() => { if (!svg.classList.contains('open')) return; sel = (sel + 1) % STUDY[dev].layers.length; paint(); }, 2800); }
-  function stop() { clearInterval(auto); auto = null; }
-  new IntersectionObserver((es) => es.forEach((en) => (en.isIntersecting ? start() : stop())), { threshold: 0.35 }).observe(root);
+  /* until someone touches it, walk through the layers once it has come apart */
+  function start() {
+    if (reduce || touched || auto) return;
+    auto = setInterval(() => { if (amount() < 0.95) return; sel = (sel + 1) % STUDY[dev].layers.length; paint(); }, STEP);
+  }
+  function stop() { clearInterval(auto); auto = null; $$('[data-segi]').forEach((b) => b.classList.remove('run')); }
+  new IntersectionObserver((es) => es.forEach((en) => (en.isIntersecting ? start() : stop())), { threshold: 0.3 }).observe(root);
+  root.style.setProperty('--step', STEP + 'ms');
 
-  draw();
+  draw(); onScroll();
 })();

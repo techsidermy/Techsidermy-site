@@ -138,9 +138,9 @@ body::before {
 .btn[disabled] { opacity: .35; pointer-events: none; }
 
 /* ---------- home hero ---------- */
-.hero { padding: clamp(48px, 9vw, 120px) 0 clamp(56px, 8vw, 104px); position: relative; overflow: hidden; }
+.hero { padding: clamp(24px, 4vw, 56px) 0 clamp(48px, 7vw, 96px); position: relative; overflow: hidden; }
 .hero-grid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr); gap: clamp(32px, 5vw, 72px); align-items: end; }
-.hero .label { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 30px; }
+.hero .label { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 22px; }
 .hero .label::before { content: ""; width: 10px; height: 10px; background: var(--accent); }
 .hero .lede { margin-top: 32px; }
 .hero-grid .display { font-size: clamp(44px, 6.6vw, 100px); }
@@ -882,3 +882,67 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
 }
 .study-panel [data-title] { font-size: clamp(30px, 3.3vw, 50px); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ==========================================================================
+   SPECIMEN STUDY v3: device tabs, scroll-linked explode, stepping card
+   ========================================================================== */
+.study { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); row-gap: 18px; }
+.study-devs { grid-column: 1 / -1; display: flex; gap: 0; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; }
+.study-devs::-webkit-scrollbar { display: none; }
+.study-devs button { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px 12px 0; margin-right: 22px; font: 400 11px/1 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); transition: color .2s; }
+.study-devs button:hover { color: var(--ink); }
+.study-devs button::after { content: ""; position: absolute; left: 0; right: 20px; bottom: -1px; height: 2px; background: transparent; transition: background .2s; }
+.study-devs button[aria-selected="true"] { color: var(--ink); }
+.study-devs button[aria-selected="true"]::after { background: var(--ink); }
+.sd-pad { width: 7px; height: 7px; border: 1.25px solid currentColor; }
+.study-devs button[aria-selected="true"] .sd-pad { background: var(--accent); border-color: var(--accent); }
+.sd-yr { color: var(--ink-3); letter-spacing: .1em; }
+
+.study-stage { position: relative; }
+.study-svg .ly { transform: translateY(calc(var(--i) * var(--gap, 84px) * -1 * var(--e, 1))); transition: transform .14s linear, opacity .3s var(--ease), filter .3s var(--ease); transition-delay: 0s; }
+.study-svg.open .ly { transform: translateY(calc(var(--i) * var(--gap, 84px) * -1 * var(--e, 1))); }
+.study-svg.anim .ly { transition: transform 1s var(--ease), opacity .3s var(--ease), filter .3s var(--ease); transition-delay: calc(var(--i) * 50ms), 0s, 0s; }
+.study-svg.focus .ly.on { transform: translateY(calc(var(--i) * var(--gap, 84px) * -1 * var(--e, 1) - 16px)); }
+.sn-toggle { position: absolute; top: 0; right: 0; z-index: 3; padding: 8px 0; }
+
+.study-kicker { display: block; }
+.study-panel [data-title] { margin-bottom: 4px; }
+.study-sheet { margin-top: 14px; background: #fff; border: 1px solid var(--rule); padding: 12px 14px 16px; display: grid; gap: 10px; touch-action: pan-y; }
+.ss-seg { display: flex; gap: 4px; }
+.ss-seg button { flex: 1; height: 18px; padding: 7px 0; display: block; }
+.ss-seg i { display: block; height: 3px; background: var(--rule); position: relative; overflow: hidden; }
+.ss-seg button.done i { background: var(--ink-3); }
+.ss-seg button.now i { background: var(--accent); }
+.ss-seg button.run i { background: var(--rule); }
+.ss-seg button.run i::after { content: ""; position: absolute; inset: 0; background: var(--accent); transform-origin: left; animation: ss-fill var(--step, 3000ms) linear forwards; }
+@keyframes ss-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ss-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; gap: 8px; }
+.ss-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--rule); font: 400 18px/1 var(--f-sans); color: var(--ink-2); transition: border-color .2s, color .2s; }
+.ss-btn:hover { border-color: var(--ink); color: var(--ink); }
+.ss-btn:active { transform: scale(.96); }
+.ss-head { display: grid; gap: 4px; justify-items: center; text-align: center; min-width: 0; }
+.ss-n { font: 500 10px/1 var(--f-mono); letter-spacing: .16em; color: var(--accent); }
+.ss-name { font: 500 16px/1.2 var(--f-sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ss-note { margin: 0; font: 400 15px/1.6 var(--f-sans); color: var(--ink-2); min-height: 4.8em; }
+.study-rec { margin-top: 16px; }
+.study-rec summary { list-style: none; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--ink); cursor: pointer; }
+.study-rec summary::-webkit-details-marker { display: none; }
+.study-rec:not([open]) summary { border-bottom: 0; }
+.study-rec summary .label:first-child::after { content: " +"; }
+.study-rec[open] summary .label:first-child::after { content: " −"; }
+.study-rec dl { grid-template-columns: 96px 1fr; }
+
+@media (max-width: 900px) {
+  .study { grid-template-columns: 1fr; row-gap: 0; }
+  .study-panel { display: contents; }
+  .study-devs { order: 0; margin-bottom: 18px; }
+  .study-kicker { order: 1; }
+  .study-panel [data-title] { order: 2; margin: 8px 0 6px; }
+  .study-stage { order: 3; }
+  .study-parts { display: none; }
+  .study-sheet { order: 4; position: relative; }
+  .study-sheet.is-pinned { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 6; margin-top: 8px; box-shadow: 0 18px 40px -22px rgba(15,18,21,.38); }
+  .study-rec { order: 5; }
+  .sn-toggle { top: -4px; }
+  .ss-note { min-height: 0; font-size: 14.5px; }
+}

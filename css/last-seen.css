@@ -4,7 +4,7 @@
    ========================================================================== */
 
 /* ---------- file hero ---------- */
-.ls-hero { padding: clamp(40px, 7vw, 96px) 0 clamp(40px, 6vw, 72px); }
+.ls-hero { padding: clamp(24px, 4vw, 56px) 0 clamp(40px, 6vw, 72px); }
 .ls-hero-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
 .ls-hero .label--accent { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 26px; }
 .ls-hero .label--accent::before { content: ""; width: 10px; height: 10px; background: var(--accent); }
@@ -219,7 +219,7 @@ a.lsi-card:hover { border-color: var(--ink-3); transform: translateY(-2px); }
 }
 
 /* ---------- Last Seen index v2: slim header strip + showcase ---------- */
-.lsi-head { padding: clamp(36px, 5vw, 64px) 0 clamp(24px, 3vw, 36px); }
+.lsi-head { padding: clamp(24px, 3.5vw, 44px) 0 clamp(24px, 3vw, 36px); }
 .lsi-head-grid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: clamp(20px, 4vw, 56px); align-items: end; padding-bottom: 20px; border-bottom: 1px solid var(--ink); }
 .lsi-head-l { display: grid; gap: 10px; }
 .lsi-head-l .label { display: inline-flex; align-items: center; gap: 10px; }
