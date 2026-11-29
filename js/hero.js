@@ -14,7 +14,7 @@
 
   /* what the carousel shows, in order */
   const SHOW = [
-    { num: '0001', img: 'assets/img/0001-plate.webp', view: 'Mounted plate' },
+    { num: '0001', img: 'assets/img/0001-plate-real.webp', view: 'Mounted plate', w: 1540, h: 1960 },
     { num: '0002', img: 'assets/img/0002-blueprint.webp', view: 'Blueprint' },
     { num: '0001', img: 'assets/img/0001-blueprint.webp', view: 'Blueprint' },
     { commission: true }
@@ -33,7 +33,7 @@
       ${SHOW.map((x, i) => `<a class="hs-item" href="${x.href}" data-i="${i}" tabindex="-1" aria-hidden="true">
         <span class="hs-frame">${x.commission
           ? `<span class="hs-empty"><span class="hs-empty-in"><span class="label">Your device here</span><b>Preserved at 1:1</b><span class="hs-empty-cta">Join the queue →</span></span></span>`
-          : `<img src="${x.img}" alt="" loading="${i ? 'lazy' : 'eager'}" width="1400" height="1782">`}</span></a>`).join('')}
+          : `<img src="${x.img}" alt="" loading="${i ? 'lazy' : 'eager'}" decoding="async" width="${x.w || 1400}" height="${x.h || 1782}">`}<span class="hs-glass" aria-hidden="true"></span></span></a>`).join('')}
     </div>
     <div class="hs-cap">
       <div class="hs-cap-l"><span class="hs-status" data-status></span><b class="hs-title" data-title></b><span class="hs-meta" data-meta></span></div>
