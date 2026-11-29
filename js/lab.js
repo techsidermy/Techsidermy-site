@@ -29,7 +29,8 @@
                  plate_ordered: 'mounting', mounting: 'framed', framed: 'shipped', shipped: 'complete' };
 
   const cfg = window.LAB_CONFIG || {};
-  const DEMO = new URLSearchParams(location.search).has('demo') && !/techsidermy\.(store|shop)$/.test(location.hostname);
+  const PROD = /techsidermy\.(store|shop)$/.test(location.hostname);
+  const DEMO = !PROD && (new URLSearchParams(location.search).has('demo') || !cfg.supabaseUrl);
   if (!DEMO && (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase)) { $('#setup').hidden = false; return; }
   const db = DEMO ? demoDb() : window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
