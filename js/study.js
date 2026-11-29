@@ -10,7 +10,8 @@
   if (!root) return;
 
   /* ---------- isometric kit ---------- */
-  const C = Math.cos(Math.PI / 6), S = 2.05, GAP = 84;
+  const C = Math.cos(Math.PI / 6), S = 2.05;
+  let GAP = 84;
   let OX = 330, OY = 0;
   const P = (x, y, z) => [OX + (x - y) * C * S, OY + (x + y) * 0.5 * S - z * S];
   const pts = (a) => a.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
@@ -205,6 +206,7 @@
   /* the label column sits right of the drawing; the floor grid and shadow sit under it */
   function build(d) {
     const n = d.layers.length;
+    GAP = window.innerWidth <= 620 ? 64 : 84; svg.style.setProperty('--gap', GAP + 'px');
     OX = d.H * C * S + 30;
     OY = 26 + (n - 1) * GAP + d.ztop * S;
     const LX = OX + d.W * C * S + 40;

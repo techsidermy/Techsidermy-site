@@ -214,9 +214,11 @@
         <a class="fs-ig" href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">Watch the reels · @techsidermy.lab →</a>
       </aside>`;
     $('#home-files').hidden = false;
-    const num = $('[data-files-num]'); if (num) num.textContent = $('#home-shop') && !$('#home-shop').hidden ? '§ 04' : '§ 03';
     observeReveals();
   }
+
+  // home: number the sections that are showing, in order
+  if ($('#study')) $$('main .sec-num').filter((el) => !el.closest('[hidden]')).forEach((el, i) => { el.textContent = '§ ' + String(i + 1).padStart(2, '0'); });
 
   /* ---------- specimen dialog ---------- */
   let lastFocus = null;

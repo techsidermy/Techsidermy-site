@@ -23,7 +23,7 @@
 <!-- /seo -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=21">
+<link rel="stylesheet" href="css/site.css?v=22">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -76,15 +76,6 @@
     </div>
   </section>
 
-  <!-- SPECIMEN STUDY: interactive dissection, swipe between devices -->
-  <section class="section" id="study">
-    <div class="wrap">
-      <div class="sec-head"><span class="sec-num">§ 01</span><div><span class="label">Specimen study</span><h2 class="h2 mt-1">Take one apart<span class="dot">.</span></h2></div></div>
-      <p class="lede study-lede">Every specimen starts as a dissection. Tap a part to see what it did, or swipe to the next device.</p>
-      <div class="study rv" data-study></div>
-    </div>
-  </section>
-
   <!-- ANATOMY -->
   <section class="section">
     <div class="wrap feature feature--anat">
@@ -109,7 +100,7 @@
   <!-- PREMISE -->
   <section class="section">
     <div class="wrap">
-      <div class="sec-head"><span class="sec-num">§ 02</span><span class="label">The premise</span></div>
+      <div class="sec-head"><span class="sec-num">§ 01</span><span class="label">The premise</span></div>
       <p class="pull rv" style="font: 600 clamp(30px, 4.4vw, 56px)/1.02 var(--f-display); text-transform: uppercase; margin: 0; max-width: 20ch">Taxidermy preserved what nature left behind. We preserve what progress leaves behind<span class="dot">.</span></p>
       <div class="lineage rv">
         <div><span class="yr">1600s</span><p class="mono-sm"><b>Cabinets of curiosity.</b> Collectors fill rooms with shells, bones and specimens.</p></div>
@@ -123,8 +114,17 @@
   <!-- FROM THE ARCHIVE: shows itself once pieces are for sale -->
   <section class="section" id="home-shop" hidden>
     <div class="wrap">
-      <div class="block-row"><div class="sec-head"><span class="sec-num">§ 03</span><div><span class="label">From the Archive</span><h2 class="h2 mt-1">Available now<span class="dot">.</span></h2></div></div><a class="lab-more" href="archive.html#available">All specimens →</a></div>
+      <div class="block-row"><div class="sec-head"><span class="sec-num">§ 02</span><div><span class="label">From the Archive</span><h2 class="h2 mt-1">Available now<span class="dot">.</span></h2></div></div><a class="lab-more" href="archive.html#available">All specimens →</a></div>
       <div class="grid" id="featured-grid"></div>
+    </div>
+  </section>
+
+  <!-- SPECIMEN STUDY: interactive dissection, swipe between devices -->
+  <section class="section" id="study">
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">§ 02</span><div><span class="label">Specimen study</span><h2 class="h2 mt-1">Take one apart<span class="dot">.</span></h2></div></div>
+      <p class="lede study-lede">Every specimen starts as a dissection. Tap a part to see what it did, or swipe to the next device.</p>
+      <div class="study rv" data-study></div>
     </div>
   </section>
 
@@ -160,6 +160,6 @@
 <footer data-site-foot></footer>
 <script src="js/data.js?v=17"></script>
 <script src="js/site.js?v=16"></script>
-<script src="js/study.js?v=4"></script>
+<script src="js/study.js?v=5"></script>
 </body>
 </html>

@@ -811,3 +811,26 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
 .file-lead .file-media { aspect-ratio: auto; min-height: 320px; height: 100%; }
 @media (max-width: 720px) { .file-lead .file-media { aspect-ratio: 16 / 10; min-height: 0; height: auto; } }
 .file-lead .file-media img { object-position: 0% 50%; }
+
+/* ---------- specimen study on phones and tablets: title, specimen, layers, note, record ---------- */
+@media (max-width: 900px) {
+  .study { gap: 0; }
+  .study-panel { display: contents; }
+  .study-panel [data-count] { order: 1; }
+  .study-panel [data-title] { order: 2; margin: 8px 0 18px; font-size: clamp(30px, 8vw, 44px); }
+  .study-stage { order: 3; }
+  .study-parts { order: 4; margin: 14px 0 0; }
+  .study-detail { order: 5; margin-top: 12px; min-height: 0; }
+  .study-panel .record { order: 6; margin-top: 18px; }
+  .study-nav { gap: 8px; }
+  .study-dots { margin-left: 6px; }
+  .study-parts button { min-height: 40px; }
+}
+@media (max-width: 620px) {
+  .study-stage { padding: 10px 10px 0; margin-inline: calc(var(--gut) * -0.5); }
+  .study-nav { margin: 6px -10px 0; padding: 8px 10px; }
+  .study-detail p { font-size: 15px; }
+  .study-panel .record dl { grid-template-columns: 84px 1fr; }
+}
+.study-svg .ly.on { filter: drop-shadow(0 16px 14px rgba(15,18,21,.22)); }
+@media (max-width: 900px) { .study-svg { max-height: 74vh; width: 100%; margin: 0 auto; } }
