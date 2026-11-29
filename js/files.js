@@ -26,8 +26,6 @@
   }
 
   const real = posts.filter((p) => !p.demo);
-  $('[data-stat="files"]').textContent = String(real.length).padStart(2, '0');
-  $('[data-stat="latest"]').textContent = real[0] ? fmt(real[0].date).replace(/, \d{4}$/, '') : '—';
 
   const cover = (p, big) => p.image
     ? `<img src="${esc(p.image)}" alt="" loading="${big ? 'eager' : 'lazy'}">`
@@ -38,16 +36,15 @@
   const lead = real.find((p) => p.featured) || real[0];
   if (lead) {
     $('#lsi-feature').innerHTML = `
-      <article class="lsi-show">
-        <a class="lsi-show-media brackets" href="${esc(lead.url)}" aria-label="${esc(lead.title)}"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bnr"></span>${cover(lead, true)}</a>
-        <div class="lsi-show-body">
+      <a class="lsi-show" href="${esc(lead.url)}">
+        <span class="lsi-show-media brackets"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bnr"></span>${cover(lead, true)}</span>
+        <span class="lsi-show-body">
           <span class="label label--accent">Featured · ${label(lead)}${lead.category ? ' · ' + esc(lead.category) : ''}</span>
-          <h2 class="lsi-show-title"><a href="${esc(lead.url)}">${esc(lead.title)}</a><span class="dot">.</span></h2>
-          <p class="lsi-show-dek">${esc(lead.dek)}</p>
-          <div class="lsi-show-meta"><span>${fmt(lead.date)}</span><span>${esc(lead.read)} read</span>${lead.device ? `<span>${esc(lead.device)}</span>` : ''}</div>
-          <a class="btn" href="${esc(lead.url)}">Read the File</a>
-        </div>
-      </article>`;
+          <h2 class="lsi-show-title">${esc(lead.title)}<span class="dot">.</span></h2>
+          <span class="lsi-show-dek">${esc(lead.dek)}</span>
+          <span class="lsi-show-meta"><span>${fmt(lead.date)}</span><span>${esc(lead.read)} read</span>${lead.device ? `<span>${esc(lead.device)}</span>` : ''}</span>
+        </span>
+      </a>`;
   }
 
   /* categories: only the ones in use, with counts */
@@ -58,7 +55,7 @@
   function render() {
     const filtering = cat !== 'All' || q;
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = posts.filter((p) => (filtering || p !== lead))
+    const list = posts.filter((p) => filtering || p !== lead)
       .filter((p) => cat === 'All' || p.category === cat)
       .filter((p) => words.every((w) => [p.title, p.dek, p.device, p.category].join(' ').toLowerCase().includes(w)));
     $('#lsi-grid').innerHTML = list.map((p) => `
@@ -70,14 +67,11 @@
           <p>${esc(p.dek)}</p>
           <span class="lsi-card-foot">${p.demo ? 'In the queue' : `${fmt(p.date)} · ${esc(p.read)} read`}</span>
         </div>
-      </a>`).join('') + (!filtering && !DEMO ? `
-      <div class="lsi-card lsi-card--next"><div class="lsi-card-media"><div class="lsi-fb"><span class="label">${no((lead ? lead.file : 0) + 1)}</span><b>In progress</b><span class="lsi-fb-yr">Filing soon</span></div></div>
-        <div class="lsi-card-body"><span class="lsi-card-meta"><span>Up next</span></span><h3 class="lsi-card-title">The next File is already in progress</h3><p>A new one every week. The reel comes first on Instagram.</p></div></div>` : '');
-    const shown = list.length + (filtering ? 0 : lead ? 1 : 0);
+      </a>`).join('');
     $('[data-count]').textContent = filtering ? `${list.length} of ${posts.length}` : `${posts.length} total`;
     $('#lsi-empty').hidden = list.length > 0 || !filtering;
-    $('.lsi-feature-sec').hidden = !!filtering;
-    void shown;
+    /* with only the featured File published, the list below would just repeat it */
+    $('.lsi-all').hidden = !filtering && list.length === 0;
   }
   $('#lsi-cats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]'); if (!b) return;
@@ -89,4 +83,8 @@
   $('#lsi-q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { q = e.target.value.trim(); render(); }, 120); });
   document.addEventListener('click', (e) => { if (e.target.closest('.is-demo')) e.preventDefault(); });
   render();
+
+  /* coming up: the next Files as a sentence, not as posts */
+  const nx = document.getElementById('lsi-next');
+  if (nx && window.TSL_COMING_UP) { const h = window.TSL_COMING_UP(); if (h) nx.innerHTML = h; else nx.closest('section').hidden = true; }
 })();

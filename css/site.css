@@ -973,3 +973,10 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
   .sd-name { gap: 7px; font-size: 10.5px; letter-spacing: .12em; }
   .sd-yr { padding-left: 0; }
 }
+
+/* coming up: next Files as a line of text */
+.coming-up { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--ink); }
+.coming-up p { margin: 0; font: 400 16px/1.7 var(--f-sans); color: var(--ink-2); }
+.coming-up b { font-weight: 500; color: var(--ink); }
+.coming-up p span { font: 400 11.5px/1 var(--f-mono); letter-spacing: .08em; color: var(--ink-3); white-space: nowrap; }
+.files-side .coming-up { margin-top: 0; }

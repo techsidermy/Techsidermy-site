@@ -246,7 +246,6 @@
       <button type="button" class="sn-toggle" data-toggle aria-pressed="false">Assemble</button>
     </div>
     <div class="study-panel">
-      <span class="label label--accent study-kicker" data-count></span>
       <h3 class="h2 mt-1" data-title></h3>
       <ol class="study-parts" data-parts></ol>
       <div class="study-sheet" data-sheet>
@@ -329,7 +328,6 @@
       requestAnimationFrame(() => { svg.classList.remove('swap'); setTimeout(() => { apply(); setTimeout(() => svg.classList.remove('anim'), 1100); }, reduce ? 0 : 260); });
       paint();
     }, reduce ? 0 : 180);
-    $('[data-count]').textContent = `Specimen ${pad2(dev + 1)} of ${pad2(STUDY.length)} · ${d.year}`;
     $('[data-title]').innerHTML = `${esc(d.short || d.name)} <span class="nw">${esc(d.model)}<span class="dot">.</span></span>`;
     $('[data-year]').textContent = d.year;
     $('[data-record]').innerHTML = d.record.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');

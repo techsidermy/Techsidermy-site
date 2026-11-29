@@ -188,6 +188,17 @@
     }
   }
 
+  // the next Files and their dates, written as a sentence (data in js/data.js)
+  function comingUp() {
+    const U = (window.UPCOMING || []).slice(0, 3);
+    if (!U.length) return '';
+    const md = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const items = U.map((x) => `<b>${x.device}</b> <span>${md(x.date)}</span>`);
+    const line = items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1] : items[0];
+    return `<div class="coming-up"><span class="label">Coming up</span><p>${line}.</p></div>`;
+  }
+  window.TSL_COMING_UP = comingUp;
+
   // home: newest Last Seen Files (hidden until the blog launches)
   const files = $('#files-grid');
   if (files && BLOG_LIVE && window.POSTS && window.POSTS.length) {
@@ -208,10 +219,8 @@
         </div>
       </a>
       <aside class="files-side rv" aria-label="More Files">
-        <span class="label">${rest.length ? 'Earlier Files' : 'Up next'}</span>
-        <ul>${side}${rest.length < 3 ? `
-          <li class="fs-next"><span class="fs-no">${no(next)}</span><span class="fs-t">In progress</span><span class="fs-d">A new File every week</span></li>` : ''}</ul>
-        <a class="fs-ig" href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">Watch the reels · @techsidermy.lab →</a>
+        ${rest.length ? `<span class="label">Earlier Files</span><ul>${side}</ul>` : ''}
+        ${comingUp()}
       </aside>`;
     $('#home-files').hidden = false;
     observeReveals();

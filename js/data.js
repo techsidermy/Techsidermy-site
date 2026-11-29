@@ -199,3 +199,13 @@ window.POSTS = [
     image: 'assets/last-seen/01/cover.jpg'
   }
 ];
+
+/* ==========================================================================
+   COMING UP: the next Files and their release dates. Shown as a short line on
+   the home page and the Last Seen page (never as posts). Keep three here.
+   ========================================================================== */
+window.UPCOMING = [
+  { device: 'Sony Mavica', date: '2026-12-06' },
+  { device: 'Nokia N-Gage', date: '2026-12-13' },
+  { device: 'Nintendo 64DD', date: '2026-12-20' }
+];

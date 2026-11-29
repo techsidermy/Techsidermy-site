@@ -248,3 +248,15 @@ a.lsi-card:hover { border-color: var(--ink-3); transform: translateY(-2px); }
 @media (max-width: 900px) { .lsi-show { grid-template-columns: 1fr; } }
 .lsi-head-grid { border-bottom: 0; padding-bottom: 0; background: linear-gradient(var(--ink), var(--ink)) left bottom / 100% 1px no-repeat; background-origin: content-box; background-clip: content-box; }
 .lsi-head-grid > * { margin-bottom: 22px; }
+
+/* showcase: the whole piece is one link */
+.lsi-feature-sec { padding-top: clamp(28px, 4.5vw, 64px); }
+a.lsi-show { color: inherit; }
+.lsi-show-body > * { display: block; }
+.lsi-show-meta { display: flex; }
+.lsi-show:hover .lsi-show-title { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.lsi-show:hover .lsi-show-media img { transform: scale(1.02); }
+.lsi-show:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; }
+.lsi-next-sec { padding-top: clamp(24px, 4vw, 48px); }
+.lsi-next .coming-up { max-width: 760px; }
+.lsi-next .coming-up p { font-size: clamp(18px, 1.8vw, 22px); line-height: 1.6; }
