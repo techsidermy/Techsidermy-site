@@ -946,3 +946,16 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
   .sn-toggle { top: -4px; }
   .ss-note { min-height: 0; font-size: 14.5px; }
 }
+
+/* layer card: part of the page, not a white box */
+.study-sheet { background: transparent; border: 0; border-top: 1px solid var(--rule); padding: 12px 0 4px; box-shadow: none; }
+.ss-btn { border-color: transparent; color: var(--ink-3); }
+.ss-btn:hover { border-color: var(--rule); color: var(--ink); }
+.ss-seg i { background: var(--trace); opacity: .5; }
+.ss-seg button.done i { background: var(--ink-3); opacity: 1; }
+.ss-seg button.now i, .ss-seg button.run i { opacity: 1; }
+.study-parts button[aria-pressed="true"] { background: rgba(255,255,255,.45); }
+@media (max-width: 900px) {
+  .study-sheet.is-pinned { background: rgba(243,245,246,.86); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); border-top: 1px solid var(--rule); box-shadow: 0 -10px 30px -24px rgba(15,18,21,.25); margin-inline: calc(var(--gut) * -1); padding: 10px var(--gut) calc(8px + env(safe-area-inset-bottom)); bottom: 0; }
+  .study-sheet { padding: 12px 0 4px; }
+}
