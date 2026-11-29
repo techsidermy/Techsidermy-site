@@ -194,7 +194,7 @@ window.POSTS = [
     device: 'Nintendo Virtual Boy · 1995',
     dek: 'A 3D console with no screen: one strip of red LEDs, a mirror swinging 50 times a second, and five months on sale in Japan.',
     url: 'last-seen-virtual-boy.html',
-    date: '2026-12-01',
+    date: '2026-11-29',
     read: '7 min',
     image: 'assets/last-seen/01/cover.jpg'
   }

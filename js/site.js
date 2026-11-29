@@ -8,7 +8,7 @@
 
   /* ---------- shared header + footer ---------- */
   /* Blog stays out of the live menu until it launches; it still shows on blog pages themselves */
-  const BLOG_LIVE = false;
+  const BLOG_LIVE = true;
   const NAV = [
     ['index.html', 'Index', 'home'],
     ['archive.html', 'Archive', 'archive'],

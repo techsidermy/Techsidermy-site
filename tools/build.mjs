@@ -134,7 +134,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=18"></script>
-<script src="js/site.js?v=17"></script>
+<script src="js/site.js?v=18"></script>
 </body>
 </html>
 `;
@@ -157,7 +157,7 @@ if (archive.includes(START) && archive.includes(END)) {
 }
 
 /* ---------- sitemap ---------- */
-const urls = [['/', '1.0'], ['/archive', '0.9'], ['/submit', '0.9'], ['/practice', '0.6'],
+const urls = [['/', '1.0'], ['/archive', '0.9'], ['/submit', '0.9'], ['/practice', '0.6'], ['/last-seen', '0.8'], ['/last-seen-virtual-boy', '0.7'],
   ...specimens.map((s) => [`/specimen-${s.num}`, forSale(s) ? '0.8' : '0.6'])];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
