@@ -349,7 +349,7 @@
     if (tiersEl) tiersEl.innerHTML = Object.entries(T).map(([z, t]) => `
       <div class="tier"><span class="tz">${z}</span><span class="tf">${t.frame}</span>
         <span class="tp">${money(t.price)}<s>${money(t.regular)}</s></span></div>`).join('');
-    $$('[data-z]').forEach((el) => { const t = T[el.dataset.z]; if (t) el.textContent = `${t.frame} · ${money(t.price)}`; });
+    $$('[data-z]').forEach((el) => { const t = T[el.dataset.z]; if (t) el.textContent = `${t.frame} · ${money(t.price)}${t.ship ? ` + ${money(t.ship)} ship` : ''}`; });
   }
 
   /* ---------- SUBMIT: multi-step intake form ---------- */
@@ -428,9 +428,9 @@
       if (!t) { box.innerHTML = '<p class="pb-note">Pick a frame size in step 1 to see your price.</p>'; return; }
       const ship = t.ship || 0;
       box.innerHTML = `
-        <div class="pb-row"><span>Commission · size ${v('frame_size')} (${t.frame})</span><span>${money(t.price - ship)}</span></div>
-        <div class="pb-row"><span>Insured return shipping · included</span><span>${money(ship)}</span></div>
-        <div class="pb-row pb-total"><span>Total, paid once today</span><span>${money(t.price)}</span></div>
+        <div class="pb-row"><span>Commission · size ${v('frame_size')} (${t.frame})</span><span>${money(t.price)}</span></div>
+        <div class="pb-row"><span>Insured return shipping · flat rate</span><span>${money(ship)}</span></div>
+        <div class="pb-row pb-total"><span>Total, paid once today</span><span>${money(t.price + ship)}</span></div>
         <p class="pb-note">You'll pay on the next step, secured by Stripe. No deposit, nothing due later. If we can't take your device, you're refunded in full; if it needs a different frame size, we ask before charging the difference.</p>`;
     }
 
@@ -543,9 +543,9 @@
       const total = sess.total && sess.total.total && sess.total.total.amount;   // Stripe's own formatted total
       const t = TIERS[v('frame_size')] || {};
       $('#pay-summary').innerHTML = `
-        <div class="pb-row"><span>${esc(v('model') || 'Your device')} · size ${v('frame_size')}${t.frame ? ` (${t.frame})` : ''}</span><span>${t.price != null ? money(t.price - (t.ship || 0)) : ''}</span></div>
-        <div class="pb-row"><span>Insured return shipping · included</span><span>${t.ship != null ? money(t.ship) : ''}</span></div>
-        <div class="pb-row pb-total"><span>Total</span><span>${total || (t.price != null ? money(t.price) : '')}</span></div>`;
+        <div class="pb-row"><span>${esc(v('model') || 'Your device')} · size ${v('frame_size')}${t.frame ? ` (${t.frame})` : ''}</span><span>${t.price != null ? money(t.price) : ''}</span></div>
+        <div class="pb-row"><span>Insured return shipping · flat rate</span><span>${t.ship != null ? money(t.ship) : ''}</span></div>
+        <div class="pb-row pb-total"><span>Total</span><span>${total || (t.price != null ? money(t.price + (t.ship || 0)) : '')}</span></div>`;
       showPayStep();
       go2.textContent = `Pay ${total || ''}`.trim(); go2.disabled = false;
       go2.onclick = async () => {

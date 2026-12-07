@@ -152,8 +152,8 @@ window.ARCHIVE_SLOTS = 4;
 window.COMMISSION = {
   price: 175,             // "from" price shown in the strip (smallest founding rate)
   regular: 225,
-  // Frame sizes. price = founding rate (what the client pays, all in), regular = standard rate.
-  // ship = the insured return shipping already inside price, shown as its own line in the breakdown.
+  // Frame sizes. price = founding rate for the commission, regular = standard rate.
+  // ship = insured return shipping, charged on top of price as its own line at checkout.
   // These numbers are also what Stripe charges: the build copies them to netlify/lib/pricing.json.
   tiers: {
     S:  { frame: '8 × 10 in',  price: 175, regular: 225, ship: 20 },
@@ -175,7 +175,7 @@ window.COMMISSION = {
     'Other':                { tier: null, hint: 'Pick your best guess. We confirm the size at intake.' }
   },
   founding: 'Founding rates · first 10 specimens',
-  returnShipping: 'Insured return shipping included',
+  returnShipping: 'Insured return shipping, flat rate by size, added at checkout',
   turnaround: '3–4 weeks from intake',
   queue: 'Intake open · pay at submission, ship when ready',
   deviceGraceDays: 14   // days after payment before the client gets an automatic "ship your device" reminder

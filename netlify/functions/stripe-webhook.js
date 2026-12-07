@@ -72,7 +72,7 @@ async function paid(o) {
         eyebrow: 'Payment received', title: 'Your spot is locked in',
         body: M.p(`Hi ${M.esc(first)}, thank you. Your ${M.esc(y.device)} has a place on the bench.`)
           + M.facts([['Device', y.device], ['Frame', t ? `${y.frame_size} · ${t.frame}` : y.frame_size],
-                     ['Commission', t ? M.money(t.price - t.ship) : ''], ['Insured return shipping', t ? `${M.money(t.ship)} (included)` : ''],
+                     ['Commission', t ? M.money(t.price) : ''], ['Insured return shipping', t ? M.money(t.ship) : ''],
                      ['Paid', M.money(o.amount_total / 100)]])
           + M.p('<b style="color:#0F1215">Next: send us the device.</b>')
           + (shipTo ? M.p('Ship it to:') + M.quote(shipTo) : M.p('We’ll email the lab address within one business day.'))

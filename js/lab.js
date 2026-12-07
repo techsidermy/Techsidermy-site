@@ -781,7 +781,7 @@
     return `<section class="pay-panel" id="pay-panel">
       <span class="label">Payment</span>
       <dl class="pay-facts">
-        <div><dt>Price</dt><dd>${x.price != null ? money(x.price, true) : '—'}${Number(x.ship_charged) ? ` <span class="sub">incl. ${money(x.ship_charged)} shipping</span>` : ''}</dd></div>
+        <div><dt>Price</dt><dd>${x.price != null ? money(x.price, true) : '—'}${Number(x.ship_charged) ? ` <span class="sub">incl. ${money(x.ship_charged)} return shipping</span>` : ''}</dd></div>
         <div><dt>Paid</dt><dd>${money(paidAmt, true)}${x.accepted_on && paidAmt ? ` <span class="sub">${fmtDate(x.accepted_on)}</span>` : ''}</dd></div>
         ${Number(x.refunded) ? `<div><dt>Refunded</dt><dd>${money(x.refunded, true)}</dd></div>` : ''}
         ${owed > 0 && !cancelled ? `<div><dt>Owed</dt><dd class="owed">${money(owed, true)}</dd></div>` : ''}
@@ -794,7 +794,7 @@
         ${x.stage === 'awaiting_device' ? `<button type="button" class="lab-link" data-remind="${x.id}">Send “ship your device” reminder${x.reminder_sent_on ? ` (last ${fmtDate(x.reminder_sent_on)})` : ''}</button>` : ''}
       </div>
       <details class="pay-sub"><summary>Change frame size</summary>
-        <div class="pay-row"><select id="pay-size">${Object.entries(T).map(([k, t]) => `<option value="${k}" ${k === x.frame_size ? 'selected' : ''}>${k} · ${t.frame} · ${money(t.price)}</option>`).join('')}</select>
+        <div class="pay-row"><select id="pay-size">${Object.entries(T).map(([k, t]) => `<option value="${k}" ${k === x.frame_size ? 'selected' : ''}>${k} · ${t.frame} · ${money(t.price + (t.ship || 0))} with shipping</option>`).join('')}</select>
           <button type="button" class="btn btn--sm" id="pay-resize">Apply</button></div>
         <p class="sub" id="pay-size-note"></p></details>
       ${paidAmt > 0 ? `<details class="pay-sub"><summary>Refund${x.stage === 'shipped' || x.stage === 'complete' ? '' : ' or cancel'}</summary>
@@ -822,8 +822,8 @@
     if (sel) {
       const explain = () => {
         const t = T[sel.value]; if (!t || sel.value === x.frame_size) { note.textContent = ''; return; }
-        const d = t.price - Number(x.paid || 0);
-        note.textContent = !Number(x.paid) ? `New price ${money(t.price)}. Their next payment link uses it.`
+        const all = t.price + (t.ship || 0), d = all - Number(x.paid || 0);
+        note.textContent = !Number(x.paid) ? `New total ${money(all)} with shipping. Their next payment link uses it.`
           : d > 0 ? `They’ll be emailed a link for the ${money(d)} difference.` : d < 0 ? `${money(-d)} is refunded to their card automatically.` : 'Same price. Nothing to charge or refund.';
       };
       sel.addEventListener('change', explain);
@@ -1115,7 +1115,7 @@
     ['customer_name', 'Client name', 'text'], ['customer_email', 'Client email', 'email'],
     ['device_type', 'Device type', 'text'], ['device_year', 'Year', 'text'],
     ['frame_size', 'Frame size', 'select', { options: [['', '—'], ['S', 'S · 8 × 10'], ['M', 'M · 11 × 14'], ['L', 'L · 16 × 20'], ['XL', 'XL · 22 × 28']] }],
-    ['price', 'Price (shipping included)', 'number'], ['paid', 'Amount paid (net of refunds)', 'number'], ['costs', 'Costs on this piece', 'number'],
+    ['price', 'Total price (with shipping)', 'number'], ['paid', 'Amount paid (net of refunds)', 'number'], ['costs', 'Costs on this piece', 'number'],
     ['due_on', 'Due', 'date'], ['received_on', 'Device received', 'date'],
     ['shipped_on', 'Shipped', 'date'], ['tracking', 'Tracking Nº', 'text'],
     ['story', 'Their story', 'textarea'], ['note', 'Note for the plate', 'textarea'],

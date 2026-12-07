@@ -36,7 +36,7 @@ exports.handler = async (event) => {
       const sent = await mail({
         subject: `Payment link · ${x.device}`,
         html: M.layout({ preheader: `${M.money(owed)} to finish your submission.`, eyebrow: 'Payment link', title: kind === 'commission' ? 'Finish your submission' : 'One more step',
-          body: M.p(`Hi ${M.esc(first)}, here’s your payment link for your ${M.esc(x.device)}: ${M.money(owed)}${kind === 'commission' ? ', insured return shipping included' : ''}. It works for 24 hours; after that you can get a fresh one from your status page.`),
+          body: M.p(`Hi ${M.esc(first)}, here’s your payment link for your ${M.esc(x.device)}: ${M.money(owed)}${kind === 'commission' ? ', including insured return shipping' : ''}. It works for 24 hours; after that you can get a fresh one from your status page.`),
           cta: { label: `Pay ${M.money(owed)}`, href: s.url } }),
         text: M.plain(`Hi ${first}, here’s your payment link for your ${x.device}: ${M.money(owed)}.`, s.url)
       });
@@ -72,8 +72,9 @@ exports.handler = async (event) => {
       if (!t) return M.json(400, { error: 'Unknown size.' });
       if (q.size === x.frame_size) return M.json(400, { error: `It’s already size ${q.size}.` });
       const was = x.frame_size;
-      const diff = round(t.price - Number(x.paid || 0));
-      let row = await patch({ frame_size: q.size, price: t.price, ship_charged: t.ship });
+      const newTotal = S.total(t);
+      const diff = round(newTotal - Number(x.paid || 0));
+      let row = await patch({ frame_size: q.size, price: newTotal, ship_charged: t.ship });
       if (diff > 0 && Number(x.paid || 0) > 0) {
         if (!S.ready()) return M.json(200, { ok: true, owed: diff, note: 'Size changed. Stripe isn’t connected, so collect the difference by hand.', row });
         const s = await S.checkout(row, 'balance', diff);
@@ -82,7 +83,7 @@ exports.handler = async (event) => {
           subject: `Size change for your ${x.device}`,
           html: M.layout({ preheader: `${M.money(diff)} difference for size ${q.size}.`, eyebrow: 'Size change', title: `Moving up to size ${q.size}`,
             body: M.p(`Hi ${M.esc(first)}, once we laid out every part of your ${M.esc(x.device)}, it needs more room than a size ${M.esc(was)} frame gives it. We’re moving it to <b style="color:#0F1215">size ${M.esc(q.size)} (${M.esc(t.frame)})</b>.`)
-              + M.facts([['Size ' + q.size, M.money(t.price)], ['Already paid', M.money(x.paid)], ['Difference', M.money(diff)]])
+              + M.facts([['Size ' + q.size + ' with shipping', M.money(newTotal)], ['Already paid', M.money(x.paid)], ['Difference', M.money(diff)]])
               + M.p('Rather keep the smaller frame? Reply to this email and we’ll curate the parts to fit instead.'),
             cta: { label: `Pay ${M.money(diff)}`, href: s.url } }),
           text: M.plain(`Hi ${first}, your ${x.device} needs a size ${q.size} frame (${t.frame}). Difference: ${M.money(diff)}.`, s.url, 'Rather keep the smaller frame? Reply and we’ll curate the parts to fit.')

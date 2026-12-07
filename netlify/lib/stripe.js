@@ -14,6 +14,7 @@ const ready = () => !!process.env.STRIPE_SECRET_KEY;
 const publishable = () => process.env.STRIPE_PUBLISHABLE_KEY || '';
 const cents = (n) => Math.round(Number(n || 0) * 100);
 const tier = (size) => PRICING.tiers[size] || null;
+const total = (t) => (t ? t.price + (t.ship || 0) : null);   // commission + return shipping
 
 /* Stripe wants nested form fields: a[b][0][c]=… */
 function form(obj, prefix, out = []) {
@@ -51,7 +52,7 @@ function verify(rawBody, header, secret, toleranceSec = 600) {
 }
 
 /* A Checkout Session for one specimen.
-   kind 'commission': the full price, split into commission + included return shipping (the breakdown).
+   kind 'commission': the commission plus insured return shipping, as two lines.
    kind 'balance':    a size upgrade's difference.
    ui 'custom': payment fields embedded in the Submit page (returns client_secret);
    otherwise Stripe's hosted page (returns url), used for emailed links and as the fallback. */
@@ -63,11 +64,11 @@ async function checkout(x, kind, amount, ui) {
   if (kind === 'commission') {
     if (!t) throw new Error(`no price for frame size ${x.frame_size}`);
     items = [
-      { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.price - t.ship),
+      { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.price),
         product_data: { name: `Specimen commission · Size ${x.frame_size} (${t.frame})`,
           description: `${x.device}: dissected by hand, mounted 1:1 on a custom plate, framed and numbered.` } } },
       { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.ship),
-        product_data: { name: 'Insured return shipping (included)', description: 'Double-boxed, corner-protected, insured.' } } }
+        product_data: { name: `Insured return shipping · size ${x.frame_size}`, description: 'Double-boxed, corner-protected, insured.' } } }
     ];
   } else {
     items = [{ quantity: 1, price_data: { currency: 'usd', unit_amount: cents(amount),
@@ -122,4 +123,4 @@ async function refund(x, amount, reason) {
   return done;
 }
 
-module.exports = { ready, publishable, VERSION, api, verify, checkout, totals, refund, tier, cents, PRICING };
+module.exports = { ready, publishable, VERSION, api, verify, checkout, totals, refund, tier, total, cents, PRICING };

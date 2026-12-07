@@ -1,6 +1,6 @@
 /* Turns intake form fields into a specimens row. Shared by checkout.js (runs first, from the
    browser) and submission-created.js (Netlify Forms' copy, which also carries the photo). */
-const { tier } = require('./stripe.js');
+const { tier, total } = require('./stripe.js');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const clip = (v, n = 4000) => (v == null ? null : String(v).trim().slice(0, n) || null);
@@ -27,7 +27,7 @@ function rowFromForm(d) {
     customer_name: clip(d.name, 120), customer_email: clip(d.email, 200),
     frame_size: size, device_type: clip(d.device_type, 60), device_year: clip(d.year, 20),
     story: clip(d.story), note: clip(d.note, 80), internal: internal || null,
-    price: t ? t.price : null, ship_charged: t ? t.ship : 0,
+    price: total(t), ship_charged: t ? t.ship : 0,   // price = everything the client pays
     submitted_on: new Date().toISOString().slice(0, 10)
   };
 }
