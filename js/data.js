@@ -205,7 +205,7 @@ window.POSTS = [
    the home page and the Last Seen page (never as posts). Keep three here.
    ========================================================================== */
 window.UPCOMING = [
-  { device: 'Sony Mavica', date: '2026-12-06' },
-  { device: 'Nokia N-Gage', date: '2026-12-13' },
-  { device: 'Nintendo 64DD', date: '2026-12-20' }
+  { device: 'Sony Mavica', date: '2026-12-13' },
+  { device: 'Nokia N-Gage', date: '2026-12-20' },
+  { device: 'Nintendo 64DD', date: '2026-12-27' }
 ];
