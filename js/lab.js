@@ -918,59 +918,63 @@
   }
 
   /* ---------- PARTS ---------- */
-  /* ---------- refined supplies list (Dec 2026) ----------
-     Applying it updates matching rows by name (keeps your "bought" ticks) and adds what's missing. */
+  /* ---------- essentials supplies list (Dec 2026) ----------
+     Applying it updates matching rows by name (keeps "bought" ticks), adds what's missing,
+     and clears anything not on the list that isn't ticked bought. */
   const REFINED_PARTS = [
     { section: 'Teardown', item: 'Precision driver + bits', pick: 'iFixit Mako, 64 bits incl. Tri-wing and 3.8 / 4.5mm Gamebit. Lid doubles as the parts tray.', price: 40.00, url: null, sort: 10 },
-    { section: 'Teardown', item: 'iOpener toolkit', from: 'Spudgers + pry tools', pick: 'Heat pad for glued phones and tablets, plus opening picks, spudger, suction handle and tweezers. Replaces the separate pry-tool set.', price: 24.95, url: 'https://www.ifixit.com/products/iopener', sort: 20 },
-    { section: 'Teardown', item: 'Anti-static mat + wrist strap', pick: 'iFixit Portable Anti-Static Mat, strap included', price: 34.95, url: 'https://www.ifixit.com/Store/Tools/Portable-Anti-Static-Mat/IF145-202', sort: 30 },
-    { section: 'Teardown', item: 'Magnetic project mat', pick: 'iFixit 8×10 dry-erase mat. Sketch where each screw and clip came from, since they go back on the plate.', price: 19.95, url: 'https://www.ifixit.com/products/magnetic-project-mat', sort: 35 },
+    { section: 'Teardown', item: 'iOpener toolkit', from: 'Spudgers + pry tools', pick: 'Heat pad for glued phones, plus opening picks, spudger, suction handle and tweezers.', price: 24.95, url: 'https://www.ifixit.com/products/iopener', sort: 20 },
+    { section: 'Teardown', item: 'Measuring mat (photo grid)', from: 'Magnetic project mat', pick: 'Fiskars 18×24 self-healing mat, gray, 1" grid both sides. Lay parts flat and shoot straight overhead: the grid gives true scale for building blueprints from the photo.', price: 18.37, url: 'https://www.walmart.com/ip/Fiskars-18-x-24-Self-Healing-Double-Sided-Cutting-Mat-Gray/5176689430', sort: 30 },
     { section: 'Teardown', item: 'Isopropyl alcohol 99%', pick: 'ForPro 99% IPA, 32 oz', price: 9.99, url: 'https://www.walmart.com/c/kp/ipa-for-cleaning', sort: 40 },
     { section: 'Teardown', item: 'Kapton tape', pick: 'Cover battery terminals before a battery goes on a plate', price: null, url: null, sort: 45 },
-    { section: 'Teardown', item: 'Fire-safe battery bag', pick: 'Store pulled lithium batteries here. Never mount a swollen or punctured one.', price: null, url: null, sort: 47 },
-    { section: 'Teardown', item: 'Small zip bags + labels', pick: 'One bag per specimen so parts never mix', per_piece: true, price: null, url: null, sort: 49 },
     { section: 'Plate', item: '1:1 fit-test print', pick: 'Staples 18×24 B&W, same day. Dry-fit the layout before ordering the plate.', per_piece: true, price: 2.50, url: null, sort: 50 },
     { section: 'Plate', item: 'Plate print on 2mm styrene', pick: 'Bay Photo 11×14 Lustre + 2mm white styrene mount', per_piece: true, price: 15.55, url: 'https://bayphoto.com/prints/photographic-prints', sort: 52 },
     { section: 'Plate', item: 'Tempered hardboard', pick: '1/8" × 2×4 ft panel, cuts 6 plates', price: 14.57, url: 'https://homedepot.com/p/1-8-in-x-2-ft-x-4-ft-Hardboard-Tempered-7005015/203444173', sort: 60 },
-    { section: 'Plate', item: 'Sheet adhesive', pick: 'Plate → hardboard. Pressure-sensitive mounting sheets, 25/box', per_piece: true, price: null, url: 'https://www.mybinding.com/products/pressure-sensitive-mounting-adhesive-sheets', sort: 70 },
-    { section: 'Plate', item: 'Clear VHB mounting tape', pick: 'Hardboard → shadowbox backboard. 3M VHB 4910, 1 in × 15 ft', price: 15.99, url: 'https://www.walmart.com/ip/159010638', sort: 75 },
+    { section: 'Plate', item: 'Sheet adhesive', pick: 'Plate print → hardboard. Pressure-sensitive mounting sheets, 25/box', per_piece: true, price: null, url: 'https://www.mybinding.com/products/pressure-sensitive-mounting-adhesive-sheets', sort: 70 },
+    { section: 'Plate', item: 'Clear VHB mounting tape', pick: 'Mounted plate → the box’s hanging backboard. 3M VHB 4910 clear, 1 in × 15 ft', price: 15.99, url: 'https://www.walmart.com/ip/159010638', sort: 75 },
     { section: 'Mounting', item: 'Acrylic rod, 3mm', pick: 'Uxcell clear round rod, 25 × 300mm', price: 9.99, url: 'https://www.walmart.com/ip/17500005781', sort: 80 },
     { section: 'Mounting', item: 'Acrylic rod, 6mm', pick: 'Clear ROUND rod, 6mm × 300mm. The old link was square rod, so find a round one.', price: null, url: null, sort: 90 },
-    { section: 'Mounting', item: 'Museum putty', pick: 'Hold parts in place on the fit-test print before anything is glued', price: null, url: null, sort: 95 },
+    { section: 'Mounting', item: 'Precision drill bit set (brad-point)', pick: 'Brad-point bits cut clean holes in hardboard. Need 1/8" (3mm rod) and 1/4" (6mm rod) at minimum.', price: null, url: null, sort: 92 },
+    { section: 'Mounting', item: 'Cordless drill', pick: 'Only if you don’t have one. Any compact 12V drill works with the bits and jig.', price: null, url: null, sort: 93 },
+    { section: 'Mounting', item: 'Drill guide jig', pick: 'Milescraft DrillBlock: 90° holes every time. Bushings 1/8", 3/16", 1/4", 5/16", 3/8", 1/2" match the rod sizes.', price: 9.99, url: 'https://www.woodcraft.com/products/milescraft-drillblock-hand-held-drill-bit-drilling-guide', sort: 94 },
+    { section: 'Mounting', item: 'Clear 2-part epoxy', pick: 'Adhesive 1 · rod → hardboard, set in the drilled hole. Structural and dries clear. Gorilla Epoxy 0.85 oz', per_piece: true, price: 5.13, url: 'https://www.bluedogink.com/gorilla-epoxy-0-85-oz-dries-clear-4200101.html', sort: 96 },
+    { section: 'Mounting', item: 'UV-cure clear adhesive', pick: 'Adhesive 2 · rod → part. Bondic stays liquid until the UV light hits it, so each part can be positioned exactly, then cured in seconds.', price: 13.45, url: 'https://zoro.com/bondic-bondic-starter-kit-4gm-sk001/i/G900537436', sort: 98 },
     { section: 'Mounting', item: 'Rod cutter or fine-tooth saw + sandpaper', pick: 'Razor saw or flush cutter, 400–600 grit', price: null, url: null, sort: 100 },
-    { section: 'Mounting', item: 'Pin vise + 3mm / 6mm bits', pick: 'Optional: seat each rod in a shallow hole for a stronger bond', price: null, url: null, sort: 105 },
-    { section: 'Mounting', item: 'Clear 2-part epoxy', pick: 'Gorilla Epoxy, clear, 0.85 oz', per_piece: true, price: 5.13, url: 'https://www.bluedogink.com/gorilla-epoxy-0-85-oz-dries-clear-4200101.html', sort: 110 },
-    { section: 'Mounting', item: 'Mixing cups, toothpicks, nitrile gloves', pick: 'Any hardware or craft store', price: null, url: null, sort: 120 },
-    { section: 'Mounting', item: 'Steel ruler + fine pencil', pick: 'For marking part positions', price: null, url: null, sort: 130 },
+    { section: 'Mounting', item: 'Mixing cups, toothpicks, nitrile gloves', pick: 'For the epoxy. Any hardware or craft store.', price: null, url: null, sort: 120 },
+    { section: 'Mounting', item: 'Steel ruler + fine pencil', pick: 'For marking rod positions', price: null, url: null, sort: 130 },
     { section: 'Frame', item: '11×14 white shadowbox, 2" usable depth', from: '11×14 shadowbox, 2.5" usable depth', pick: 'White, acrylic front, hanging hardware included. Still to settle: wood box vs clear-sided acrylic box.', per_piece: true, price: null, url: null, sort: 140 },
-    { section: 'Finishing', item: 'Acrylic cleaner + microfiber', pick: 'NOVUS #1 Clean & Shine, 8 oz', price: 8.81, url: 'https://marketingholders.com/products/novus-1-clean-shine-8-oz-bottle-of-plastic-polish', sort: 150 },
-    { section: 'Finishing', item: 'Lint-free cotton gloves', pick: 'No fingerprints on parts or glazing at final assembly', price: null, url: null, sort: 155 },
-    { section: 'Finishing', item: 'Air blower', pick: 'Dust the box out right before it is closed', price: null, url: null, sort: 157 },
-    { section: 'Finishing', item: 'Specimen ID label', pick: 'Printed label for the frame back', per_piece: true, price: null, url: null, sort: 160 },
-    { section: 'Packaging', item: 'Shipping boxes, 16×16×4', pick: 'Uline S-4535, bundle of 25 ($1.96 each). Room for 1" of foam around an 11×14×2 frame.', price: 49.00, url: 'https://www.uline.com/Product/Detail/S-4535/Corrugated-Boxes-200-Test/16-x-16-x-4-Corrugated-Boxes', sort: 170 },
-    { section: 'Packaging', item: 'Corner protectors, bubble wrap, fragile tape', pick: 'Foam corners on the frame, then wrap', per_piece: true, price: null, url: null, sort: 180 }
+    { section: 'Finishing', item: 'Acrylic cleaner + microfiber', pick: 'NOVUS #1 Clean & Shine, 8 oz', price: 8.81, url: 'https://marketingholders.com/products/novus-1-clean-shine-8-oz-bottle-of-plastic-polish', sort: 150 }
   ];
   const norm = (t) => String(t || '').trim().toLowerCase();
-  const refinedPending = () => REFINED_PARTS.some((r) => !state.parts.some((p) => norm(p.item) === norm(r.item)));
+  const onList = (p) => REFINED_PARTS.some((r) => norm(p.item) === norm(r.item));
+  const refinedPending = () => REFINED_PARTS.some((r) => !state.parts.some((p) => norm(p.item) === norm(r.item)))
+    || state.parts.some((p) => !onList(p) && !p.bought);
   async function applyRefined(btn) {
     btn.disabled = true; btn.textContent = 'Applying…';
+    const used = new Set();
     for (const r of REFINED_PARTS) {
-      const hit = state.parts.find((p) => norm(p.item) === norm(r.item) || (r.from && norm(p.item) === norm(r.from)));
+      const hit = state.parts.find((p) => !used.has(p.id) && (norm(p.item) === norm(r.item) || (r.from && norm(p.item) === norm(r.from))));
       const row = { section: r.section, item: r.item, pick: r.pick, price: r.price, url: r.url, sort: r.sort, per_piece: !!r.per_piece };
       const q = hit ? db.from('parts').update(row).eq('id', hit.id).select().single() : db.from('parts').insert(row).select().single();
       const { data, error } = await q;
-      if (fail(error)) { btn.disabled = false; btn.textContent = 'Apply refined list'; return; }
-      if (hit) Object.assign(hit, data); else state.parts.push(data);
+      if (fail(error)) { btn.disabled = false; btn.textContent = 'Apply essentials list'; return; }
+      if (hit) { Object.assign(hit, data); used.add(hit.id); } else { state.parts.push(data); used.add(data.id); }
+    }
+    // clear what isn't essential (anything already ticked bought stays)
+    for (const p of state.parts.filter((p) => !used.has(p.id) && !p.bought)) {
+      const { error } = await db.from('parts').delete().eq('id', p.id);
+      if (fail(error)) break;
+      state.parts.splice(state.parts.indexOf(p), 1);
     }
     state.parts.sort((a, b) => (a.sort || 0) - (b.sort || 0));
-    render(); toast('Supplies list updated. Your “bought” ticks were kept.');
+    render(); toast('Supplies trimmed to the essentials. Your “bought” ticks were kept.');
   }
 
   function pageParts() {
     const P = state.parts, sections = [...new Set(P.map((x) => x.section))];
     const left = P.filter((x) => !x.bought).reduce((a, x) => a + Number(x.price || 0), 0);
     $('#view').innerHTML = `
-      ${head(`${P.filter((x) => x.bought).length} of ${P.length} bought · ${money(left, true)} to go`, 'Parts list', (refinedPending() ? '<button class="lab-link" type="button" id="apply-refined">Apply refined list</button> ' : '') + '<button class="lab-link" type="button" id="new-part">+ Add part</button>')}
+      ${head(`${P.filter((x) => x.bought).length} of ${P.length} bought · ${money(left, true)} to go`, 'Parts list', (refinedPending() ? '<button class="lab-link" type="button" id="apply-refined">Apply essentials list</button> ' : '') + '<button class="lab-link" type="button" id="new-part">+ Add part</button>')}
       ${sections.map((sec) => `<section class="due-group"><h2 class="label">${esc(sec)}</h2><ul class="parts">
         ${P.filter((x) => x.section === sec).map((x) => `<li class="${x.bought ? 'done' : ''}">
           <input type="checkbox" id="pt-${x.id}" data-bought="${x.id}" ${x.bought ? 'checked' : ''}>

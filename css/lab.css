@@ -602,3 +602,7 @@ body.demo .lab-head .label::after { content: " · demo data"; color: var(--accen
 }
 .kb-pipe .card-actions > .pay { justify-content: flex-start; }
 .kb-foot .pub-btn:first-child { margin-left: 0; }
+
+/* home-screen app: keep the header clear of the status bar / notch */
+.lab-head { padding-top: env(safe-area-inset-top); }
+@media (display-mode: standalone) { .lab-head .wordmark { pointer-events: none; } }
