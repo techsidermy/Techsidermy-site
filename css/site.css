@@ -1067,3 +1067,12 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
 .hs-stage.is-drag .hs-item { transition: none; }
 .hs-item img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) { .hs-stage { cursor: grab; } .hs-stage.is-drag, .hs-stage.is-drag .hs-item { cursor: grabbing; } }
+/* step 05: in-page payment (Stripe fields styled via the Appearance API in js/site.js) */
+.pay-step:not([hidden]) { display: grid; gap: 24px; flex: 1; align-content: start; animation: rise .45s var(--ease); }
+.pay-block { display: grid; gap: 10px; }
+.pay-lab { font: 400 10.5px/1.2 var(--f-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ink-3); }
+.pay-el { min-height: 52px; }
+.pay-block .hint { font: 400 11.5px/1.5 var(--f-mono); color: var(--ink-3); }
+.pay-step .form-nav { margin-top: 4px; }
+.pay-fine { margin: 0; font: 400 11px/1.5 var(--f-mono); letter-spacing: .04em; color: var(--ink-3); }
+.pay-fine::before { content: ''; display: inline-block; width: 8px; height: 9px; margin-right: 8px; vertical-align: -1px; border: 1.5px solid var(--ink-3); border-top-width: 3px; }

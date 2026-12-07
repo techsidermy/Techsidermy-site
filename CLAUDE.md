@@ -39,3 +39,15 @@ and `specimen_messages` RLS. Never add internal notes, costs or margin to what c
 Every public page has a unique title, a description under 155 characters, a canonical URL on
 https://techsidermy.store, Open Graph tags and JSON-LD inside its `<!-- seo -->` block. Keep them in
 sync when page content changes. /lab and /status stay out of search (noindex, robots.txt).
+
+## Payments
+Clients pay at submission (no approval step). Submit step 05 shows Stripe's Payment + Shipping Address
+Elements in-page (Checkout Sessions `ui_mode: custom`, styled via the Appearance API in `js/site.js`);
+if Stripe.js can't load it falls back to Stripe's hosted page. API version pinned in `netlify/lib/stripe.js`
+(`2025-09-30.clover`) to match `js.stripe.com/clover/stripe.js`; change both together. Prices come from
+`COMMISSION.tiers` in `js/data.js` (`ship` = return shipping included in `price`), copied to
+`netlify/lib/pricing.json` by the build. Stage flow: submitted (unpaid) → awaiting_device (paid) → received
+(Nº assigned) → … → shipped · cancelled. Fail-safes live in `netlify/functions/lab-payments.js`.
+Env: STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY,
+SUPABASE_SERVICE_ROLE_KEY, LAB_SHIP_TO (optional, ` | ` between lines).
+

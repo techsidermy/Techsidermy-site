@@ -1,6 +1,7 @@
 /* Starts payment right after the intake form.
-   POST { intake_id, ...form fields }  → saves the submission (stage "submitted" = unpaid) and
-                                         returns { url } for Stripe Checkout
+   POST { intake_id, ...form fields }  → saves the submission (stage "submitted" = unpaid) and returns
+                                         { clientSecret, publishableKey } for the in-page payment fields
+                                         (ui: 'custom'), or { url } for Stripe's hosted page
    POST { resume: <specimen id> }      → a fresh Checkout link for an unpaid submission, or for a
                                          size-change balance (used by /status and the "unpaid" page)
    If Stripe isn't connected yet the submission is still saved and the client is told a payment
@@ -50,8 +51,12 @@ exports.handler = async (event) => {
 
   if (!S.ready()) return M.json(200, { offline: true, id: x.id });
   try {
-    const s = await S.checkout(x, 'commission');
-    await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ stripe_session: s.id, pay_url: s.url }) });
+    // In-page payment fields when the page asks for them and the publishable key is set;
+    // otherwise (or if the page falls back) Stripe's hosted page.
+    const embedded = d.ui === 'custom' && S.publishable();
+    const s = await S.checkout(x, 'commission', null, embedded ? 'custom' : null);
+    await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ stripe_session: s.id, pay_url: s.url || null }) });
+    if (embedded) return M.json(200, { clientSecret: s.client_secret, publishableKey: S.publishable(), id: x.id });
     return M.json(200, { url: s.url, id: x.id });
   } catch (e) {
     console.error('checkout stripe', e);

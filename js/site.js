@@ -366,7 +366,7 @@
       back.disabled = k === 0;
       next.textContent = k === panes.length - 1 ? 'Continue to payment' : 'Continue';
       err.textContent = '';
-      if (k === panes.length - 1) { buildPreview(); buildPrice(); }
+      if (k === panes.length - 1) { buildPreview(); buildPrice(); loadStripe().catch(() => {}); }
       const top = form.getBoundingClientRect().top + scrollY - 100;
       if (scrollY > top) scrollTo({ top, behavior: 'smooth' });
     };
@@ -431,7 +431,7 @@
         <div class="pb-row"><span>Commission · size ${v('frame_size')} (${t.frame})</span><span>${money(t.price - ship)}</span></div>
         <div class="pb-row"><span>Insured return shipping · included</span><span>${money(ship)}</span></div>
         <div class="pb-row pb-total"><span>Total, paid once today</span><span>${money(t.price)}</span></div>
-        <p class="pb-note">Secure card checkout by Stripe on the next screen. No deposit, nothing due later. If we can't take your device, you're refunded in full; if it needs a different frame size, we ask before charging the difference.</p>`;
+        <p class="pb-note">You'll pay on the next step, secured by Stripe. No deposit, nothing due later. If we can't take your device, you're refunded in full; if it needs a different frame size, we ask before charging the difference.</p>`;
     }
 
     function buildPreview() {
@@ -452,12 +452,13 @@
     }
     back.addEventListener('click', () => go(Math.max(0, at - 1)));
     /* ---------- submit → save → Stripe Checkout ---------- */
-    const done = $('#done');
+    const done = $('#done'), payStep = $('#pay-step');
     const showDone = (which) => {
       $('.form-nav', form).style.display = 'none';
       panes.forEach((p) => p.classList.remove('on'));
       rail.forEach((li) => { li.classList.remove('on'); li.classList.add('done'); });
       form.style.display = 'none';
+      if (payStep) payStep.hidden = true;
       $$('[data-done]', done).forEach((el) => { el.hidden = el.dataset.done !== which; });
       $$('.done-name', done).forEach((el) => { el.textContent = v('name').split(' ')[0] || 'there'; });
       done.classList.add('on');
@@ -472,6 +473,95 @@
     const startCheckout = (body) => fetch('/.netlify/functions/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then((r) => r.json().then((j) => ({ ok: r.ok, ...j })));
 
+    /* ---------- step 05: Stripe's secure fields, styled to match the site ----------
+       Stripe.js is loaded only on the review step. If it can't load (blocked, offline,
+       no publishable key) the client goes to Stripe's hosted page instead. */
+    const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const STRIPE_JS = 'https://js.stripe.com/clover/stripe.js';   // pinned to match the server's API version
+    let stripeLoad = null, mounted = [];
+    function loadStripe() {
+      if (window.Stripe) return Promise.resolve(window.Stripe);
+      return stripeLoad || (stripeLoad = new Promise((res, rej) => {
+        const sc = document.createElement('script'); sc.src = STRIPE_JS; sc.async = true;
+        sc.onload = () => (window.Stripe ? res(window.Stripe) : rej(new Error('Stripe.js missing')));
+        sc.onerror = () => { stripeLoad = null; rej(new Error('Stripe.js blocked')); };
+        document.head.appendChild(sc);
+      }));
+    }
+    const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+    const INK = '#0F1215', INK2 = '#47505A', INK3 = '#7E8790', TRACE = '#C2C9CE', PAPER = '#F3F5F6', ACCENT = '#E4531B';
+    const APPEARANCE = {
+      theme: 'flat',
+      variables: {
+        fontFamily: '"IBM Plex Mono", Menlo, Consolas, monospace', fontSizeBase: '15px', fontWeightNormal: '400',
+        colorPrimary: INK, colorText: INK, colorTextSecondary: INK2, colorTextPlaceholder: INK3, colorIcon: INK2,
+        colorBackground: '#FFFFFF', colorDanger: ACCENT, borderRadius: '0px', spacingUnit: '4px', gridRowSpacing: '20px', gridColumnSpacing: '22px'
+      },
+      rules: {
+        '.Label': { fontSize: '10.5px', fontWeight: '400', letterSpacing: '0.2em', textTransform: 'uppercase', color: INK3, marginBottom: '8px' },
+        '.Input': { backgroundColor: PAPER, border: '0', borderBottom: `1px solid ${TRACE}`, boxShadow: 'none', padding: '12px 2px', transition: 'border-color .2s, background-color .2s' },
+        '.Input:focus': { backgroundColor: '#FFFFFF', borderBottom: `1px solid ${INK}`, boxShadow: `inset 0 -1px 0 ${INK}`, outline: 'none' },
+        '.Input--invalid': { borderBottom: `1px solid ${ACCENT}`, boxShadow: `inset 0 -1px 0 ${ACCENT}`, color: INK },
+        '.Error': { fontSize: '11.5px', color: INK, marginTop: '6px' },
+        '.Tab': { backgroundColor: PAPER, border: `1px solid ${TRACE}`, boxShadow: 'none' },
+        '.Tab:hover': { borderColor: INK2 },
+        '.Tab--selected, .Tab--selected:hover, .Tab--selected:focus': { backgroundColor: '#FFFFFF', border: `1px solid ${INK}`, boxShadow: `inset 0 -2px 0 ${ACCENT}`, color: INK },
+        '.TabIcon--selected': { fill: INK }, '.TabLabel': { fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase' },
+        '.CheckboxInput': { borderRadius: '0px', border: `1.5px solid ${INK3}`, boxShadow: 'none' },
+        '.CheckboxInput--checked': { backgroundColor: ACCENT, borderColor: INK },
+        '.CheckboxLabel': { fontSize: '13px', color: INK2 }
+      }
+    };
+    const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap' }];
+
+    function showPayStep() {
+      form.style.display = 'none'; payStep.hidden = false;
+      rail.forEach((li, j) => { li.classList.toggle('on', j === rail.length - 1); li.classList.toggle('done', j < rail.length - 1); });
+      const top = payStep.getBoundingClientRect().top + scrollY - 120;
+      if (scrollY > top) scrollTo({ top, behavior: 'smooth' });
+    }
+    function backToReview() {
+      mounted.forEach((el) => { try { el.destroy(); } catch (e) { /* already gone */ } }); mounted = [];
+      payStep.hidden = true; form.style.display = 'flex';
+      next.disabled = false; go(panes.length - 1);
+    }
+    $('#pay-back').addEventListener('click', backToReview);
+
+    async function mountPayment(r) {
+      const Stripe = await within(loadStripe(), 8000);
+      const stripe = Stripe(r.publishableKey);
+      const checkout = stripe.initCheckout({ clientSecret: r.clientSecret, elementsOptions: { appearance: APPEARANCE, fonts: FONTS, loader: 'auto' } });
+      const go2 = $('#pay-go'), perr = $('#pay-err');
+      go2.disabled = true; go2.textContent = 'Loading…'; perr.textContent = '';
+      $('#ship-el').innerHTML = ''; $('#pay-el').innerHTML = '';
+      const ship = checkout.createShippingAddressElement();
+      const card = checkout.createPaymentElement({ layout: 'tabs' });
+      ship.mount('#ship-el'); card.mount('#pay-el'); mounted = [ship, card];
+      const res = await within(checkout.loadActions(), 15000);
+      if (!res || res.type !== 'success') throw new Error((res && res.error && res.error.message) || 'Checkout did not load');
+      const actions = res.actions, sess = actions.getSession();
+      const total = sess.total && sess.total.total && sess.total.total.amount;   // Stripe's own formatted total
+      const t = TIERS[v('frame_size')] || {};
+      $('#pay-summary').innerHTML = `
+        <div class="pb-row"><span>${esc(v('model') || 'Your device')} · size ${v('frame_size')}${t.frame ? ` (${t.frame})` : ''}</span><span>${t.price != null ? money(t.price - (t.ship || 0)) : ''}</span></div>
+        <div class="pb-row"><span>Insured return shipping · included</span><span>${t.ship != null ? money(t.ship) : ''}</span></div>
+        <div class="pb-row pb-total"><span>Total</span><span>${total || (t.price != null ? money(t.price) : '')}</span></div>`;
+      showPayStep();
+      go2.textContent = `Pay ${total || ''}`.trim(); go2.disabled = false;
+      go2.onclick = async () => {
+        go2.disabled = true; go2.textContent = 'Processing…'; perr.textContent = '';
+        let out;
+        try { out = await actions.confirm({ redirect: 'if_required' }); } catch (e) { out = { type: 'error', error: e }; }
+        if (out && (out.type === 'error' || out.error)) {
+          perr.textContent = (out.error && out.error.message) || 'Payment didn’t go through. Check the details and try again.';
+          go2.disabled = false; go2.textContent = `Pay ${total || ''}`.trim(); return;
+        }
+        try { sessionStorage.removeItem('tsd-intake'); } catch (e) { /* */ }
+        showDone('paid');
+      };
+      return true;
+    }
+
     next.addEventListener('click', async () => {
       if (!valid()) return;
       if (at < panes.length - 1) return go(at + 1);
@@ -482,9 +572,14 @@
       // Netlify Forms keeps a backup copy (with the photo); checkout saves the submission and opens payment.
       const [, co] = await Promise.allSettled([
         fetch('/', { method: 'POST', body: new FormData(form) }),
-        startCheckout(fields())
+        startCheckout({ ...fields(), ui: 'custom' })
       ]);
-      const r = co.status === 'fulfilled' ? co.value : null;
+      let r = co.status === 'fulfilled' ? co.value : null;
+      if (r && r.clientSecret) {
+        try { if (await mountPayment(r)) { next.disabled = false; next.textContent = 'Continue to payment'; return; } }
+        catch (e) { console.warn('in-page payment unavailable, using hosted checkout', e); mounted.forEach((el) => { try { el.destroy(); } catch (x) { /* */ } }); mounted = []; payStep.hidden = true; form.style.display = 'flex'; }
+        r = await startCheckout(fields()).catch(() => null);   // same intake id: updates the row, new hosted session
+      }
       if (r && r.url) { next.textContent = 'Opening secure checkout…'; location.href = r.url; return; }
       if (r && (r.offline || r.paid)) return showDone(r.paid ? 'paid' : 'offline');
       next.disabled = false; next.textContent = 'Try again';

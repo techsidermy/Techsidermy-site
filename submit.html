@@ -101,12 +101,13 @@
 
       <div class="form-shell rv">
         <aside class="form-rail">
-          <span class="label">Intake · 4 steps</span>
+          <span class="label">Intake · 5 steps</span>
           <ol>
             <li class="on"><span>Device</span></li>
             <li><span>Story</span></li>
             <li><span>Contact</span></li>
-            <li><span>Review &amp; pay</span></li>
+            <li><span>Review</span></li>
+            <li><span>Pay</span></li>
           </ol>
           <p class="mono-sm mt-3" style="max-width:24ch">You'll see the full price before you pay. Secure checkout by Stripe. Insured return shipping included.</p>
         </aside>
@@ -196,7 +197,7 @@
 
             <!-- 04 REVIEW -->
             <div class="panel-step">
-              <div><span class="label label--accent">04 · Review &amp; pay</span><h3 class="h3 mt-1">Confirm and pay</h3></div>
+              <div><span class="label label--accent">04 · Review</span><h3 class="h3 mt-1">Check it over</h3></div>
               <div class="preview-tag" id="preview"></div>
               <div class="price-break" id="price-break" aria-live="polite"></div>
               <div style="display:grid; gap:14px">
@@ -212,6 +213,27 @@
               <button type="button" class="btn" id="f-next">Continue</button>
             </div>
           </form>
+
+          <!-- 05 PAY: Stripe's secure fields, styled to match (js/site.js · mountPayment) -->
+          <div class="pay-step" id="pay-step" hidden>
+            <div><span class="label label--accent">05 · Pay</span><h3 class="h3 mt-1">Secure payment</h3></div>
+            <div class="price-break" id="pay-summary"></div>
+            <div class="pay-block">
+              <span class="pay-lab">Return address</span>
+              <div id="ship-el" class="pay-el"></div>
+              <span class="hint">Where the finished piece comes home, insured. US addresses only.</span>
+            </div>
+            <div class="pay-block">
+              <span class="pay-lab">Card</span>
+              <div id="pay-el" class="pay-el"></div>
+            </div>
+            <div class="form-nav">
+              <button type="button" class="btn btn--ghost" id="pay-back">Edit details</button>
+              <span class="err" id="pay-err" role="alert"></span>
+              <button type="button" class="btn" id="pay-go" disabled>Loading…</button>
+            </div>
+            <p class="pay-fine">Processed by Stripe. Card details go straight to Stripe and never touch our servers.</p>
+          </div>
 
           <div class="done-state" id="done">
             <div data-done="paid" hidden>

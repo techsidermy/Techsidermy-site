@@ -1,12 +1,17 @@
 /* Stripe helpers for the payment functions. No SDK: plain HTTPS calls.
    Env vars (Netlify → Site configuration → Environment variables):
-     STRIPE_SECRET_KEY      sk_live_… (or sk_test_… while testing)
-     STRIPE_WEBHOOK_SECRET  whsec_… from the webhook endpoint for /.netlify/functions/stripe-webhook */
+     STRIPE_SECRET_KEY       sk_live_… (or sk_test_… while testing)
+     STRIPE_PUBLISHABLE_KEY  pk_live_… (or pk_test_…): lets the Submit page show the payment fields in-page
+     STRIPE_WEBHOOK_SECRET   whsec_… from the webhook endpoint for /.netlify/functions/stripe-webhook
+   The API version is pinned so a Stripe update can never change behaviour underneath us.
+   The Submit page loads the matching Stripe.js build (js.stripe.com/clover/stripe.js). */
 const crypto = require('crypto');
 const PRICING = require('./pricing.json');
 const M = require('./mail.js');
 
+const VERSION = '2025-09-30.clover';
 const ready = () => !!process.env.STRIPE_SECRET_KEY;
+const publishable = () => process.env.STRIPE_PUBLISHABLE_KEY || '';
 const cents = (n) => Math.round(Number(n || 0) * 100);
 const tier = (size) => PRICING.tiers[size] || null;
 
@@ -26,7 +31,7 @@ async function api(path, params, method) {
   const m = method || (params ? 'POST' : 'GET');
   const r = await fetch(`https://api.stripe.com/v1/${path}`, {
     method: m,
-    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': VERSION },
     body: m === 'POST' && params ? form(params) : undefined
   });
   const j = await r.json();
@@ -47,8 +52,11 @@ function verify(rawBody, header, secret, toleranceSec = 600) {
 
 /* A Checkout Session for one specimen.
    kind 'commission': the full price, split into commission + included return shipping (the breakdown).
-   kind 'balance':    a size upgrade's difference. */
-async function checkout(x, kind, amount) {
+   kind 'balance':    a size upgrade's difference.
+   ui 'custom': payment fields embedded in the Submit page (returns client_secret);
+   otherwise Stripe's hosted page (returns url), used for emailed links and as the fallback. */
+async function checkout(x, kind, amount, ui) {
+  const embedded = ui === 'custom';
   const t = tier(x.frame_size);
   const base = { specimen_id: x.id, kind };
   let items;
@@ -73,9 +81,11 @@ async function checkout(x, kind, amount) {
     metadata: base,
     payment_intent_data: { metadata: base, description: `Techsidermy · ${x.device}` },
     shipping_address_collection: kind === 'commission' ? { allowed_countries: ['US'] } : undefined,
-    phone_number_collection: kind === 'commission' ? { enabled: 'true' } : undefined,
-    success_url: `${M.SITE}/submit?paid=${kind}&id=${x.id}#done`,
-    cancel_url: `${M.SITE}/submit?unpaid=${x.id}#done`
+    ...(embedded
+      ? { ui_mode: 'custom', return_url: `${M.SITE}/submit?paid=${kind}&id=${x.id}#done` }
+      : { phone_number_collection: kind === 'commission' ? { enabled: 'true' } : undefined,
+          success_url: `${M.SITE}/submit?paid=${kind}&id=${x.id}#done`,
+          cancel_url: `${M.SITE}/submit?unpaid=${x.id}#done` })
   });
   return s;
 }
@@ -112,4 +122,4 @@ async function refund(x, amount, reason) {
   return done;
 }
 
-module.exports = { ready, api, verify, checkout, totals, refund, tier, cents, PRICING };
+module.exports = { ready, publishable, VERSION, api, verify, checkout, totals, refund, tier, cents, PRICING };
