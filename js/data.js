@@ -151,6 +151,10 @@ window.ARCHIVE_SLOTS = 4;
 /* Commission pricing, shown on the Submit page */
 // Returns. Shop (Archive) pieces: returnable within returnDays of delivery. Commissions: final.
 // The build writes this into Google's return-policy data; keep the FAQ wording on archive.html / submit.html in step.
+// Analytics: Umami Cloud (free, cookieless, no banner). Paste the Website ID from umami.is
+// (Settings → Websites → your site). Empty = no tracking. Only counts on techsidermy.store.
+window.ANALYTICS = { umami: '' };
+
 window.RETURNS = { shopDays: 7, buyerPaysReturnShipping: true };
 
 window.COMMISSION = {

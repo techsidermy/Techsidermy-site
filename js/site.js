@@ -6,6 +6,36 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const page = document.body.dataset.page;
 
+  /* ---------- analytics: Umami (cookieless; loads after the page, ~2 KB) ----------
+     Events (Umami → Events / Funnels):
+       intake-step        a form step was reached (step: 1–5)
+       intake-pay-view    the payment fields loaded            intake-paid   payment confirmed (revenue)
+       intake-hosted      fell back to Stripe's hosted page    promo-applied a promo code worked
+       cta-commission     clicked through to Submit            cta-shop      clicked through to the Archive
+       buy-click          Buy / Reserve on a specimen          outbound      Instagram / email link */
+  const UMAMI_ID = (window.ANALYTICS || {}).umami;
+  const queued = [];   // events fired before the script finishes loading
+  const track = (name, data) => {
+    try { if (window.umami) window.umami.track(name, data); else if (UMAMI_ID && queued.length < 30) queued.push([name, data]); } catch (e) { /* never break the page */ }
+  };
+  window.tsdTrack = track;
+  if (UMAMI_ID && location.hostname === 'techsidermy.store') {
+    const sc = document.createElement('script');
+    sc.defer = true; sc.src = 'https://cloud.umami.is/script.js';
+    sc.dataset.websiteId = UMAMI_ID; sc.dataset.domains = 'techsidermy.store';
+    sc.onload = () => { const flush = () => { if (!window.umami) return setTimeout(flush, 300); queued.splice(0).forEach(([n, d]) => track(n, d)); }; flush(); };
+    document.head.appendChild(sc);
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a, button');
+    if (!a) return;
+    const href = a.getAttribute('href') || '', label = (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (a.closest('.buy') && a.classList.contains('btn') && !/submit/.test(href)) track('buy-click', { label, page: location.pathname });
+    else if (/(^|\/)submit(\.html)?(#|$)/.test(href)) track('cta-commission', { label, from: location.pathname });
+    else if (/(^|\/)archive(\.html)?(#|$)/.test(href)) track('cta-shop', { label, from: location.pathname });
+    else if (/^mailto:|instagram\.com/.test(href)) track('outbound', { to: href.startsWith('mailto:') ? 'email' : 'instagram', from: location.pathname });
+  }, { capture: true });
+
   /* ---------- shared header + footer ---------- */
   /* Blog stays out of the live menu until it launches; it still shows on blog pages themselves */
   const BLOG_LIVE = true;
@@ -367,6 +397,7 @@
       next.textContent = k === panes.length - 1 ? 'Continue to payment' : 'Continue';
       err.textContent = '';
       if (k === panes.length - 1) { buildPreview(); buildPrice(); loadStripe().catch(() => {}); }
+      if (k > 0) track('intake-step', { step: k + 1 });
       const top = form.getBoundingClientRect().top + scrollY - 100;
       if (scrollY > top) scrollTo({ top, behavior: 'smooth' });
     };
@@ -571,12 +602,13 @@
         let r; try { r = await actions.applyPromotionCode(code); } catch (e) { r = { type: 'error', error: e }; }
         b.disabled = false;
         if (r && (r.type === 'error' || r.error)) { pMsg.textContent = (r.error && r.error.message) || 'That code isn’t valid.'; return; }
-        pIn.value = ''; pRow.hidden = true; pOpen.setAttribute('aria-expanded', 'false');
+        pIn.value = ''; pRow.hidden = true; pOpen.setAttribute('aria-expanded', 'false'); track('promo-applied');
         render((r && r.session) || actions.getSession());
       };
       $('#promo-apply').onclick = applyCode;
       pIn.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } };
       showPayStep();
+      track('intake-step', { step: 5 }); track('intake-pay-view', { size: v('frame_size') });
       go2.disabled = false;
       go2.onclick = async () => {
         go2.disabled = true; go2.dataset.busy = '1'; go2.textContent = 'Processing…'; perr.textContent = '';
@@ -587,6 +619,8 @@
           delete go2.dataset.busy; go2.disabled = false; go2.textContent = `Pay ${total || ''}`.trim(); return;
         }
         try { sessionStorage.removeItem('tsd-intake'); } catch (e) { /* */ }
+        const paidAmt = Number(String(total).replace(/[^0-9.]/g, '')) || undefined;
+        track('intake-paid', { size: v('frame_size'), revenue: paidAmt, currency: 'USD' });
         showDone('paid');
       };
       return true;
@@ -610,7 +644,7 @@
         catch (e) { console.warn('in-page payment unavailable, using hosted checkout', e); mounted.forEach((el) => { try { el.destroy(); } catch (x) { /* */ } }); mounted = []; payStep.hidden = true; form.style.display = 'flex'; }
         r = await startCheckout(fields()).catch(() => null);   // same intake id: updates the row, new hosted session
       }
-      if (r && r.url) { next.textContent = 'Opening secure checkout…'; location.href = r.url; return; }
+      if (r && r.url) { track('intake-hosted'); next.textContent = 'Opening secure checkout…'; location.href = r.url; return; }
       if (r && (r.offline || r.paid)) return showDone(r.paid ? 'paid' : 'offline');
       next.disabled = false; next.textContent = 'Try again';
       err.textContent = (r && r.error === 'pick a frame size') ? 'Pick a frame size in step 1.' : 'Couldn’t reach checkout. Your answers are still here. Tap Try again.';
@@ -620,7 +654,7 @@
     /* back from Stripe: ?paid=commission&id=… or ?unpaid=<id> */
     const qs = new URLSearchParams(location.search);
     const resumeId = qs.get('unpaid');
-    if (qs.get('paid')) { showDone('paid'); try { sessionStorage.removeItem('tsd-intake'); } catch (e) { /* */ } }
+    if (qs.get('paid')) { showDone('paid'); track('intake-paid', { via: 'hosted' }); try { sessionStorage.removeItem('tsd-intake'); } catch (e) { /* */ } }
     else if (resumeId) {
       showDone('unpaid');
       $('#resume-pay').addEventListener('click', async (e) => {
