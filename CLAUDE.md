@@ -36,7 +36,9 @@ customers use status (/status): emailed sign-in link, data only through `my_spec
 and `specimen_messages` RLS. Never add internal notes, costs or margin to what customers can read.
 
 ## Search
-Every public page has a unique title, a description under 155 characters, a canonical URL on
+The build also refreshes JSON-LD on archive.html (ItemList) and submit.html (commission Product with
+per-size Offers and shipping from `COMMISSION.tiers`), writes `llms.txt`, and dates sitemap entries from git.
+Don't reword titles/H1s of pages that already rank without a reason. Every public page has a unique title, a description under 155 characters, a canonical URL on
 https://techsidermy.store, Open Graph tags and JSON-LD inside its `<!-- seo -->` block. Keep them in
 sync when page content changes. /lab and /status stay out of search (noindex, robots.txt).
 

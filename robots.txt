@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /lab
+Disallow: /netlify/
 
 Sitemap: https://techsidermy.store/sitemap.xml

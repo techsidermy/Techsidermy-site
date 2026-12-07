@@ -1,0 +1,19 @@
+# Techsidermy Lab
+
+> Techsidermy Lab (techsidermy.store) is an online store and studio in Arizona that sells framed teardown art. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, every component mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
+
+## Shop
+- [Shop the Archive](https://techsidermy.store/archive): one-of-one framed specimens; pieces marked for sale can be bought on their page
+- [Commission your own device](https://techsidermy.store/submit): send in your phone, Game Boy, iPod or camera; from $175 plus flat-rate insured return shipping, paid at submission
+
+## Specimens
+- [Nº 0001 · iPhone SE](https://techsidermy.store/specimen-0001): iPhone SE · 2nd generation, 2020; private commission
+- [Nº 0002 · PEN E-PL1](https://techsidermy.store/specimen-0002): Olympus PEN E-PL1 · M.Zuiko 14–42mm, 2010; in dissection
+
+## About
+- [About Techsidermy](https://techsidermy.store/practice): natural history for machines; the studio, the process and the exhibition
+- [Last Seen](https://techsidermy.store/last-seen): weekly file on rare and forgotten technology
+
+## Contact
+- Email: techsidermy@gmail.com
+- Instagram: https://instagram.com/techsidermy.lab

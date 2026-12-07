@@ -33,6 +33,20 @@
   status = 404
   force = true
 
+# Speed: CSS is versioned (?v=) so browsers keep it; JS refreshes hourly (js/data.js is edited by hand); images a week
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, stale-while-revalidate=604800"
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=86400"
+
 # Command center: keep it out of search engines
 [[headers]]
   for = "/lab*"

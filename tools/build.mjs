@@ -33,6 +33,61 @@ const specimens = all.filter((s) => !s.hidden && /^\d+$/.test(s.num))
   .sort((a, b) => parseInt(a.num, 10) - parseInt(b.num, 10));
 const forSale = (s) => !!s.price && (s.status === 'available' || s.status === 'reserve');
 const today = new Date().toISOString().slice(0, 10);
+const COMM = ctx.window.COMMISSION || {};
+
+// US shipping block for an Offer (Google uses it for "where to buy" and merchant listings)
+const shipping = (amount, handling = [1, 5]) => ({
+  '@type': 'OfferShippingDetails',
+  shippingRate: { '@type': 'MonetaryAmount', value: String(amount), currency: 'USD' },
+  shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'US' },
+  deliveryTime: { '@type': 'ShippingDeliveryTime',
+    handlingTime: { '@type': 'QuantitativeValue', minValue: handling[0], maxValue: handling[1], unitCode: 'DAY' },
+    transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 6, unitCode: 'DAY' } }
+});
+
+// last time a file really changed (git), so sitemap dates are honest; falls back to today
+import { execSync } from 'node:child_process';
+const lastmod = (...files) => {
+  try {
+    const d = execSync(`git log -1 --format=%cs -- ${files.map((f) => JSON.stringify(f)).join(' ')}`, { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    return d || today;
+  } catch (e) { return today; }
+};
+
+// width × height of a JPEG / PNG / WebP, read from the file header (stops layout shift; no dependencies)
+function imageSize(rel) {
+  try {
+    const b = fs.readFileSync(path.join(root, rel));
+    if (b.toString('ascii', 1, 4) === 'PNG') return [b.readUInt32BE(16), b.readUInt32BE(20)];
+    if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
+      const f = b.toString('ascii', 12, 16);
+      if (f === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+      if (f === 'VP8L') { const n = b.readUInt32LE(21); return [1 + (n & 0x3fff), 1 + ((n >> 14) & 0x3fff)]; }
+      if (f === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+    }
+    if (b[0] === 0xff && b[1] === 0xd8) {
+      let i = 2;
+      while (i < b.length) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m = b[i + 1], len = b.readUInt16BE(i + 2);
+        if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+        i += 2 + len;
+      }
+    }
+  } catch (e) { /* missing file */ }
+  return null;
+}
+const dims = (rel) => { const d = imageSize(rel); return d ? ` width="${d[0]}" height="${d[1]}"` : ''; };
+
+// replace the JSON-LD block of a hand-written page with an updated graph
+function updateLd(file, fn) {
+  const html = read(file);
+  const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  if (!m) return;
+  const data = JSON.parse(m[1]);
+  fn(data['@graph'] || (data['@graph'] = []));
+  write(file, html.replace(m[0], `<script type="application/ld+json">${JSON.stringify(data)}</script>`));
+}
 
 // remove pages for specimens that were hidden or removed
 for (const f of fs.readdirSync(root)) {
@@ -70,9 +125,11 @@ for (const s of specimens) {
     graph.push({
       '@type': 'Product', name: `${s.name} · Techsidermy Specimen Nº ${s.num}`, description: s.summary, url,
       ...(s.images.length ? { image: s.images.map(imgUrl) } : {}), brand: { '@type': 'Brand', name: 'Techsidermy Lab' },
-      offers: { '@type': 'Offer', price: String(s.price), priceCurrency: 'USD', url,
+      sku: `TSD-${s.num}`, category: 'Framed wall art', ...(s.size ? { size: s.size } : {}),
+      offers: { '@type': 'Offer', price: String(s.price), priceCurrency: 'USD', url, seller: { '@id': BASE + '/#org' },
         availability: s.status === 'available' ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder',
-        itemCondition: 'https://schema.org/NewCondition' }
+        itemCondition: 'https://schema.org/NewCondition',
+        ...(s.ship != null ? { shippingDetails: shipping(s.ship) } : {}) }
     });
   }
 
@@ -104,7 +161,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=38">
+<link rel="stylesheet" href="css/site.css?v=39">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -125,7 +182,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   <section style="padding-bottom:120px">
     <div class="wrap spec-page">
       <div class="spec-figs">
-        ${s.images.map((im, k) => `<figure><img src="${esc(im.src)}" alt="${esc(im.alt)}"${k ? ' loading="lazy"' : ' fetchpriority="high"'} class="${im.full ? 'full' : ''}"><figcaption class="mono-sm">${esc(im.alt)}</figcaption></figure>`).join('\n        ')}
+        ${s.images.map((im, k) => `<figure><img src="${esc(im.src)}" alt="${esc(im.alt)}"${dims(im.src)}${k ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'} class="${im.full ? 'full' : ''}"><figcaption class="mono-sm">${esc(im.alt)}</figcaption></figure>`).join('\n        ')}
       </div>
       <div class="spec-info">
         <div><span class="status" data-s="${esc(s.status)}">${esc(s.statusLabel)}</span></div>
@@ -163,12 +220,75 @@ if (archive.includes(START) && archive.includes(END)) {
   write('archive.html', archive.slice(0, archive.indexOf(START) + START.length) + list + archive.slice(archive.indexOf(END)));
 }
 
+/* ---------- Archive: CollectionPage lists every specimen ---------- */
+updateLd('archive.html', (g) => {
+  const page = g.find((n) => n['@type'] === 'CollectionPage');
+  if (!page) return;
+  page.description = 'Shop one-of-one framed teardown art: obsolete devices dissected by hand, mounted at 1:1 in white shadowboxes and numbered.';
+  page.mainEntity = { '@type': 'ItemList', numberOfItems: specimens.length, itemListElement: specimens.map((s, i) => ({
+    '@type': 'ListItem', position: i + 1, url: `${BASE}/specimen-${s.num}`, name: `${s.name} · Specimen Nº ${s.num}` })) };
+});
+
+/* ---------- Submit: the commission as a buyable Product, prices from COMMISSION.tiers ---------- */
+updateLd('submit.html', (g) => {
+  const tiers = Object.entries(COMM.tiers || {});
+  if (!tiers.length) return;
+  const offers = tiers.map(([k, t]) => ({
+    '@type': 'Offer', name: `Size ${k} · ${t.frame} frame`, price: String(t.price), priceCurrency: 'USD',
+    url: BASE + '/submit#intake-start', availability: 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition',
+    seller: { '@id': BASE + '/#org' }, ...(t.ship != null ? { shippingDetails: shipping(t.ship, [21, 28]) } : {})
+  }));
+  const service = g.find((n) => n['@type'] === 'Service');
+  if (service) service.offers = offers.map(({ shippingDetails, ...o }) => o);
+  const product = {
+    '@type': 'Product', '@id': BASE + '/submit#commission',
+    name: 'Custom Framed Teardown of Your Device (Commission)',
+    description: 'Send in your old phone, Game Boy, iPod or camera. It is dissected by hand, every component mounted at true 1:1 scale above a custom printed plate, framed in a white wood shadowbox and numbered, with your note on the plate.',
+    brand: { '@type': 'Brand', name: 'Techsidermy Lab' }, category: 'Framed wall art',
+    image: [BASE + '/assets/img/0001-wall.jpg', BASE + '/assets/img/0001-plate.webp', BASE + '/assets/img/0001-blueprint.webp'],
+    url: BASE + '/submit', offers
+  };
+  const i = g.findIndex((n) => n['@id'] === product['@id']);
+  if (i >= 0) g[i] = product; else g.splice(1, 0, product);
+});
+
+/* ---------- llms.txt: a plain summary for AI assistants and answer engines ---------- */
+{
+  const low = Math.min(...Object.values(COMM.tiers || { x: { price: 175 } }).map((t) => t.price));
+  const statusLine = (s) => forSale(s) ? `for sale, $${Number(s.price).toLocaleString('en-US')}` : s.kind === 'commission' ? 'private commission' : (s.statusLabel || 'lab specimen').toLowerCase();
+  write('llms.txt', `# Techsidermy Lab
+
+> Techsidermy Lab (techsidermy.store) is an online store and studio in Arizona that sells framed teardown art. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, every component mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
+
+## Shop
+- [Shop the Archive](${BASE}/archive): one-of-one framed specimens; pieces marked for sale can be bought on their page
+- [Commission your own device](${BASE}/submit): send in your phone, Game Boy, iPod or camera; from $${low} plus flat-rate insured return shipping, paid at submission
+
+## Specimens
+${specimens.map((s) => `- [Nº ${s.num} · ${s.name}](${BASE}/specimen-${s.num}): ${s.device}${s.issued ? ', ' + s.issued : ''}; ${statusLine(s)}`).join('\n')}
+
+## About
+- [About Techsidermy](${BASE}/practice): natural history for machines; the studio, the process and the exhibition
+- [Last Seen](${BASE}/last-seen): weekly file on rare and forgotten technology
+
+## Contact
+- Email: techsidermy@gmail.com
+- Instagram: https://instagram.com/techsidermy.lab
+`);
+}
+
 /* ---------- sitemap ---------- */
-const urls = [['/', '1.0'], ['/archive', '0.9'], ['/submit', '0.9'], ['/practice', '0.6'], ['/last-seen', '0.8'], ['/last-seen-virtual-boy', '0.7'],
-  ...specimens.map((s) => [`/specimen-${s.num}`, forSale(s) ? '0.8' : '0.6'])];
+const urls = [
+  ['/', '1.0', lastmod('index.html'), ['assets/img/social-card.jpg']],
+  ['/archive', '0.9', lastmod('archive.html', 'js/data.js'), []],
+  ['/submit', '0.9', lastmod('submit.html'), ['assets/img/0001-wall.jpg']],
+  ['/practice', '0.6', lastmod('practice.html'), []],
+  ['/last-seen', '0.8', lastmod('last-seen.html'), []],
+  ['/last-seen-virtual-boy', '0.7', lastmod('last-seen-virtual-boy.html'), ['assets/last-seen/01/cover-og.jpg']],
+  ...specimens.map((s) => [`/specimen-${s.num}`, forSale(s) ? '0.8' : '0.6', lastmod('js/data.js', ...s.images.map((im) => im.src)), s.images.map((im) => im.src)])];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([u, p]) => `  <url><loc>${BASE}${u}</loc><lastmod>${today}</lastmod><priority>${p}</priority></url>`).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${urls.map(([u, p, d, imgs]) => `  <url><loc>${BASE}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority>${imgs.filter((im) => fs.existsSync(path.join(root, im))).map((im) => `<image:image><image:loc>${BASE}/${im}</image:loc></image:image>`).join('')}</url>`).join('\n')}
 </urlset>
 `);
 console.log(`search build: ${specimens.length} specimen page(s), sitemap with ${urls.length} URLs`);
