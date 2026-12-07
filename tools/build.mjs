@@ -22,6 +22,13 @@ const ctx = { window: {} };
 vm.createContext(ctx);
 vm.runInContext(read('js/data.js'), ctx);
 const all = ctx.window.SPECIMENS || [];
+
+// commission prices for the payment functions (Stripe charges exactly what the Submit page shows)
+{
+  const C = ctx.window.COMMISSION || {};
+  const tiers = Object.fromEntries(Object.entries(C.tiers || {}).map(([k, t]) => [k, { frame: t.frame, price: t.price, ship: t.ship || 0 }]));
+  write('netlify/lib/pricing.json', JSON.stringify({ tiers, deviceGraceDays: C.deviceGraceDays || 14 }, null, 2) + '\n');
+}
 const specimens = all.filter((s) => !s.hidden && /^\d+$/.test(s.num))
   .sort((a, b) => parseInt(a.num, 10) - parseInt(b.num, 10));
 const forSale = (s) => !!s.price && (s.status === 'available' || s.status === 'reserve');
@@ -97,7 +104,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=36">
+<link rel="stylesheet" href="css/site.css?v=37">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -133,8 +140,8 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   </section>
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=18"></script>
-<script src="js/site.js?v=20"></script>
+<script src="js/data.js?v=23"></script>
+<script src="js/site.js?v=21"></script>
 </body>
 </html>
 `;

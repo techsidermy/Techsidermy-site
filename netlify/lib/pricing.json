@@ -1,0 +1,25 @@
+{
+  "tiers": {
+    "S": {
+      "frame": "8 × 10 in",
+      "price": 175,
+      "ship": 20
+    },
+    "M": {
+      "frame": "11 × 14 in",
+      "price": 250,
+      "ship": 28
+    },
+    "L": {
+      "frame": "16 × 20 in",
+      "price": 350,
+      "ship": 38
+    },
+    "XL": {
+      "frame": "22 × 28 in",
+      "price": 500,
+      "ship": 55
+    }
+  },
+  "deviceGraceDays": 14
+}

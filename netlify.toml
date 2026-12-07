@@ -55,3 +55,14 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Daily "ship your device" reminders for paid pieces whose device hasn't arrived
+[functions."device-reminders"]
+  schedule = "@daily"
+
+# Keep function source out of the public site
+[[redirects]]
+  from = "/netlify/*"
+  to = "/404"
+  status = 404
+  force = true

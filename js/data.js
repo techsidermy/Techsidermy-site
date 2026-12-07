@@ -152,12 +152,14 @@ window.ARCHIVE_SLOTS = 4;
 window.COMMISSION = {
   price: 175,             // "from" price shown in the strip (smallest founding rate)
   regular: 225,
-  // Frame sizes. price = founding rate, regular = standard rate.
+  // Frame sizes. price = founding rate (what the client pays, all in), regular = standard rate.
+  // ship = the insured return shipping already inside price, shown as its own line in the breakdown.
+  // These numbers are also what Stripe charges: the build copies them to netlify/lib/pricing.json.
   tiers: {
-    S:  { frame: '8 × 10 in',  price: 175, regular: 225 },
-    M:  { frame: '11 × 14 in', price: 250, regular: 295 },
-    L:  { frame: '16 × 20 in', price: 350, regular: 395 },
-    XL: { frame: '22 × 28 in', price: 500, regular: 595 }
+    S:  { frame: '8 × 10 in',  price: 175, regular: 225, ship: 20 },
+    M:  { frame: '11 × 14 in', price: 250, regular: 295, ship: 28 },
+    L:  { frame: '16 × 20 in', price: 350, regular: 395, ship: 38 },
+    XL: { frame: '22 × 28 in', price: 500, regular: 595, ship: 55 }
   },
   // Suggested size per device type (keys match the form's device_type values). null = sized at intake.
   types: {
@@ -173,10 +175,10 @@ window.COMMISSION = {
     'Other':                { tier: null, hint: 'Pick your best guess. We confirm the size at intake.' }
   },
   founding: 'Founding rates · first 10 specimens',
-  returnShipping: 'Insured return shipping, quoted when your spot opens',
+  returnShipping: 'Insured return shipping included',
   turnaround: '3–4 weeks from intake',
-  queue: 'Intake queue open · spots held in order received',
-  checkout: ''   // ← optional Stripe Payment Link for payment in full (charged once accepted)
+  queue: 'Intake open · pay at submission, ship when ready',
+  deviceGraceDays: 14   // days after payment before the client gets an automatic "ship your device" reminder
 };
 
 /* ==========================================================================

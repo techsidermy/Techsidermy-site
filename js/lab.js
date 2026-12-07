@@ -18,11 +18,13 @@
   const ago = (d) => { const n = -daysFrom(d); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
+  /* Pay at submission: submitted = saved but unpaid; paying moves it to awaiting_device.
+     'accepted' and 'declined' only appear on older rows. */
   const STAGES = [
-    ['submitted', 'Submitted'], ['accepted', 'Accepted'], ['awaiting_device', 'Awaiting device'],
+    ['submitted', 'Unpaid'], ['accepted', 'Accepted'], ['awaiting_device', 'Paid · awaiting device'],
     ['received', 'Received'], ['dissection', 'Dissection'], ['plate_ordered', 'Plate ordered'],
     ['mounting', 'Mounting'], ['framed', 'Framed'], ['shipped', 'Shipped'], ['complete', 'Delivered'],
-    ['declined', 'Declined']
+    ['cancelled', 'Cancelled'], ['declined', 'Declined']
   ];
   const LABEL = Object.fromEntries(STAGES);
   const BENCH = ['accepted', 'awaiting_device', 'received', 'dissection', 'plate_ordered', 'mounting', 'framed', 'shipped'];
@@ -118,7 +120,14 @@
   const lowStock = () => state.inventory.filter((x) => x.reorder_at != null && Number(x.qty) <= Number(x.reorder_at));
   const dated = () => onBench().filter((x) => x.due_on).sort((a, b) => a.due_on.localeCompare(b.due_on));
   const dueWeek = () => dated().filter((x) => daysFrom(x.due_on) <= 7);
-  const live = () => state.specimens.filter((x) => !['submitted', 'declined'].includes(x.stage));
+  const live = () => state.specimens.filter((x) => !['submitted', 'declined', 'cancelled'].includes(x.stage));
+  /* paid, but the device hasn't arrived: auto reminder after GRACE days, flagged a week after that */
+  const GRACE = (window.COMMISSION && window.COMMISSION.deviceGraceDays) || 14;
+  const waitingDevice = () => state.specimens.filter((x) => x.stage === 'awaiting_device' && x.accepted_on && daysFrom(x.accepted_on) <= -GRACE);
+  const deviceMissing = (x) => -daysFrom(x.accepted_on) >= GRACE + 7;
+  const deviceSub = (x) => `${esc(x.device)} · paid ${ago(x.accepted_on)} · ${x.reminder_sent_on ? 'reminder sent ' + fmtDate(x.reminder_sent_on) : 'auto reminder goes out today'}`;
+  const deviceTitle = (x) => deviceMissing(x) ? `No device yet from ${esc(x.customer_name || 'client')}` : `Waiting on ${esc(x.customer_name || 'client')}’s device`;
+  const unpaidLabel = (Q) => `${plural(Q.length, 'unpaid submission')}`;
   /* client messages from the status portal */
   const unreadFor = (id) => state.messages.filter((m) => m.specimen_id === id && m.author === 'client' && !m.seen);
   const unreadSpecimens = () => state.specimens.filter((x) => unreadFor(x.id).length);
@@ -133,7 +142,9 @@
     const C = L.filter((x) => !isArchive(x)), A = state.specimens.filter(isArchive);
     const sales = A.filter((x) => x.sale_status === 'sold').reduce((a, x) => a + Number(x.sold_price || 0) + Number(x.ship_charged || 0), 0);
     const booked = C.reduce((a, x) => a + Number(x.price || 0), 0) + sales;
-    const received = C.reduce((a, x) => a + Number(x.paid || 0), 0) + sales;
+    // cancelled commissions count only for what was kept after refunds
+    const kept = state.specimens.filter((x) => x.stage === 'cancelled' && !isArchive(x)).reduce((a, x) => a + Number(x.paid || 0), 0);
+    const received = C.reduce((a, x) => a + Number(x.paid || 0), 0) + sales + kept;
     const pieceCosts = L.reduce((a, x) => a + Number(x.costs || 0), 0)
       + A.reduce((a, x) => a + Number(x.device_cost || 0) + Number(x.ship_cost || 0), 0);
     const supplies = state.parts.filter((x) => x.bought).reduce((a, x) => a + Number(x.price || 0), 0);
@@ -170,7 +181,7 @@
     ['today',    'Today',    () => todayItems().length,  () => todayItems().some((x) => x.hot)],
     ['calendar', 'Calendar', () => weekOpen().length,    () => overdueSteps().length > 0],
     ['content',  'Content',  () => state.posts.filter((x) => x.status !== 'published' && x.status !== 'idea').length, () => false],
-    ['pipeline', 'Pipeline', () => submissions().length + onBench().length, () => submissions().length > 0 || dated().some((x) => daysFrom(x.due_on) < 0)],
+    ['pipeline', 'Pipeline', () => submissions().length + onBench().length, () => waitingDevice().some(deviceMissing) || dated().some((x) => daysFrom(x.due_on) < 0)],
     ['supplies', 'Supplies', () => lowStock().length || '', () => lowStock().length > 0],
     ['money',    'Money',    () => owedTotal() ? money(owedTotal()) : '', () => false]
   ];
@@ -206,7 +217,7 @@
   const NEW = [
     ['task', 'Task', () => editTask(null)],
     ['file', 'Blog File', () => editPost(null, { publish_on: nextOpenWeek() })],
-    ['sub', 'Submission', () => edit(null, { stage: 'submitted', submitted_on: today() })],
+    ['sub', 'Commission (by hand)', () => edit(null, { stage: 'submitted', submitted_on: today() })],
     ['piece', 'Archive piece', () => edit(null, { kind: 'archive', stage: 'received', sale_status: 'not_listed', edition: '1 of 1', num: nextNum() })],
     ['supply', 'Supply item', () => editInv(null)],
     ['note', 'Note or to-buy', () => drawer('Add a note', NOTE_FIELDS, { kind: 'note' }, 'lab_notes', null)]
@@ -269,13 +280,12 @@
     state.tasks.filter((x) => !x.done && x.due_on <= T).forEach((x) => out.push({ type: 'task', hot: x.due_on < T, title: esc(x.title), sub: x.due_on < T ? `${plural(-daysFrom(x.due_on), 'day')} late` : TASK_KIND[x.kind] || 'Task', task: x }));
     unreadSpecimens().forEach((x) => out.push({ type: 'intake', hot: true, title: `Reply to ${esc(x.customer_name || 'client')}`, sub: `${esc(x.device)} · ${plural(unreadFor(x.id).length, 'new message')}`, edit: x.id }));
     const Q = submissions();
-    if (Q.length) out.push({ type: 'intake', hot: true, title: `Review ${plural(Q.length, 'submission')}`, sub: `oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#pipeline' });
+    if (Q.length) out.push({ type: 'intake', title: unpaidLabel(Q), sub: `checkout not finished · oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#pipeline' });
     dated().forEach((x) => { const d = daysFrom(x.due_on), name = (x.num ? 'Nº ' + esc(x.num) + ' ' : '') + esc(x.device);
       if (d < 0) out.push({ type: 'bench', hot: true, title: `${name} is late`, sub: `${plural(-d, 'day')} · ${LABEL[x.stage]}`, edit: x.id });
       else if (d <= 3) out.push({ type: 'bench', hot: d <= 1, title: `${name} due ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'}`, sub: LABEL[x.stage], edit: x.id }); });
     unpaid().forEach((x) => out.push({ type: 'intake', hot: true, title: 'Collect payment', sub: `${esc(x.device)} · ${money(owedOn(x))}`, edit: x.id }));
-    state.specimens.filter((x) => x.stage === 'awaiting_device' && x.accepted_on && daysFrom(x.accepted_on) <= -14)
-      .forEach((x) => out.push({ type: 'intake', title: `Nudge ${esc(x.customer_name || 'client')} to ship`, sub: `${esc(x.device)} · accepted ${ago(x.accepted_on)}`, edit: x.id }));
+    waitingDevice().forEach((x) => out.push({ type: 'intake', hot: deviceMissing(x), title: deviceTitle(x), sub: deviceSub(x), edit: x.id }));
     lowStock().forEach((x) => out.push({ type: 'supply', title: `Reorder ${esc(x.item)}`, sub: `${Number(x.qty)} ${esc(x.unit)} left`, href: '#supplies' }));
     return out;
   }
@@ -400,15 +410,14 @@
     unreadSpecimens().forEach((x) => { const n = unreadFor(x.id).length;
       out.push({ text: `Reply to ${esc(x.customer_name || 'client')} about ${esc(x.device)}`, sub: `${plural(n, 'new message')}`, href: '#bench', edit: x.id, hot: true }); });
     const Q = submissions();
-    if (Q.length) out.push({ text: `Review ${plural(Q.length, 'submission')}`, sub: `oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#submissions', hot: true });
+    if (Q.length) out.push({ text: unpaidLabel(Q), sub: `checkout not finished · oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#pipeline' });
     dated().forEach((x) => {
       const d = daysFrom(x.due_on), name = (x.num ? 'Nº ' + x.num + ' ' : '') + esc(x.device);
       if (d < 0) out.push({ text: `${name} is ${plural(-d, 'day')} late`, sub: LABEL[x.stage], href: '#bench', edit: x.id, hot: true });
       else if (d <= 3) out.push({ text: `${name} due ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'}`, sub: LABEL[x.stage], href: '#bench', edit: x.id, hot: d <= 1 });
     });
     unpaid().forEach((x) => out.push({ text: `Collect payment for ${esc(x.device)}`, sub: `${money(owedOn(x))} · paid in full`, href: '#bench', edit: x.id, hot: true }));
-    state.specimens.filter((x) => x.stage === 'awaiting_device' && x.accepted_on && daysFrom(x.accepted_on) <= -14)
-      .forEach((x) => out.push({ text: `Nudge ${esc(x.customer_name || 'client')} to ship ${esc(x.device)}`, sub: `accepted ${ago(x.accepted_on)}`, href: '#bench', edit: x.id }));
+    waitingDevice().forEach((x) => out.push({ text: deviceTitle(x), sub: deviceSub(x), href: '#pipeline', edit: x.id, hot: deviceMissing(x) }));
     lowStock().forEach((x) => out.push({ text: `Reorder ${esc(x.item)}`, sub: `${Number(x.qty)} ${esc(x.unit)} left`, href: '#inventory' }));
     overdueSteps().forEach((t) => out.push({ text: `${t.label}: ${esc(t.post.title)}`, sub: `File ${fileNo(t.post)} · ${plural(-daysFrom(t.date), 'day')} behind`, href: '#week', hot: true }));
     stepsOn(today()).filter((t) => !t.done).forEach((t) => out.push({ text: `${t.label}: ${esc(t.post.title)}`, sub: `File ${fileNo(t.post)} · ${t.step === 'publish' ? 'goes live today' : 'due today'}`, href: '#week', hot: t.step === 'publish' }));
@@ -462,9 +471,8 @@
     state.specimens.filter((x) => x.shipped_on === iso).forEach((x) => items.push({ type: 'bench', done: true, title: `Shipped ${esc(x.device)}`, sub: x.tracking ? esc(x.tracking) : 'shipped', edit: x.id }));
     if (iso === today()) {
       const Q = submissions();
-      if (Q.length) items.push({ type: 'intake', title: `Review ${plural(Q.length, 'submission')}`, sub: `oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#submissions' });
-      state.specimens.filter((x) => x.stage === 'awaiting_device' && x.accepted_on && daysFrom(x.accepted_on) <= -14)
-        .forEach((x) => items.push({ type: 'intake', title: `Nudge ${esc(x.customer_name || 'client')} to ship`, sub: esc(x.device), edit: x.id }));
+      if (Q.length) items.push({ type: 'intake', title: unpaidLabel(Q), sub: `oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#pipeline' });
+      waitingDevice().forEach((x) => items.push({ type: 'intake', title: deviceTitle(x), sub: esc(x.device), edit: x.id }));
       unpaid().forEach((x) => items.push({ type: 'intake', title: `Collect payment`, sub: `${esc(x.device)} · ${money(owedOn(x))}`, edit: x.id }));
     }
     state.tasks.filter((x) => x.due_on === iso).forEach((x) => items.push({ type: 'task', done: x.done, title: esc(x.title), sub: TASK_KIND[x.kind] || 'Task', task: x }));
@@ -648,8 +656,8 @@
 
   /* ---------- PIPELINE: commissions and Archive pieces, submission to shipped ---------- */
   const PIPE = [
-    ['submitted', 'Submitted', ['submitted']],
-    ['accepted', 'Accepted', ['accepted', 'awaiting_device']],
+    ['submitted', 'Unpaid', ['submitted']],
+    ['accepted', 'Awaiting device', ['accepted', 'awaiting_device']],
     ['bench', 'On the bench', ['received', 'dissection', 'plate_ordered', 'mounting']],
     ['framed', 'Framed', ['framed']],
     ['shipped', 'Shipped', ['shipped']]
@@ -657,36 +665,36 @@
   let pipeFilter = 'all';
   function pagePipeline() {
     const pool = state.specimens.filter((x) => pipeFilter === 'all' || (pipeFilter === 'archive' ? isArchive(x) : !isArchive(x)));
-    const done = pool.filter((x) => ['complete', 'declined'].includes(x.stage));
+    const done = pool.filter((x) => ['complete', 'declined', 'cancelled'].includes(x.stage));
     const subCard = (x) => `<article class="kb-card" draggable="true" data-id="${x.id}">
-        <button type="button" class="kb-open" data-edit="${x.id}"><span class="spec-top"><span class="label">New · ${ago(x.submitted_on || x.created_at)}</span>${x.frame_size ? `<span class="tag">${esc(x.frame_size)}</span>` : ''}</span>
+        <button type="button" class="kb-open" data-edit="${x.id}"><span class="spec-top"><span class="label">Unpaid · ${ago(x.submitted_on || x.created_at)}</span>${x.frame_size ? `<span class="tag">${esc(x.frame_size)}</span>` : ''}</span>
           <span class="kb-title">${esc(x.device)}</span><span class="spec-meta">${esc(x.customer_name || '')}${x.price ? ' · ' + money(x.price) : ''}</span>
           ${x.story ? `<span class="kb-note">“${esc(x.story)}”</span>` : ''}</button>
-        <div class="kb-foot"><button type="button" class="pub-btn" data-accept="${x.id}">Accept</button><button type="button" class="lab-link danger" data-decline="${x.id}">Decline</button></div>
+        <div class="kb-foot"><button type="button" class="pub-btn" data-paylink="${x.id}">Send payment link</button><button type="button" class="lab-link danger" data-cancel="${x.id}">Cancel</button></div>
       </article>`;
     $('#view').innerHTML = `
       ${head('Submission to shipped', 'Pipeline', `<div class="chips-row">${[['all', 'All'], ['commission', 'Commissions'], ['archive', 'Archive']].map(([k, l]) => `<button type="button" class="chip" data-pf="${k}" aria-pressed="${pipeFilter === k}">${l}</button>`).join('')}</div>`)}
       <div class="kb kb-pipe" style="--cols:${PIPE.length}">${PIPE.map(([k, l, stages]) => { const list = pool.filter((x) => stages.includes(x.stage)).sort((a, c) => (a.due_on || '9').localeCompare(c.due_on || '9'));
         return `<section class="kb-col" data-col="${k}"><header class="kb-head"><span class="side-pad"></span><span class="label">${l}</span><span class="kb-n">${list.length}</span></header>
           <div class="kb-cards">${list.map((x) => k === 'submitted' ? subCard(x) : card(x).replace('<article class="spec-card">', `<article class="spec-card kb-card" draggable="true" data-id="${x.id}">`)).join('') || '<p class="kb-empty">Drop here</p>'}</div></section>`; }).join('')}</div>
-      <p class="sub">Drag a card to move it, or use the buttons on each card. Accepting gives a piece its Archive number; payment is taken in full on acceptance.</p>
-      ${done.length ? `<details class="drawer-sec"><summary><span class="label">Delivered and declined · ${done.length}</span></summary>
+      <p class="sub">Clients pay at submission, so paid pieces land in <b>Awaiting device</b> on their own. <b>Unpaid</b> means checkout wasn’t finished: send a payment link or cancel. Marking a piece Received gives it its Archive number. Refunds, size changes and reminders are in each piece’s details.</p>
+      ${done.length ? `<details class="drawer-sec"><summary><span class="label">Delivered and cancelled · ${done.length}</span></summary>
         <ul class="mini">${done.map((x) => `<li><button type="button" data-edit="${x.id}"><span>${x.num ? 'Nº ' + esc(x.num) + ' · ' : ''}${esc(x.device)}</span><span class="tag${x.stage === 'complete' ? ' ok' : ''}">${LABEL[x.stage]}</span></button></li>`).join('')}</ul></details>` : ''}`;
     $$('[data-pf]').forEach((b) => b.addEventListener('click', () => { pipeFilter = b.dataset.pf; render(); }));
-    $$('[data-accept]').forEach((b) => b.addEventListener('click', () => { const x = byId(b.dataset.accept); save('specimens', x.id, { stage: 'accepted', accepted_on: today(), num: x.num || nextNum() }); toast(`Accepted. ${x.device} is Nº ${x.num || nextNum()}.`); }));
-    $$('[data-decline]').forEach((b) => twoTap(b, 'Tap again', () => save('specimens', b.dataset.decline, { stage: 'declined' })));
+    payButtons();
     $$('[data-paid]').forEach((b) => b.addEventListener('click', () => { const x = byId(b.dataset.paid); save('specimens', x.id, { paid: Number(x.price) }); }));
     $$('[data-next]').forEach((b) => b.addEventListener('click', () => advance(byId(b.dataset.next), NEXT[byId(b.dataset.next).stage])));
     dnd((id, col) => {
       const x = byId(id), target = PIPE.find((p) => p[0] === col);
       if (!x || !target || target[2].includes(x.stage)) return;
-      if (col === 'accepted' && x.stage === 'submitted') return save('specimens', x.id, { stage: 'accepted', accepted_on: today(), num: x.num || nextNum() });
-      advance(x, target[2][0]);
+      if (x.stage === 'submitted') { toast('Unpaid. Send a payment link, or open it and use Mark paid if they paid another way.'); return; }
+      advance(x, target[2].includes('awaiting_device') ? 'awaiting_device' : target[2][0]);
     });
   }
   function advance(x, stage) {
     const patch = { stage };
     if (stage === 'received' && !x.received_on) patch.received_on = today();
+    if (stage === 'received' && !x.num && !isArchive(x)) patch.num = nextNum();
     if (stage === 'shipped' && !x.shipped_on) patch.shipped_on = today();
     save('specimens', x.id, patch);
   }
@@ -717,39 +725,129 @@
     $$('[data-goweek]').forEach((b) => b.addEventListener('click', () => { weekStart = mondayOf(b.dataset.goweek); location.hash = '#calendar/week'; }));
   }
 
-  /* ---------- SUBMISSIONS ---------- */
+  /* ---------- UNPAID (old link #submissions lands on the pipeline) ---------- */
   function pageSubmissions() {
     const Q = submissions();
     $('#view').innerHTML = `
-      ${head('Intake queue · reviewed by hand', 'Submissions', '<button class="lab-link" type="button" id="new-sub">+ Log a submission</button>')}
-      <p class="sub mode-note">Accepting gives the piece its Archive number and moves it to the bench. Payment is taken in full on acceptance, so unpaid pieces show a <b>Mark paid</b> button on the bench.</p>
+      ${head('Checkout not finished', 'Unpaid', '<button class="lab-link" type="button" id="new-sub">+ Log a commission by hand</button>')}
+      <p class="sub mode-note">Clients pay when they submit. These saved a submission but didn’t finish paying. Send a payment link, mark it paid if they paid another way, or cancel it.</p>
       ${Q.length ? `<div class="subs">${Q.map((x) => `
         <article class="sub-card">
-          <header><span class="label">Received ${ago(x.submitted_on || x.created_at)}</span><span class="tags">${isPaid(x) ? '<span class="tag ok">Paid</span>' : ''}${x.frame_size ? `<span class="tag">${esc(x.frame_size)}</span>` : ''}</span></header>
+          <header><span class="label">Saved ${ago(x.submitted_on || x.created_at)}</span><span class="tags">${x.frame_size ? `<span class="tag">${esc(x.frame_size)}</span>` : ''}</span></header>
           <h3 class="h3">${esc(x.device)}</h3>
           <p class="sub-meta">${[x.device_type, x.device_year].filter(Boolean).map(esc).join(' · ')}${x.customer_name ? `<br>${esc(x.customer_name)}${x.customer_email ? ' · ' + esc(x.customer_email) : ''}` : ''}</p>
           ${x.story ? `<p class="client-note">“${esc(x.story)}”</p>` : ''}
-          ${x.note ? `<p class="sub-meta"><span class="label">For the plate</span><br>${esc(x.note)}</p>` : ''}
-          <p class="sub-meta pay-line">${x.price ? `${money(x.price)} ${isPaid(x) ? 'paid in full' : 'due in full on acceptance'}` : 'No price set yet'}</p>
+          <p class="sub-meta pay-line">${x.price ? `${money(x.price)} due` : 'No size or price yet'}</p>
           <footer>
-            <button class="btn btn--sm" type="button" data-accept="${x.id}">Accept</button>
+            <button class="btn btn--sm" type="button" data-paylink="${x.id}">Send payment link</button>
             <button class="lab-link" type="button" data-edit="${x.id}">Details</button>
-            <button class="lab-link danger" type="button" data-decline="${x.id}">Decline</button>
+            <button class="lab-link danger" type="button" data-cancel="${x.id}">Cancel</button>
           </footer>
         </article>`).join('')}</div>`
-      : '<p class="empty">No submissions waiting. New ones from the intake form land here for review.</p>'}`;
+      : '<p class="empty">Nothing unpaid. Every submission has gone through checkout.</p>'}`;
     $('#new-sub').addEventListener('click', () => edit(null, { stage: 'submitted', submitted_on: today() }));
-    $$('[data-accept]').forEach((b) => b.addEventListener('click', () => {
-      const x = byId(b.dataset.accept);
-      save('specimens', x.id, { stage: 'accepted', accepted_on: today(), num: x.num || nextNum() });
+    payButtons();
+  }
+
+  /* ---------- PAYMENTS: Stripe fail-safes (netlify/functions/lab-payments.js) ---------- */
+  async function labPay(body) {
+    if (DEMO) { toast('Demo: on the live lab this talks to Stripe.'); return null; }
+    const { data } = await db.auth.getSession();
+    try {
+      const r = await fetch('/.netlify/functions/lab-payments', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session && data.session.access_token}` }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok || j.error) { toast(j.error || 'That didn’t go through. Try again.'); return null; }
+      if (j.row) { const i = state.specimens.findIndex((x) => x.id === j.row.id); if (i >= 0) state.specimens[i] = j.row; render(); }
+      return j;
+    } catch (e) { toast('Couldn’t reach the payment service. Try again in a minute.'); return null; }
+  }
+  const mailed = (j) => (j && j.sent && !j.sent.error && !j.sent.skipped ? ' Client emailed.' : '');
+  function payButtons(root = document) {
+    $$('[data-paylink]', root).forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true; const j = await labPay({ action: 'link', id: b.dataset.paylink }); b.disabled = false;
+      if (j) toast(`Payment link created.${mailed(j)}`);
     }));
-    $$('[data-decline]').forEach((b) => twoTap(b, 'Tap again to decline', () => save('specimens', b.dataset.decline, { stage: 'declined' })));
+    $$('[data-cancel]', root).forEach((b) => twoTap(b, 'Tap again to cancel', async () => {
+      const j = await labPay({ action: 'cancel', id: b.dataset.cancel });
+      if (j) toast('Cancelled. Nothing was charged.');
+    }));
+  }
+  /* the Payment section inside a commission's details drawer */
+  function payPanel(x) {
+    if (!x || isArchive(x)) return '';
+    const T = (window.COMMISSION && window.COMMISSION.tiers) || {};
+    const owed = owedOn(x), paidAmt = Number(x.paid || 0), cancelled = x.stage === 'cancelled';
+    return `<section class="pay-panel" id="pay-panel">
+      <span class="label">Payment</span>
+      <dl class="pay-facts">
+        <div><dt>Price</dt><dd>${x.price != null ? money(x.price, true) : '—'}${Number(x.ship_charged) ? ` <span class="sub">incl. ${money(x.ship_charged)} shipping</span>` : ''}</dd></div>
+        <div><dt>Paid</dt><dd>${money(paidAmt, true)}${x.accepted_on && paidAmt ? ` <span class="sub">${fmtDate(x.accepted_on)}</span>` : ''}</dd></div>
+        ${Number(x.refunded) ? `<div><dt>Refunded</dt><dd>${money(x.refunded, true)}</dd></div>` : ''}
+        ${owed > 0 && !cancelled ? `<div><dt>Owed</dt><dd class="owed">${money(owed, true)}</dd></div>` : ''}
+      </dl>
+      ${x.ship_to ? `<div class="pay-addr"><span class="label">Return address</span><pre>${esc(x.ship_to)}</pre></div>` : ''}
+      ${cancelled ? `<p class="sub">Cancelled ${x.cancelled_on ? fmtDate(x.cancelled_on) : ''}${x.cancel_reason ? ': ' + esc(x.cancel_reason) : ''}.</p>` : `
+      <div class="pay-actions">
+        ${owed > 0 ? `<button type="button" class="btn btn--sm" data-paylink="${x.id}">${x.pay_url ? 'Resend payment link' : 'Send payment link'}</button>
+          <button type="button" class="lab-link" data-markpaid="${x.id}">Mark paid by hand</button>` : ''}
+        ${x.stage === 'awaiting_device' ? `<button type="button" class="lab-link" data-remind="${x.id}">Send “ship your device” reminder${x.reminder_sent_on ? ` (last ${fmtDate(x.reminder_sent_on)})` : ''}</button>` : ''}
+      </div>
+      <details class="pay-sub"><summary>Change frame size</summary>
+        <div class="pay-row"><select id="pay-size">${Object.entries(T).map(([k, t]) => `<option value="${k}" ${k === x.frame_size ? 'selected' : ''}>${k} · ${t.frame} · ${money(t.price)}</option>`).join('')}</select>
+          <button type="button" class="btn btn--sm" id="pay-resize">Apply</button></div>
+        <p class="sub" id="pay-size-note"></p></details>
+      ${paidAmt > 0 ? `<details class="pay-sub"><summary>Refund${x.stage === 'shipped' || x.stage === 'complete' ? '' : ' or cancel'}</summary>
+        <div class="pay-row"><label class="sr" for="pay-amt">Amount</label><input id="pay-amt" type="number" step="0.01" min="0" max="${paidAmt}" inputmode="decimal" value="${paidAmt}">
+          <label class="check"><input type="checkbox" id="pay-cancel" checked><span>Also cancel this commission</span></label></div>
+        <textarea id="pay-reason" rows="2" placeholder="Reason, shown to the client (optional): e.g. swollen battery, can't be shipped safely"></textarea>
+        <button type="button" class="lab-link danger" id="pay-refund">Refund ${money(paidAmt)}</button></details>` : `
+        <button type="button" class="lab-link danger" data-cancel="${x.id}">Cancel (nothing to refund)</button>`}`}
+    </section>`;
+  }
+  function wirePayPanel(x) {
+    const box = $('#pay-panel'); if (!box) return;
+    payButtons(box);
+    const T = (window.COMMISSION && window.COMMISSION.tiers) || {};
+    $$('[data-markpaid]', box).forEach((b) => twoTap(b, `Tap again: ${money(owedOn(x))} received`, async () => {
+      const patch = { paid: Number(x.price) };
+      if (x.stage === 'submitted') Object.assign(patch, { stage: 'awaiting_device', accepted_on: today(), pay_url: null });
+      if (await save('specimens', x.id, patch)) { close(); toast('Marked paid.'); }
+    }));
+    $$('[data-remind]', box).forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true; const j = await labPay({ action: 'remind', id: x.id }); b.disabled = false;
+      if (j) { toast(`Reminder sent.${mailed(j)}`); close(); }
+    }));
+    const sel = $('#pay-size'), note = $('#pay-size-note');
+    if (sel) {
+      const explain = () => {
+        const t = T[sel.value]; if (!t || sel.value === x.frame_size) { note.textContent = ''; return; }
+        const d = t.price - Number(x.paid || 0);
+        note.textContent = !Number(x.paid) ? `New price ${money(t.price)}. Their next payment link uses it.`
+          : d > 0 ? `They’ll be emailed a link for the ${money(d)} difference.` : d < 0 ? `${money(-d)} is refunded to their card automatically.` : 'Same price. Nothing to charge or refund.';
+      };
+      sel.addEventListener('change', explain);
+      twoTap($('#pay-resize'), 'Tap again to apply', async () => {
+        const j = await labPay({ action: 'resize', id: x.id, size: sel.value });
+        if (j) { toast(j.note || (j.owed ? `Size ${sel.value}. Link for ${money(j.owed)} sent.` : j.refunded ? `Size ${sel.value}. ${money(j.refunded)} refunded.` : `Size ${sel.value}.`) + mailed(j)); close(); }
+      });
+    }
+    const rf = $('#pay-refund');
+    if (rf) {
+      const amt = $('#pay-amt'), cancel = $('#pay-cancel');
+      const label = () => { rf.textContent = `Refund ${money(Number(amt.value || 0), true)}${cancel.checked ? ' and cancel' : ''}`; };
+      amt.addEventListener('input', label); cancel.addEventListener('change', label); label();
+      twoTap(rf, 'Tap again to refund', async () => {
+        const j = await labPay({ action: 'refund', id: x.id, amount: Number(amt.value), cancel: cancel.checked, reason: $('#pay-reason').value.trim() });
+        if (j) { toast(`Refunded ${money(j.refunded, true)}.${mailed(j)}`); close(); }
+      });
+    }
   }
 
   /* ---------- BENCH ---------- */
   function pageBench() {
     const B = onBench();
-    const done = state.specimens.filter((x) => ['complete', 'declined'].includes(x.stage));
+    const done = state.specimens.filter((x) => ['complete', 'declined', 'cancelled'].includes(x.stage));
     $('#view').innerHTML = `
       ${head('Production', 'The bench', `<span class="label">${B.length} in progress</span>`)}
       <ol class="flow">
@@ -760,12 +858,13 @@
             ${here.length ? `<div class="flow-cards">${here.map(card).join('')}</div>` : ''}
           </li>`; }).join('')}
       </ol>
-      ${done.length ? `<details class="drawer-sec"><summary><span class="label">Delivered & declined · ${done.length}</span></summary>
+      ${done.length ? `<details class="drawer-sec"><summary><span class="label">Delivered & cancelled · ${done.length}</span></summary>
         <ul class="mini">${done.map((x) => `<li><button type="button" data-edit="${x.id}"><span>${x.num ? 'Nº ' + esc(x.num) + ' · ' : ''}${esc(x.device)}</span><span class="tag${x.stage === 'complete' ? ' ok' : ''}">${LABEL[x.stage]}</span></button></li>`).join('')}</ul></details>` : ''}`;
     $$('[data-paid]').forEach((b) => b.addEventListener('click', () => { const x = byId(b.dataset.paid); save('specimens', x.id, { paid: Number(x.price) }); }));
     $$('[data-next]').forEach((b) => b.addEventListener('click', () => {
       const x = byId(b.dataset.next), stage = NEXT[x.stage], patch = { stage };
       if (stage === 'received' && !x.received_on) patch.received_on = today();
+      if (stage === 'received' && !x.num && !isArchive(x)) patch.num = nextNum();
       if (stage === 'shipped' && !x.shipped_on) patch.shipped_on = today();
       save('specimens', x.id, patch);
     }));
@@ -1010,13 +1109,13 @@
   /* ---------- editors ---------- */
   const SPEC_FIELDS = [
     ['device', 'Device', 'text', { required: true, ph: 'Game Boy DMG-01' }],
-    ['num', 'Archive Nº', 'text', { ph: 'Assigned when accepted' }],
+    ['num', 'Archive Nº', 'text', { ph: 'Assigned when the device arrives' }],
     ['stage', 'Stage', 'select', { options: STAGES }],
     ['kind', 'Kind', 'select', { options: [['commission', 'Commission'], ['archive', 'Archive piece'], ['series', 'Series']] }],
     ['customer_name', 'Client name', 'text'], ['customer_email', 'Client email', 'email'],
     ['device_type', 'Device type', 'text'], ['device_year', 'Year', 'text'],
     ['frame_size', 'Frame size', 'select', { options: [['', '—'], ['S', 'S · 8 × 10'], ['M', 'M · 11 × 14'], ['L', 'L · 16 × 20'], ['XL', 'XL · 22 × 28']] }],
-    ['price', 'Price (paid in full)', 'number'], ['paid', 'Amount paid', 'number'], ['costs', 'Costs on this piece', 'number'],
+    ['price', 'Price (shipping included)', 'number'], ['paid', 'Amount paid (net of refunds)', 'number'], ['costs', 'Costs on this piece', 'number'],
     ['due_on', 'Due', 'date'], ['received_on', 'Device received', 'date'],
     ['shipped_on', 'Shipped', 'date'], ['tracking', 'Tracking Nº', 'text'],
     ['story', 'Their story', 'textarea'], ['note', 'Note for the plate', 'textarea'],
@@ -1044,6 +1143,12 @@
     drawer(title, isArchive(x) ? ARCH_FIELDS : SPEC_FIELDS, x, 'specimens', id);
     if (isArchive(x)) mountBreakdown(x);
     else if (id && x.customer_email) mountThread(x);
+    if (id && !isArchive(x)) {
+      const wrap = document.createElement('div'); wrap.className = 'full';
+      wrap.innerHTML = payPanel(x);
+      $('#drawer-fields').prepend(wrap);
+      wirePayPanel(x);
+    }
   }
   function mountThread(x) {
     const box = document.createElement('section');
@@ -1120,7 +1225,7 @@
   const KEY = { lab_notes: 'notes', specimen_messages: 'messages', blog_posts: 'posts', lab_tasks: 'tasks' };
   const ZERO = ['paid', 'costs', 'qty', 'device_cost', 'labor_hours', 'ship_charged', 'ship_cost'];
   /* client emails (Netlify function → Resend). Key stages send automatically. */
-  const EMAIL_STAGES = ['accepted', 'received', 'shipped', 'declined'];
+  const EMAIL_STAGES = ['received', 'shipped'];   // payment, refund and size-change emails come from Stripe events
   async function notify(body) {
     if (DEMO) return { demo: true };
     try {
@@ -1147,9 +1252,9 @@
     return true;
   }
   function twoTap(btn, armedText, action) {
-    const label = btn.textContent;
     btn.addEventListener('click', () => {
       if (!btn.dataset.armed) {
+        const label = btn.textContent;
         btn.dataset.armed = '1'; btn.textContent = armedText;
         setTimeout(() => { delete btn.dataset.armed; btn.textContent = label; }, 3000);
         return;

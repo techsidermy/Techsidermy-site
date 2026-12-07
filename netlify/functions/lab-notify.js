@@ -5,7 +5,7 @@
    except which specimen to email about. Internal notes and costs are never included. */
 const M = require('../lib/mail.js');
 
-const KEY_STAGES = ['accepted', 'received', 'shipped', 'declined'];
+const KEY_STAGES = ['received', 'shipped', 'declined'];   // payments and refunds email from stripe-webhook.js and lab-payments.js
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return M.json(405, { error: 'POST only' });

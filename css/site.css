@@ -369,6 +369,14 @@ body::before {
 .preview-tag .pnote { border-top: 1px solid var(--rule); padding: 16px 14px; }
 .done-state { display: none; text-align: left; gap: 22px; }
 .done-state.on { display: grid; animation: rise .5s var(--ease); }
+.done-state > div:not([hidden]) { display: grid; gap: 22px; }
+/* review step: price breakdown (return shipping is included, shown as its own line) */
+.price-break { border: 1px solid var(--rule); background: #fff; padding: 14px; display: grid; gap: 8px; }
+.price-break .pb-row { display: flex; justify-content: space-between; gap: 12px; font: 400 13px/1.5 var(--f-mono); color: var(--ink-2); }
+.price-break .pb-row span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.price-break .pb-total { border-top: 1px solid var(--ink); padding-top: 10px; margin-top: 2px; color: var(--ink); font-weight: 600; }
+.price-break .pb-total span:first-child::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--accent); margin-right: 8px; vertical-align: 1px; }
+.price-break .pb-note { font: 400 11px/1.5 var(--f-mono); letter-spacing: .04em; color: var(--ink-3); margin: 2px 0 0; }
 @media (max-width: 860px) {
   .form-shell { grid-template-columns: 1fr; }
   .form-rail { border-right: 0; border-bottom: 1px solid var(--rule); padding: 18px 22px; }

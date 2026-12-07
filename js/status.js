@@ -14,25 +14,26 @@
 
   /* The six public steps match the process on the Submit page. */
   const STEPS = [
-    ['Queue', ['submitted']],
-    ['Confirm', ['accepted']],
-    ['Ship', ['awaiting_device']],
+    ['Submit', []],
+    ['Pay', ['submitted']],
+    ['Ship', ['accepted', 'awaiting_device']],
     ['Intake', ['received']],
     ['Dissect', ['dissection', 'plate_ordered', 'mounting', 'framed']],
     ['Return', ['shipped', 'complete']]
   ];
   const stepOf = (stage) => STEPS.findIndex(([, s]) => s.includes(stage));
   const DETAIL = {
-    submitted:       ['In review', 'We read every submission by hand. Spots open in the order received, and we’ll email you when yours does.'],
-    accepted:        ['Accepted', 'Your spot is open. Payment in full locks it in, and packing instructions follow.'],
-    awaiting_device: ['Ready for your device', 'Ship it to the lab using the packing instructions in your email. Factory-reset it first.'],
+    submitted:       ['Waiting on payment', 'Your submission is saved. Pay once, in full, to lock your spot; insured return shipping is included. Nothing has been charged yet.'],
+    accepted:        ['Ready for your device', 'Ship it to the lab using the address and packing instructions in your email. Factory-reset it first.'],
+    awaiting_device: ['Paid · ready for your device', 'Ship it to the lab using the address and packing instructions in your email. Factory-reset it first.'],
     received:        ['Arrived at the lab', 'Measured, photographed and numbered. It’s queued for the bench.'],
     dissection:      ['On the bench', 'Being taken apart by hand, one component at a time.'],
     plate_ordered:   ['Plate in print', 'Your 1:1 plate is being printed and mounted to its backing.'],
     mounting:        ['Mounting', 'Each component is going onto its clear standoff above the plate.'],
     framed:          ['Framed', 'Sealed behind glass and getting ready to ship home.'],
     shipped:         ['On its way home', 'Shipped insured, double-boxed and corner-protected.'],
-    complete:        ['Home', 'Delivered and preserved. Thank you for trusting us with it.']
+    complete:        ['Home', 'Delivered and preserved. Thank you for trusting us with it.'],
+    cancelled:       ['Cancelled', 'This commission was cancelled. Any refund goes back to the card you paid with, usually within 5–10 business days. Questions? Ask below.']
   };
 
   const cfg = window.LAB_CONFIG || {};
@@ -102,6 +103,18 @@
       render();
       const again = $(`.st-card[data-sid="${open}"] .st-sent`); if (again) again.textContent = 'Sent. We reply from the bench, usually within a day.';
     }));
+
+    /* finish an unpaid checkout, or pay a size-change balance */
+    $$('[data-pay]').forEach((b) => b.addEventListener('click', async () => {
+      const msg = b.parentElement.querySelector('[data-pay-msg]');
+      b.disabled = true; msg.textContent = 'Opening secure checkout…';
+      try {
+        const r = await fetch('/.netlify/functions/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resume: b.dataset.pay }) }).then((x) => x.json());
+        if (r.url) { location.href = r.url; return; }
+        msg.textContent = r.paid ? 'Already paid. Refresh in a moment.' : 'Checkout is offline. We’ll email you a payment link.';
+      } catch (e) { msg.textContent = 'Couldn’t open checkout. Try again in a moment.'; }
+      b.disabled = false;
+    }));
   }
 
   function card(x) {
@@ -109,19 +122,18 @@
     const [title, text] = DETAIL[x.stage] || ['', ''];
     const owed = Math.max(0, Number(x.price || 0) - Number(x.paid || 0));
     const paidFull = x.price != null && Number(x.price) > 0 && owed === 0;
-    const pay = (window.COMMISSION || {}).checkout;
     const msgs = state.messages.filter((m) => m.specimen_id === x.id);
     const dates = [
-      ['Submitted', x.submitted_on], ['Accepted', x.accepted_on], ['Arrived', x.received_on], ['Shipped', x.shipped_on]
+      ['Submitted', x.submitted_on], ['Paid', x.accepted_on], ['Arrived', x.received_on], ['Shipped', x.shipped_on]
     ].filter(([, d]) => d);
 
     return `<article class="st-card" data-sid="${x.id}">
       <header class="st-head">
         <div><span class="label">${x.num ? 'Specimen Nº ' + esc(x.num) : 'Submission'}${x.frame_size ? ' · Size ' + esc(x.frame_size) : ''}</span>
           <h2 class="h2 mt-1">${esc(x.device)}<span class="dot">.</span></h2></div>
-        <div class="st-pay">${x.stage === 'submitted' ? '<span class="label">Nothing charged yet</span>'
-          : paidFull ? '<span class="tag-ok">Paid in full</span>'
-          : owed > 0 ? `<span class="label label--accent">Payment due · ${money(owed)}</span>${pay ? `<a class="btn btn--sm" href="${esc(pay)}" target="_blank" rel="noopener">Pay in full</a>` : '<span class="mono-sm">Your payment link is in your email.</span>'}` : ''}</div>
+        <div class="st-pay">${x.stage === 'cancelled' ? (Number(x.refunded) > 0 ? `<span class="label">Refunded · ${money(x.refunded)}</span>` : '<span class="label">Cancelled</span>')
+          : paidFull ? `<span class="tag-ok">Paid in full</span>${Number(x.refunded) > 0 ? `<span class="mono-sm">${money(x.refunded)} refunded</span>` : ''}`
+          : owed > 0 ? `<span class="label label--accent">${x.stage === 'submitted' ? 'Due' : 'Balance due'} · ${money(owed)}</span><button class="btn btn--sm" type="button" data-pay="${x.id}">${x.stage === 'submitted' ? 'Pay now' : 'Pay balance'}</button><span class="mono-sm" data-pay-msg></span>` : ''}</div>
       </header>
 
       <ol class="st-steps" aria-label="Progress: step ${step + 1} of ${STEPS.length}">

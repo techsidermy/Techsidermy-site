@@ -45,7 +45,7 @@
             <a href="index.html" class="wordmark"><b>TECHSIDERMY</b><i>LAB</i></a>
             <p class="mt-2">Specimens of obsolete technology.<br>Dissected, catalogued and preserved by hand in Arizona.</p>
           </div>
-          <div><h4>Collection</h4><a href="archive.html">The Archive</a><a href="submit.html#intake-start">Intake queue</a><a href="practice.html#exhibition">Exhibition</a></div>
+          <div><h4>Collection</h4><a href="archive.html">The Archive</a><a href="submit.html#intake-start">Submit a specimen</a><a href="practice.html#exhibition">Exhibition</a></div>
           <div><h4>Submissions</h4><a href="submit.html">Submit a specimen</a><a href="submit.html#process">The process</a><a href="status.html">Track your specimen</a><a href="submit.html#protocols">Protocols</a></div>
           <div><h4>Contact</h4><a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">@techsidermy.lab</a><a href="mailto:techsidermy@gmail.com">techsidermy@gmail.com</a><p>Arizona</p></div>
         </div>
@@ -132,14 +132,14 @@
       const last = k === count - 1;
       out += `<a class="slot rv${last ? ' slot--cta' : ''}" href="submit.html#intake-start" aria-label="Submit a specimen for drawer ${num}">
           <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº ${num}</span><span class="ghost-num" aria-hidden="true">${num}</span></div>
-          <div class="body"><span class="status">Unassigned</span><span class="name">${last ? 'Your device' : 'Awaiting specimen'}</span><span class="meta">Join the intake queue →</span></div></a>`;
+          <div class="body"><span class="status">Unassigned</span><span class="name">${last ? 'Your device' : 'Awaiting specimen'}</span><span class="meta">Submit a specimen →</span></div></a>`;
     }
     return out;
   }
 
   const reservedHTML = (num) => `<div class="slot slot--reserved rv" aria-label="Drawer ${num}, reserved">
       <div class="media"><span class="num">Nº ${num}</span><span class="ghost-num" aria-hidden="true">${num}</span></div>
-      <div class="body"><span class="status" data-s="transit">Reserved</span><span class="name">In the queue</span><span class="meta">Specimen assigned</span></div></div>`;
+      <div class="body"><span class="status" data-s="transit">Reserved</span><span class="name">On the bench</span><span class="meta">Specimen assigned</span></div></div>`;
 
   const grid = $('#archive-grid');
   if (grid && window.SPECIMENS) {
@@ -364,9 +364,9 @@
       panes.forEach((p, j) => p.classList.toggle('on', j === k));
       rail.forEach((li, j) => { li.classList.toggle('on', j === k); li.classList.toggle('done', j < k); });
       back.disabled = k === 0;
-      next.textContent = k === panes.length - 1 ? 'Join the queue' : 'Continue';
+      next.textContent = k === panes.length - 1 ? 'Continue to payment' : 'Continue';
       err.textContent = '';
-      if (k === panes.length - 1) buildPreview();
+      if (k === panes.length - 1) { buildPreview(); buildPrice(); }
       const top = form.getBoundingClientRect().top + scrollY - 100;
       if (scrollY > top) scrollTo({ top, behavior: 'smooth' });
     };
@@ -420,15 +420,24 @@
     const sizeLine = () => {
       const c = v('frame_size'); if (!c || !TIERS[c]) return '';
       const s = sugIn ? sugIn.value : '';
-      return `${c} · ${TIERS[c].frame} · ${money(TIERS[c].price)}${s && s !== c ? ` (suggested ${s})` : ''}`;
+      return `${c} · ${TIERS[c].frame}${s && s !== c ? ` (suggested ${s})` : ''}`;
     };
-    const shipLine = () => (v('frame_size') ? 'Quoted when your spot opens' : '');
+    function buildPrice() {
+      const box = $('#price-break'), t = TIERS[v('frame_size')];
+      if (!box) return;
+      if (!t) { box.innerHTML = '<p class="pb-note">Pick a frame size in step 1 to see your price.</p>'; return; }
+      const ship = t.ship || 0;
+      box.innerHTML = `
+        <div class="pb-row"><span>Commission · size ${v('frame_size')} (${t.frame})</span><span>${money(t.price - ship)}</span></div>
+        <div class="pb-row"><span>Insured return shipping · included</span><span>${money(ship)}</span></div>
+        <div class="pb-row pb-total"><span>Total, paid once today</span><span>${money(t.price)}</span></div>
+        <p class="pb-note">Secure card checkout by Stripe on the next screen. No deposit, nothing due later. If we can't take your device, you're refunded in full; if it needs a different frame size, we ask before charging the difference.</p>`;
+    }
 
     function buildPreview() {
       const rows = [
         ['Device', [v('device_type'), v('model')].filter(Boolean).join(' · ')],
         ['Frame', sizeLine()],
-        ['Return ship', shipLine()],
         ['Issued', v('year')],
         ['Condition', [v('powers_on'), v('battery')].filter(Boolean).join(' · ')],
         ['Origin', v('ship_from')],
@@ -437,26 +446,66 @@
         ['Proof', form.elements.plate_proof && form.elements.plate_proof.checked ? 'Plate proof requested' : '']
       ].filter(([, x]) => x);
       $('#preview').innerHTML = `
-        <header><span class="label">Queue record · draft</span><span class="label label--accent">Nº pending</span></header>
+        <header><span class="label">Intake record · draft</span><span class="label label--accent">Nº pending</span></header>
         <dl>${rows.map(([k, x]) => `<dt>${k}</dt><dd>${x.replace(/</g, '&lt;')}</dd>`).join('')}</dl>
         ${v('note') ? `<div class="pnote"><span class="label">Client note</span><p class="note mt-1">“${v('note').replace(/</g, '&lt;')}”</p></div>` : ''}`;
     }
     back.addEventListener('click', () => go(Math.max(0, at - 1)));
-    next.addEventListener('click', async () => {
-      if (!valid()) return;
-      if (at < panes.length - 1) return go(at + 1);
-      // submit: works with Netlify Forms when deployed; otherwise shows the confirmation
-      next.disabled = true; next.textContent = 'Sending…';
-      try {
-        const data = new FormData(form);
-        await fetch('/', { method: 'POST', body: data });
-      } catch (e) { /* offline preview: fall through to confirmation */ }
+    /* ---------- submit → save → Stripe Checkout ---------- */
+    const done = $('#done');
+    const showDone = (which) => {
       $('.form-nav', form).style.display = 'none';
       panes.forEach((p) => p.classList.remove('on'));
       rail.forEach((li) => { li.classList.remove('on'); li.classList.add('done'); });
-      $('#done-name').textContent = v('name').split(' ')[0] || 'there';
-      $('#done').classList.add('on');
+      form.style.display = 'none';
+      $$('[data-done]', done).forEach((el) => { el.hidden = el.dataset.done !== which; });
+      $$('.done-name', done).forEach((el) => { el.textContent = v('name').split(' ')[0] || 'there'; });
+      done.classList.add('on');
+      const top = done.getBoundingClientRect().top + scrollY - 120;
+      scrollTo({ top, behavior: 'smooth' });
+    };
+    const fields = () => {
+      const o = {};
+      new FormData(form).forEach((val, key) => { if (typeof val === 'string') o[key] = val; });
+      return o;
+    };
+    const startCheckout = (body) => fetch('/.netlify/functions/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then((r) => r.json().then((j) => ({ ok: r.ok, ...j })));
+
+    next.addEventListener('click', async () => {
+      if (!valid()) return;
+      if (at < panes.length - 1) return go(at + 1);
+      next.disabled = true; next.textContent = 'Saving…';
+      const idIn = $('#intake_id');
+      if (!idIn.value) idIn.value = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+      try { sessionStorage.setItem('tsd-intake', idIn.value); } catch (e) { /* private mode */ }
+      // Netlify Forms keeps a backup copy (with the photo); checkout saves the submission and opens payment.
+      const [, co] = await Promise.allSettled([
+        fetch('/', { method: 'POST', body: new FormData(form) }),
+        startCheckout(fields())
+      ]);
+      const r = co.status === 'fulfilled' ? co.value : null;
+      if (r && r.url) { next.textContent = 'Opening secure checkout…'; location.href = r.url; return; }
+      if (r && (r.offline || r.paid)) return showDone(r.paid ? 'paid' : 'offline');
+      next.disabled = false; next.textContent = 'Try again';
+      err.textContent = (r && r.error === 'pick a frame size') ? 'Pick a frame size in step 1.' : 'Couldn’t reach checkout. Your answers are still here. Tap Try again.';
     });
+
     go(0);
+    /* back from Stripe: ?paid=commission&id=… or ?unpaid=<id> */
+    const qs = new URLSearchParams(location.search);
+    const resumeId = qs.get('unpaid');
+    if (qs.get('paid')) { showDone('paid'); try { sessionStorage.removeItem('tsd-intake'); } catch (e) { /* */ } }
+    else if (resumeId) {
+      showDone('unpaid');
+      $('#resume-pay').addEventListener('click', async (e) => {
+        const b = e.currentTarget; b.disabled = true; b.textContent = 'Opening checkout…';
+        const r = await startCheckout({ resume: resumeId }).catch(() => null);
+        if (r && r.url) { location.href = r.url; return; }
+        if (r && r.paid) return showDone('paid');
+        b.disabled = false; b.textContent = 'Finish payment';
+        $('#resume-err').textContent = r && r.offline ? 'Checkout is offline right now. We’ll email you a payment link.' : 'Couldn’t open checkout. Try again in a moment.';
+      });
+    }
   }
 })();
