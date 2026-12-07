@@ -75,7 +75,7 @@
         session = null;
       }
     }
-    $('#gate').hidden = !!session; $('#app').hidden = !session; $('#signout').hidden = !session;
+    $('#gate').hidden = !!session; $('#app').hidden = !session; $('#signout').hidden = !session; $('#refresh').hidden = !session;
     if (!session) setTimeout(() => $('#login-user').focus(), 30);
     state.session = session;
     if (session && !booted) { booted = true; loadAll(); }
@@ -109,8 +109,31 @@
     if (st.data) state.settings = st.data;
     if (m.data) state.messages = m.data;
     state.specimens = s.data; state.inventory = i.data; state.parts = p.data; state.notes = n.data; state.loaded = true;
-    render();
+    state.loadedAt = Date.now();
+    // keep the scroll position when a refresh re-draws the page
+    const y = window.scrollY; render(); if (y) window.scrollTo(0, y);
   }
+
+  /* ---------- refresh: button in the header, plus automatic pulls so new orders show up
+     without signing out: when the app comes back to the front, and every 2 minutes while open.
+     Never while a details drawer is open, so nothing you're typing gets wiped. ---------- */
+  let refreshing = false;
+  async function refresh(manual) {
+    if (refreshing || !state.session || DEMO && !manual) return;
+    if (!manual && dr.classList.contains('open')) return;
+    refreshing = true;
+    const btn = $('#refresh'); btn.classList.add('spin'); btn.disabled = true;
+    try {
+      if (typeof AN !== 'undefined') { AN.data = {}; AN.error = ''; }
+      await loadAll();
+      const t = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      $('.rf-label', btn).textContent = `Updated ${t}`;
+      if (manual) toast('Up to date.');
+    } finally { refreshing = false; btn.classList.remove('spin'); btn.disabled = false; }
+  }
+  $('#refresh').addEventListener('click', () => refresh(true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - (state.loadedAt || 0) > 30e3) refresh(false); });
+  setInterval(() => { if (document.visibilityState === 'visible') refresh(false); }, 120e3);
 
   /* ---------- derived numbers (shared by nav and pages) ---------- */
   const byId = (id) => state.specimens.find((s) => s.id === id);
@@ -274,6 +297,28 @@
   const head = (eyebrow, title, right = '') => `<div class="block-head">
     <div><span class="label">${eyebrow}</span><h1 class="h2 mt-1">${title}<span class="dot">.</span></h1></div>${right}</div>`;
 
+  /* ---------- PULSE: the business at a glance, top of Today (last 7 days + money) ---------- */
+  function pulseStrip(b) {
+    const d = AN.data[7];
+    if (!d && !AN.loading && !AN.error) setTimeout(() => loadAnalytics(7), 0);
+    const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const paid7 = state.specimens.filter((x) => !isArchive(x) && x.accepted_on && x.accepted_on >= since && Number(x.paid) > 0);
+    const rev7 = paid7.reduce((a, x) => a + Number(x.paid || 0), 0);
+    const s = (d && d.stats) || null, c = (s && s.comparison) || {};
+    const chg = (a, z) => (!s ? '' : !z ? (a ? '<span class="pl-d up">new</span>' : '') : (() => { const p = Math.round(((a - z) / z) * 100); return `<span class="pl-d ${p > 0 ? 'up' : ''}">${p > 0 ? '+' : ''}${p}%</span>`; })());
+    const ev = d ? Object.fromEntries((d.events || []).map((e) => [e.x, e.y])) : {};
+    const conv = s && s.visitors ? `${Math.round((paid7.length / s.visitors) * 1000) / 10}%` : '—';
+    const tiles = [
+      ['#traffic', 'Visitors · 7d', s ? s.visitors.toLocaleString() : (AN.error ? '—' : '…'), s ? chg(s.visitors, c.visitors) : ''],
+      ['#traffic', 'Reached payment', d ? String(ev['intake-pay-view'] || 0) : (AN.error ? '—' : '…'), d ? `<span class="pl-d">${ev['intake-start'] || 0} started</span>` : ''],
+      ['#traffic', 'Visit → paid', s ? conv : (AN.error ? '—' : '…'), ''],
+      ['#pipeline', 'Paid orders · 7d', String(paid7.length), `<span class="pl-d">${money(rev7)}</span>`],
+      ['#money', 'Awaiting payment', money(b.outstanding), ''],
+      ['#money', 'Received · all time', money(b.received), `<span class="pl-d">net ${money(b.net)}</span>`]
+    ];
+    return `<nav class="pulse" aria-label="Business at a glance">${tiles.map(([h, l, v, x]) => `<a href="${h}" class="pl"><span class="label">${l}</span><b>${v}</b>${x}</a>`).join('')}</nav>`;
+  }
+
   /* ---------- TODAY: one list of everything that needs you, the week at a glance ---------- */
   function todayItems() {
     const T = today(), out = [];
@@ -313,6 +358,7 @@
     const next = state.posts.filter((x) => x.publish_on && x.status !== 'published' && x.publish_on >= today()).sort((a, c) => a.publish_on.localeCompare(c.publish_on)).slice(0, 4);
     $('#view').innerHTML = `
       ${head(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), 'Today')}
+      ${pulseStrip(b)}
       <ol class="wkstrip" aria-label="This week">${days.map((d) => { const its = state.contentMissing ? [] : dayItems(d), open = its.filter((x) => !x.done).length, pub = its.some((x) => x.type === 'publish');
         return `<li><a href="#calendar/week" class="wkstrip-day${d === today() ? ' today' : ''}${d < today() ? ' past' : ''}${pub ? ' pub' : ''}" data-day="${d}">
           <span class="wkstrip-dow">${dow(d)}</span><span class="wkstrip-date">${dow(d, { day: 'numeric' })}</span>
@@ -1063,6 +1109,7 @@
     } catch (e) { AN.error = String(e.message || e); }
     AN.loading = false;
     if (route().sec === 'traffic') pageAnalytics();
+    else if (route().sec === 'today' && days === 7) render();
   }
   function pageAnalytics() {
     const d = AN.data[AN.days];
