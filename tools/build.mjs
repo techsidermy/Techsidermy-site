@@ -63,7 +63,7 @@ for (const s of specimens) {
   const graph = [art, {
     '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Techsidermy Lab', item: BASE + '/' },
-      { '@type': 'ListItem', position: 2, name: 'The Archive', item: BASE + '/archive' },
+      { '@type': 'ListItem', position: 2, name: 'Shop the Archive', item: BASE + '/archive' },
       { '@type': 'ListItem', position: 3, name: `Nº ${s.num} ${s.name}`, item: url }]
   }];
   if (forSale(s)) {
@@ -77,9 +77,9 @@ for (const s of specimens) {
   }
 
   const buy = forSale(s)
-    ? `<div class="buy"><span class="label">${s.status === 'reserve' ? 'Reserve this specimen' : 'Acquire'}</span>
+    ? `<div class="buy"><span class="label">${s.status === 'reserve' ? 'Reserve this specimen' : 'For sale · ships framed'}</span>
         <span class="price-lg">$${Number(s.price).toLocaleString('en-US')}</span>
-        <a class="btn" href="${esc(s.checkout || 'mailto:techsidermy@gmail.com?subject=' + encodeURIComponent('Specimen Nº ' + s.num))}"${s.checkout ? ' target="_blank" rel="noopener"' : ''}>${s.status === 'reserve' ? 'Reserve' : 'Acquire'} Nº ${s.num}</a>
+        <a class="btn" href="${esc(s.checkout || 'mailto:techsidermy@gmail.com?subject=' + encodeURIComponent('Specimen Nº ' + s.num))}"${s.checkout ? ' target="_blank" rel="noopener"' : ''}>${s.status === 'reserve' ? 'Reserve' : 'Buy'} Nº ${s.num}</a>
         <span class="mono-sm">Ships framed and ready to hang. Insured, signature required.</span></div>`
     : `<div class="buy"><span class="label">${s.kind === 'commission' ? 'Private commission · not for sale' : 'Not currently available'}</span>
         <a class="btn btn--ghost" href="submit.html">Commission your own specimen</a></div>`;
@@ -141,7 +141,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=23"></script>
-<script src="js/site.js?v=22"></script>
+<script src="js/site.js?v=23"></script>
 </body>
 </html>
 `;

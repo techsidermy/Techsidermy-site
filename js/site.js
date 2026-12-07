@@ -11,7 +11,7 @@
   const BLOG_LIVE = true;
   const NAV = [
     ['index.html', 'Index', 'home'],
-    ['archive.html', 'Archive', 'archive'],
+    ['archive.html', 'Shop', 'archive'],
     ['last-seen.html', 'Blog', 'lastseen'],
     ['submit.html', 'Submit', 'submit'],
     ['practice.html', 'Practice', 'practice'],
@@ -45,7 +45,7 @@
             <a href="index.html" class="wordmark"><b>TECHSIDERMY</b><i>LAB</i></a>
             <p class="mt-2">Specimens of obsolete technology.<br>Dissected, catalogued and preserved by hand in Arizona.</p>
           </div>
-          <div><h4>Collection</h4><a href="archive.html">The Archive</a><a href="submit.html#intake-start">Submit a specimen</a><a href="practice.html#exhibition">Exhibition</a></div>
+          <div><h4>Collection</h4><a href="archive.html">Shop the Archive</a><a href="submit.html#intake-start">Submit a specimen</a><a href="practice.html#exhibition">Exhibition</a></div>
           <div><h4>Submissions</h4><a href="submit.html">Submit a specimen</a><a href="submit.html#process">The process</a><a href="status.html">Track your specimen</a><a href="submit.html#protocols">Protocols</a></div>
           <div><h4>Contact</h4><a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">@techsidermy.lab</a><a href="mailto:techsidermy@gmail.com">techsidermy@gmail.com</a><p>Arizona</p></div>
         </div>
@@ -161,7 +161,7 @@
       const n = list.filter(([sp]) => forSale(sp)).length;
       if (note) note.hidden = !(first && n === 0);
       const cnt = $('#archive-count');
-      if (cnt) cnt.textContent = `${String(list.length).padStart(2, '0')} catalogued · ${String(n).padStart(2, '0')} available`;
+      if (cnt) cnt.textContent = `${String(list.length).padStart(2, '0')} catalogued · ${String(n).padStart(2, '0')} for sale`;
       observeReveals();
     };
     if (toggle) toggle.addEventListener('click', () => {
@@ -271,9 +271,9 @@
     let buy = '';
     if (s.price && (s.status === 'available' || s.status === 'reserve')) {
       const href = s.checkout || 'mailto:techsidermy@gmail.com?subject=' + encodeURIComponent('Specimen Nº ' + s.num);
-      buy = `<div class="buy"><span class="label">${s.status === 'reserve' ? 'Reserve this specimen' : 'Acquire'}</span>
+      buy = `<div class="buy"><span class="label">${s.status === 'reserve' ? 'Reserve this specimen' : 'For sale · ships framed'}</span>
         <span class="price-lg">${money(s.price)}</span>
-        <a class="btn" href="${href}" ${s.checkout ? 'target="_blank" rel="noopener"' : ''}>${s.status === 'reserve' ? 'Reserve' : 'Acquire'} Nº ${s.num}</a>
+        <a class="btn" href="${href}" ${s.checkout ? 'target="_blank" rel="noopener"' : ''}>${s.status === 'reserve' ? 'Reserve' : 'Buy'} Nº ${s.num}</a>
         <span class="mono-sm">Ships framed and ready to hang. Insured, signature required.</span></div>`;
     } else if (s.kind === 'commission') {
       buy = `<div class="buy"><span class="label">Private commission · not for sale</span>
