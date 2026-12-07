@@ -149,6 +149,10 @@ window.SPECIMENS = [
 window.ARCHIVE_SLOTS = 4;
 
 /* Commission pricing, shown on the Submit page */
+// Returns. Shop (Archive) pieces: returnable within returnDays of delivery. Commissions: final.
+// The build writes this into Google's return-policy data; keep the FAQ wording on archive.html / submit.html in step.
+window.RETURNS = { shopDays: 7 };
+
 window.COMMISSION = {
   price: 175,             // "from" price shown in the strip (smallest founding rate)
   regular: 225,

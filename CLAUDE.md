@@ -37,7 +37,7 @@ and `specimen_messages` RLS. Never add internal notes, costs or margin to what c
 
 ## Search
 The build also refreshes JSON-LD on archive.html (ItemList) and submit.html (commission Product with
-per-size Offers and shipping from `COMMISSION.tiers`), writes `llms.txt`, and dates sitemap entries from git.
+per-size Offers and shipping from `COMMISSION.tiers`), writes `llms.txt`, and dates sitemap entries from git. After each production deploy `netlify/functions/deploy-succeeded.js` pings IndexNow (key file at the site root). Return policy: `window.RETURNS` in `js/data.js` (shop 7 days, commissions final).
 Don't reword titles/H1s of pages that already rank without a reason. Every public page has a unique title, a description under 155 characters, a canonical URL on
 https://techsidermy.store, Open Graph tags and JSON-LD inside its `<!-- seo -->` block. Keep them in
 sync when page content changes. /lab and /status stay out of search (noindex, robots.txt).

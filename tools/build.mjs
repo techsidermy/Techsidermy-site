@@ -34,6 +34,18 @@ const specimens = all.filter((s) => !s.hidden && /^\d+$/.test(s.num))
 const forSale = (s) => !!s.price && (s.status === 'available' || s.status === 'reserve');
 const today = new Date().toISOString().slice(0, 10);
 const COMM = ctx.window.COMMISSION || {};
+const RET = ctx.window.RETURNS || { shopDays: 7 };
+
+// return policies (Google shows these with prices; the wording lives in the Archive / Submit FAQs)
+const shopReturns = {
+  '@type': 'MerchantReturnPolicy', applicableCountry: 'US',
+  returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: RET.shopDays,
+  returnMethod: 'https://schema.org/ReturnByMail', merchantReturnLink: BASE + '/archive#returns'
+};
+const commissionReturns = {
+  '@type': 'MerchantReturnPolicy', applicableCountry: 'US',
+  returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted', merchantReturnLink: BASE + '/submit#returns'
+};
 
 // US shipping block for an Offer (Google uses it for "where to buy" and merchant listings)
 const shipping = (amount, handling = [1, 5]) => ({
@@ -129,7 +141,8 @@ for (const s of specimens) {
       offers: { '@type': 'Offer', price: String(s.price), priceCurrency: 'USD', url, seller: { '@id': BASE + '/#org' },
         availability: s.status === 'available' ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder',
         itemCondition: 'https://schema.org/NewCondition',
-        ...(s.ship != null ? { shippingDetails: shipping(s.ship) } : {}) }
+        ...(s.ship != null ? { shippingDetails: shipping(s.ship) } : {}),
+        hasMerchantReturnPolicy: s.kind === 'commission' ? commissionReturns : shopReturns }
     });
   }
 
@@ -229,6 +242,12 @@ updateLd('archive.html', (g) => {
     '@type': 'ListItem', position: i + 1, url: `${BASE}/specimen-${s.num}`, name: `${s.name} · Specimen Nº ${s.num}` })) };
 });
 
+/* ---------- Home: the store's return policies ---------- */
+updateLd('index.html', (g) => {
+  const org = g.find((n) => n['@id'] === BASE + '/#org');
+  if (org) org.hasMerchantReturnPolicy = [shopReturns, { ...commissionReturns, name: 'Custom commissions' }];
+});
+
 /* ---------- Submit: the commission as a buyable Product, prices from COMMISSION.tiers ---------- */
 updateLd('submit.html', (g) => {
   const tiers = Object.entries(COMM.tiers || {});
@@ -236,10 +255,11 @@ updateLd('submit.html', (g) => {
   const offers = tiers.map(([k, t]) => ({
     '@type': 'Offer', name: `Size ${k} · ${t.frame} frame`, price: String(t.price), priceCurrency: 'USD',
     url: BASE + '/submit#intake-start', availability: 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition',
-    seller: { '@id': BASE + '/#org' }, ...(t.ship != null ? { shippingDetails: shipping(t.ship, [21, 28]) } : {})
+    seller: { '@id': BASE + '/#org' }, ...(t.ship != null ? { shippingDetails: shipping(t.ship, [21, 28]) } : {}),
+    hasMerchantReturnPolicy: commissionReturns
   }));
   const service = g.find((n) => n['@type'] === 'Service');
-  if (service) service.offers = offers.map(({ shippingDetails, ...o }) => o);
+  if (service) service.offers = offers.map(({ shippingDetails, hasMerchantReturnPolicy, ...o }) => o);
   const product = {
     '@type': 'Product', '@id': BASE + '/submit#commission',
     name: 'Custom Framed Teardown of Your Device (Commission)',
@@ -266,6 +286,9 @@ updateLd('submit.html', (g) => {
 
 ## Specimens
 ${specimens.map((s) => `- [Nº ${s.num} · ${s.name}](${BASE}/specimen-${s.num}): ${s.device}${s.issued ? ', ' + s.issued : ''}; ${statusLine(s)}`).join('\n')}
+
+## Policies
+- Shop pieces can be returned within ${RET.shopDays} days of delivery ([details](${BASE}/archive#returns)). Commissions are custom-made from the client's own device and are final ([details](${BASE}/submit#returns)).
 
 ## About
 - [About Techsidermy](${BASE}/practice): natural history for machines; the studio, the process and the exhibition
