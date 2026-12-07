@@ -211,9 +211,9 @@
     ['traffic',  'Analytics', () => '', () => false]
   ];
   const SUBS = {
-    calendar: [['week', 'Week'], ['month', 'Month']],
+    calendar: [['month', 'Month'], ['week', 'Week']],
     content:  [['board', 'Board'], ['schedule', '13 weeks']],
-    pipeline: [['board', 'Board'], ['due', 'Due dates']],
+    pipeline: [['flow', 'Flow'], ['board', 'Board'], ['due', 'Due dates']],
     supplies: [['inventory', 'Inventory'], ['parts', 'Parts list']],
     money:    [['books', 'Books'], ['archive', 'Archive pricing']]
   };
@@ -314,7 +314,7 @@
       today: () => { pageToday(); bindJot(); },
       calendar: () => sub === 'month' ? pageMonth() : pageWeek(),
       content: () => sub === 'schedule' ? pageBlog() : pageBoard(),
-      pipeline: () => sub === 'due' ? pageDue() : pagePipeline(),
+      pipeline: () => sub === 'due' ? pageDue() : sub === 'board' ? pagePipeline() : pageFlow(),
       supplies: () => sub === 'parts' ? pageParts() : pageInventory(),
       money: () => sub === 'archive' ? pageArchive() : pageBooks(),
       traffic: () => pageAnalytics()
@@ -364,7 +364,7 @@
       : x.stage === 'awaiting_device' && x.accepted_on ? `paid ${ago(x.accepted_on)}` : x.stage === 'submitted' ? `saved ${ago(x.submitted_on || x.created_at)}` : '';
     return `<section class="td-panel pp" aria-labelledby="pp-h">
       <div class="ov-panel-head"><h2 class="label" id="pp-h">Pipeline</h2><a class="lab-link" href="#pipeline">Board →</a></div>
-      <ol class="pp-stages">${stages.map(([l, rows, h], i) => `<li><a href="${h}"><span class="pp-n">${rows.length}</span><span class="pp-l">${l}</span>${i < stages.length - 1 ? '<i class="pp-trace" aria-hidden="true"></i>' : ''}</a></li>`).join('')}</ol>
+      <ol class="pp-stages">${stages.map(([l, rows, h], i) => `<li><a href="${h}" data-focus="${['submitted', 'awaiting_device', '', 'framed', 'shipped'][i]}"><span class="pp-n">${rows.length}</span><span class="pp-l">${l}</span>${i < stages.length - 1 ? '<i class="pp-trace" aria-hidden="true"></i>' : ''}</a></li>`).join('')}</ol>
       ${moving.length ? `<ul class="pp-list">${moving.map((x) => `<li><button type="button" data-edit="${x.id}">
           <span class="pp-main"><b>${x.num ? 'Nº ' + esc(x.num) + ' · ' : ''}${esc(x.device)}</b><span class="sub">${esc(x.customer_name || '')}</span></span>
           <span class="tag">${LABEL[x.stage]}</span><span class="pp-when">${when(x)}</span></button></li>`).join('')}</ul>`
@@ -810,6 +810,60 @@
       if (x.stage === 'submitted') { toast('Unpaid. Send a payment link, or open it and use Mark paid if they paid another way.'); return; }
       advance(x, target[2].includes('awaiting_device') ? 'awaiting_device' : target[2][0]);
     });
+  }
+  /* ---------- PIPELINE · FLOW: one list, top to bottom in the order work happens ----------
+     A stage rail up top (tap to focus a stage), a "needs a move" queue, then every piece in its
+     stage group with a progress track and its one next action. The Board is still one tab over. */
+  const FLOW = [
+    ['submitted', 'Unpaid'], ['awaiting_device', 'Awaiting device'], ['received', 'Received'], ['dissection', 'Dissection'],
+    ['plate_ordered', 'Plate ordered'], ['mounting', 'Mounting'], ['framed', 'Framed'], ['shipped', 'Shipped']
+  ];
+  const flowIdx = (st) => FLOW.findIndex((f) => f[0] === (st === 'accepted' ? 'awaiting_device' : st));
+  let flowFocus = '';
+  function pageFlow() {
+    const pool = state.specimens.filter((x) => pipeFilter === 'all' || (pipeFilter === 'archive' ? isArchive(x) : !isArchive(x)));
+    const active = pool.filter((x) => flowIdx(x.stage) >= 0);
+    const done = pool.filter((x) => ['complete', 'declined', 'cancelled'].includes(x.stage));
+    const inStage = (st) => active.filter((x) => FLOW[flowIdx(x.stage)][0] === st);
+    // what needs a move, most urgent first
+    const queue = [];
+    active.forEach((x) => {
+      if (x.due_on && daysFrom(x.due_on) < 0 && x.stage !== 'shipped') queue.push([0, x, `${-daysFrom(x.due_on)}d past due`]);
+      else if (x.stage === 'awaiting_device' && x.accepted_on && deviceMissing(x)) queue.push([1, x, `no device after ${-daysFrom(x.accepted_on)} days`]);
+      else if (x.stage === 'framed') queue.push([2, x, 'ready to ship']);
+      else if (x.stage === 'submitted') queue.push([3, x, `checkout not finished · ${ago(x.submitted_on || x.created_at)}`]);
+      else if (x.due_on && daysFrom(x.due_on) <= 3 && x.stage !== 'shipped') queue.push([1, x, `due ${fmtDate(x.due_on)}`]);
+    });
+    queue.sort((a, c) => a[0] - c[0]);
+    const track = (x) => { const i = flowIdx(x.stage); return `<span class="fl-track" aria-label="${LABEL[x.stage]}, step ${i + 1} of ${FLOW.length}">${FLOW.map((_, k) => `<i class="${k < i ? 'past' : k === i ? 'now' : ''}"></i>`).join('')}</span>`; };
+    const action = (x) => x.stage === 'submitted'
+      ? `<button type="button" class="fl-act" data-paylink="${x.id}">Send payment link</button>`
+      : NEXT[x.stage] ? `<button type="button" class="fl-act" data-next="${x.id}">${x.stage === 'framed' ? 'Mark shipped' : x.stage === 'shipped' ? 'Mark delivered' : 'Move to ' + LABEL[NEXT[x.stage]]} →</button>` : '';
+    const when = (x) => x.due_on ? `<span class="${daysFrom(x.due_on) < 0 ? 'fl-late' : ''}">due ${fmtDate(x.due_on)}</span>`
+      : x.stage === 'awaiting_device' && x.accepted_on ? `paid ${ago(x.accepted_on)}` : x.stage === 'submitted' ? ago(x.submitted_on || x.created_at)
+      : x.stage === 'shipped' && x.shipped_on ? `shipped ${fmtDate(x.shipped_on)}` : '';
+    const row = (x, note) => `<li class="fl-row">
+        <button type="button" class="fl-open" data-edit="${x.id}">
+          <span class="fl-main"><b>${x.num ? 'Nº ' + esc(x.num) + ' · ' : ''}${esc(x.device)}</b><span class="sub">${esc(x.customer_name || (isArchive(x) ? 'Archive piece' : ''))}${owedOn(x) > 0 && x.stage !== 'submitted' ? ` · <span class="fl-late">${money(owedOn(x))} owed</span>` : ''}${note ? ' · ' + note : ''}</span></span>
+          ${track(x)}<span class="fl-when">${when(x)}</span></button>
+        ${action(x)}</li>`;
+    const groups = FLOW.filter(([st]) => !flowFocus || st === flowFocus).map(([st, label]) => { const list = inStage(st).sort((a, c) => (a.due_on || '9').localeCompare(c.due_on || '9'));
+      return list.length || flowFocus ? `<section class="fl-group" id="fl-${st}"><h2 class="fl-h">${label}<span class="fl-n">${list.length}</span></h2>
+        ${list.length ? `<ul class="fl-list">${list.map((x) => row(x)).join('')}</ul>` : '<p class="empty">Nothing in this stage.</p>'}</section>` : ''; }).join('');
+    $('#view').innerHTML = `
+      ${head('Submission to shipped', 'Pipeline', `<div class="chips-row">${[['all', 'All'], ['commission', 'Commissions'], ['archive', 'Archive']].map(([k, l]) => `<button type="button" class="chip" data-pf="${k}" aria-pressed="${pipeFilter === k}">${l}</button>`).join('')}</div>`)}
+      <ol class="fl-rail">${FLOW.map(([st, label], i) => { const n = inStage(st).length;
+        return `<li><button type="button" data-ff="${st}" class="${flowFocus === st ? 'on' : ''}${n ? ' has' : ''}"><span class="fl-rn">${n}</span><span class="fl-rl">${label}</span></button>${i < FLOW.length - 1 ? '<i aria-hidden="true"></i>' : ''}</li>`; }).join('')}</ol>
+      ${flowFocus ? `<p class="sub">Showing ${LABEL[flowFocus]} only. <button type="button" class="lab-link" data-ff="">Show every stage</button></p>` : ''}
+      ${!flowFocus && queue.length ? `<section class="fl-group fl-queue"><h2 class="fl-h">Needs a move<span class="fl-n">${queue.length}</span></h2>
+        <ul class="fl-list">${queue.slice(0, 6).map(([, x, note]) => row(x, `<b class="fl-why">${note}</b>`)).join('')}</ul></section>` : ''}
+      ${groups || '<p class="empty">Nothing in the pipeline yet. Paid commissions land in Awaiting device on their own.</p>'}
+      ${done.length ? `<details class="drawer-sec"><summary><span class="label">Delivered and cancelled · ${done.length}</span></summary>
+        <ul class="mini">${done.map((x) => `<li><button type="button" data-edit="${x.id}"><span>${x.num ? 'Nº ' + esc(x.num) + ' · ' : ''}${esc(x.device)}</span><span class="tag${x.stage === 'complete' ? ' ok' : ''}">${LABEL[x.stage]}</span></button></li>`).join('')}</ul></details>` : ''}`;
+    $$('[data-pf]').forEach((b) => b.addEventListener('click', () => { pipeFilter = b.dataset.pf; render(); }));
+    $$('[data-ff]').forEach((b) => b.addEventListener('click', () => { flowFocus = flowFocus === b.dataset.ff ? '' : b.dataset.ff; render(); }));
+    payButtons();
+    $$('[data-next]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = byId(b.dataset.next); advance(x, NEXT[x.stage]); }));
   }
   function advance(x, stage) {
     const patch = { stage };
@@ -1325,6 +1379,7 @@
   }
 
   function bindCommon() {
+    $$('#view [data-focus]').forEach((el) => el.addEventListener('click', () => { flowFocus = el.dataset.focus; }));
     $$('#view button[data-edit], #view a[data-edit]').forEach((el) => el.addEventListener('click', (e) => {
       if (el.tagName === 'A') e.preventDefault();
       edit(el.dataset.edit);
