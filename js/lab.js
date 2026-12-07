@@ -79,13 +79,17 @@
     document.body.classList.toggle('authed', !!session);
     if (!session) setTimeout(() => $('#login-user').focus(), 30);
     state.session = session;
-    if (session && !booted) { booted = true; loadAll(); }
+    if (session && !booted) {
+      booted = true;
+      $('#view').innerHTML = '<p class="empty lab-loading">Loading the lab…</p>';
+      loadAll().catch((e) => { console.error(e); fail({ message: (e && e.message) || String(e) }); });
+    }
   }
   function fail(error) {
     const el = $('#err');
     if (!error) { el.hidden = true; return false; }
     el.hidden = false;
-    el.textContent = /row-level|permission|PGRST116|0 rows/i.test((error.code || '') + ' ' + error.message)
+    el.textContent = error.raw ? error.message : /row-level|permission|PGRST116|0 rows/i.test((error.code || '') + ' ' + error.message)
       ? 'This sign-in isn’t a lab account (often a client test login from /status). Tap Sign out, then sign in with your lab username.'
       : 'Couldn’t reach the database: ' + error.message;
     return true;
@@ -307,6 +311,7 @@
 
   function render() {
     if (!state.loaded) return;
+    try {
     nav(); subnav();
     const { sec, sub } = route();
     document.body.dataset.sec = sec;
@@ -320,6 +325,12 @@
       traffic: () => pageAnalytics()
     })[sec]();
     bindCommon();
+    } catch (e) {
+      // never leave a blank screen: say what broke so it can be fixed
+      console.error(e);
+      document.body.classList.remove('authed');
+      fail({ raw: true, message: 'This page hit an error (' + ((e && e.message) || e) + '). Try Refresh, or another section.' });
+    }
   }
   function toast(msg) {
     const t = $('#toast'); if (!t) return;
