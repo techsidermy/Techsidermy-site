@@ -76,6 +76,7 @@
       }
     }
     $('#gate').hidden = !!session; $('#app').hidden = !session; $('#signout').hidden = !session; $('#refresh').hidden = !session;
+    document.body.classList.toggle('authed', !!session);
     if (!session) setTimeout(() => $('#login-user').focus(), 30);
     state.session = session;
     if (session && !booted) { booted = true; loadAll(); }
@@ -122,14 +123,14 @@
     if (refreshing || !state.session || DEMO && !manual) return;
     if (!manual && dr.classList.contains('open')) return;
     refreshing = true;
-    const btn = $('#refresh'); btn.classList.add('spin'); btn.disabled = true;
+    const btn = $('#refresh'); btn.classList.add('spin'); btn.disabled = true; $$('[data-act="refresh"]').forEach((b) => b.classList.add('spin'));
     try {
       if (typeof AN !== 'undefined') { AN.data = {}; AN.error = ''; }
       await loadAll();
       const t = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-      $('.rf-label', btn).textContent = `Updated ${t}`;
+      $$('.rf-label').forEach((el) => { el.textContent = `Updated ${t}`; });
       if (manual) toast('Up to date.');
-    } finally { refreshing = false; btn.classList.remove('spin'); btn.disabled = false; }
+    } finally { refreshing = false; btn.classList.remove('spin'); btn.disabled = false; $$('[data-act="refresh"]').forEach((b) => b.classList.remove('spin')); }
   }
   $('#refresh').addEventListener('click', () => refresh(true));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - (state.loadedAt || 0) > 30e3) refresh(false); });
@@ -227,16 +228,66 @@
   };
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
+  /* ---------- left rail: full height, every section and its pages, with a sliding marker ---------- */
+  const ICON = {   // 90° circuit glyphs, 16px
+    today: '<path d="M2 3h12v10H2z M2 6h12 M5 1v3 M11 1v3"/>',
+    calendar: '<path d="M2 3h12v10H2z M2 7h12 M6 7v6 M10 7v6"/>',
+    content: '<path d="M3 2h7l3 3v9H3z M10 2v3h3 M5 8h6 M5 11h4"/>',
+    pipeline: '<path d="M1 4h4v8H1z M6 4h4v8H6z M11 4h4v8h-4z"/>',
+    traffic: '<path d="M2 14V9h3v5 M7 14V5h3v9 M12 14V2h3v12"/>',
+    supplies: '<path d="M2 5h12v9H2z M2 5l2-3h8l2 3 M6 8h4"/>',
+    money: '<path d="M1 4h14v8H1z M8 6v4 M4 8h0 M12 8h0"/>'
+  };
+  const icon = (k) => `<svg class="side-ico" viewBox="0 0 16 16" aria-hidden="true">${ICON[k] || ''}</svg>`;
+  const openGroups = new Set();
   function nav() {
-    const { sec } = route();
-    $('#lab-nav').innerHTML = `<div class="side-list">${SECTIONS.map(([key, label, num, hot]) => { const n = num();
-      return `<a href="#${key}" class="side-btn${hot() ? ' hot' : ''}" ${key === sec ? 'aria-current="page"' : ''}><span class="side-pad"></span><span class="side-label">${label}</span>${n !== '' && n !== 0 ? `<span class="side-num">${n}</span>` : ''}</a>`; }).join('')}</div>
-      <div class="side-new"><button type="button" class="btn btn--sm side-new-btn" id="new-btn" aria-expanded="false">New</button>
-        <div class="new-menu" id="new-menu" hidden>${NEW.map(([k, l]) => `<button type="button" data-new="${k}">${l}</button>`).join('')}</div></div>`;
+    const { sec, sub } = route();
+    openGroups.add(sec);
+    const order = ['today', 'pipeline', 'calendar', 'content', 'traffic', 'money', 'supplies'];
+    const list = order.map((k) => SECTIONS.find((x) => x[0] === k)).filter(Boolean);
+    $('#lab-nav').innerHTML = `
+      <div class="rail-top"><a href="index.html" class="wordmark" aria-label="Techsidermy Lab, public site"><b>TECHSIDERMY</b><i>LAB</i></a><span class="rail-sub">Command center</span></div>
+      <div class="side-list">
+        <span class="side-ind" aria-hidden="true"></span>
+        ${list.map(([key, label, num, hot]) => { const n = num(), subs = SUBS[key], open = subs && openGroups.has(key);
+          return `<div class="side-group${open ? ' open' : ''}${key === sec ? ' cur' : ''}">
+            <a href="#${key}" class="side-btn${hot() ? ' hot' : ''}" ${key === sec ? 'aria-current="page"' : ''}>${icon(key)}<span class="side-label">${label}</span>${n !== '' && n !== 0 ? `<span class="side-num">${n}</span>` : '<span></span>'}${subs ? `<button type="button" class="side-tog" data-tog="${key}" aria-label="Show ${label} pages" aria-expanded="${open}"><i></i></button>` : '<span></span>'}</a>
+            ${subs ? `<div class="side-sub"><div>${subs.map(([sk, sl]) => `<a href="#${key}/${sk}" ${key === sec && sk === sub ? 'aria-current="true"' : ''}>${sl}</a>`).join('')}</div></div>` : ''}
+          </div>`; }).join('')}
+      </div>
+      <div class="rail-foot">
+        <div class="side-new"><button type="button" class="btn btn--sm side-new-btn" id="new-btn" aria-expanded="false">New</button>
+          <div class="new-menu" id="new-menu" hidden>${NEW.map(([k, l]) => `<button type="button" data-new="${k}">${l}</button>`).join('')}</div></div>
+        <div class="rail-actions">
+          <button type="button" class="rail-act" data-act="refresh"><span class="rf-ico" aria-hidden="true"></span><span class="rf-label">${state.loadedAt ? 'Updated ' + new Date(state.loadedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'Refresh'}</span></button>
+          <a class="rail-act" href="index.html" target="_blank" rel="noopener">View site ↗</a>
+          <button type="button" class="rail-act" data-act="signout">Sign out</button>
+        </div>
+      </div>`;
     const btn = $('#new-btn'), menu = $('#new-menu');
     btn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
     $$('[data-new]', menu).forEach((b) => b.addEventListener('click', () => { menu.hidden = true; NEW.find((x) => x[0] === b.dataset.new)[2](); }));
+    $$('[data-tog]').forEach((t) => t.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const g = t.closest('.side-group'), k = t.dataset.tog, on = !g.classList.contains('open');
+      g.classList.toggle('open', on); t.setAttribute('aria-expanded', String(on));
+      on ? openGroups.add(k) : openGroups.delete(k);
+      setTimeout(placeInd, 320);
+    }));
+    $$('[data-act="refresh"]').forEach((b) => b.addEventListener('click', () => refresh(true)));
+    $$('[data-act="signout"]').forEach((b) => b.addEventListener('click', () => $('#signout').click()));
+    placeInd();
   }
+  /* the marker glides to the current page (sub-page if its group is open) */
+  function placeInd() {
+    const ind = $('.side-ind'), list = $('.side-list'); if (!ind || !list) return;
+    const cur = $('.side-sub a[aria-current]', list);
+    const target = (cur && cur.closest('.side-group.open')) ? cur : $('.side-btn[aria-current]', list);
+    if (!target) { ind.style.opacity = 0; return; }
+    const a = target.getBoundingClientRect(), b = list.getBoundingClientRect();
+    ind.style.opacity = 1; ind.style.transform = `translateY(${a.top - b.top}px)`; ind.style.height = `${a.height}px`;
+  }
+  window.addEventListener('resize', () => placeInd());
   document.addEventListener('click', () => { const m = $('#new-menu'); if (m && !m.hidden) { m.hidden = true; $('#new-btn').setAttribute('aria-expanded', 'false'); } });
   const NEW = [
     ['task', 'Task', () => editTask(null)],
@@ -296,6 +347,30 @@
   }
   const head = (eyebrow, title, right = '') => `<div class="block-head">
     <div><span class="label">${eyebrow}</span><h1 class="h2 mt-1">${title}<span class="dot">.</span></h1></div>${right}</div>`;
+
+  /* ---------- PIPELINE snapshot for Today: every stage, and the pieces in motion ---------- */
+  function pipePanel() {
+    const stages = [
+      ['Unpaid', ['submitted'], '#pipeline'],
+      ['Awaiting device', ['accepted', 'awaiting_device'], '#pipeline'],
+      ['On the bench', ['received', 'dissection', 'plate_ordered', 'mounting'], '#pipeline'],
+      ['Framed', ['framed'], '#pipeline'],
+      ['Shipped', ['shipped'], '#pipeline']
+    ].map(([l, st, h]) => [l, state.specimens.filter((x) => st.includes(x.stage) && !isArchive(x)), h]);
+    const rank = { received: 1, dissection: 2, plate_ordered: 3, mounting: 4, framed: 5, shipped: 6, awaiting_device: 7, accepted: 7, submitted: 8 };
+    const moving = state.specimens.filter((x) => !isArchive(x) && rank[x.stage])
+      .sort((a, c) => (a.due_on || '9999').localeCompare(c.due_on || '9999') || rank[a.stage] - rank[c.stage]).slice(0, 6);
+    const when = (x) => x.due_on ? (daysFrom(x.due_on) < 0 ? `<span class="pp-late">${-daysFrom(x.due_on)}d late</span>` : `due ${fmtDate(x.due_on)}`)
+      : x.stage === 'awaiting_device' && x.accepted_on ? `paid ${ago(x.accepted_on)}` : x.stage === 'submitted' ? `saved ${ago(x.submitted_on || x.created_at)}` : '';
+    return `<section class="td-panel pp" aria-labelledby="pp-h">
+      <div class="ov-panel-head"><h2 class="label" id="pp-h">Pipeline</h2><a class="lab-link" href="#pipeline">Board →</a></div>
+      <ol class="pp-stages">${stages.map(([l, rows, h], i) => `<li><a href="${h}"><span class="pp-n">${rows.length}</span><span class="pp-l">${l}</span>${i < stages.length - 1 ? '<i class="pp-trace" aria-hidden="true"></i>' : ''}</a></li>`).join('')}</ol>
+      ${moving.length ? `<ul class="pp-list">${moving.map((x) => `<li><button type="button" data-edit="${x.id}">
+          <span class="pp-main"><b>${x.num ? 'Nº ' + esc(x.num) + ' · ' : ''}${esc(x.device)}</b><span class="sub">${esc(x.customer_name || '')}</span></span>
+          <span class="tag">${LABEL[x.stage]}</span><span class="pp-when">${when(x)}</span></button></li>`).join('')}</ul>`
+        : '<p class="empty">No commissions in motion. New paid orders land in Awaiting device.</p>'}
+    </section>`;
+  }
 
   /* ---------- PULSE: the business at a glance, top of Today (last 7 days + money) ---------- */
   function pulseStrip(b) {
@@ -378,12 +453,9 @@
                 <span class="bl-track">${STEPS.map((_, i) => `<i class="${cur > i + 1 ? 'past' : cur === i + 1 ? 'now' : ''}"></i>`).join('')}</span></button></li>`; }).join('')}</ul>`
               : '<p class="empty">No Files scheduled. Plan one from New.</p>'}
           </section>
-          <section class="td-panel td-money" aria-labelledby="td-m-h">
-            <div class="ov-panel-head"><h2 class="label" id="td-m-h">Money</h2><a class="lab-link" href="#money">Books →</a></div>
-            <dl><div><dt class="label">Received</dt><dd>${money(b.received)}</dd></div><div><dt class="label">Awaiting</dt><dd>${money(b.outstanding)}</dd></div><div><dt class="label">Net</dt><dd class="${b.net < 0 ? 'neg' : ''}">${money(b.net)}</dd></div></dl>
-          </section>
         </div>
       </div>
+      ${pipePanel()}
       <section class="ov-panel ov-jot" aria-labelledby="ov-buy-h">
         <div class="jot-cols">
           <div class="jot-col">
