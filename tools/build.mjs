@@ -40,7 +40,8 @@ const RET = ctx.window.RETURNS || { shopDays: 7 };
 const shopReturns = {
   '@type': 'MerchantReturnPolicy', applicableCountry: 'US',
   returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: RET.shopDays,
-  returnMethod: 'https://schema.org/ReturnByMail', merchantReturnLink: BASE + '/archive#returns'
+  returnMethod: 'https://schema.org/ReturnByMail', merchantReturnLink: BASE + '/archive#returns',
+  ...(RET.buyerPaysReturnShipping ? { returnFees: 'https://schema.org/ReturnShippingFees' } : {})
 };
 const commissionReturns = {
   '@type': 'MerchantReturnPolicy', applicableCountry: 'US',
@@ -288,7 +289,7 @@ updateLd('submit.html', (g) => {
 ${specimens.map((s) => `- [Nº ${s.num} · ${s.name}](${BASE}/specimen-${s.num}): ${s.device}${s.issued ? ', ' + s.issued : ''}; ${statusLine(s)}`).join('\n')}
 
 ## Policies
-- Shop pieces can be returned within ${RET.shopDays} days of delivery ([details](${BASE}/archive#returns)). Commissions are custom-made from the client's own device and are final ([details](${BASE}/submit#returns)).
+- Shop pieces can be returned within ${RET.shopDays} days of delivery, buyer pays return shipping ([details](${BASE}/archive#returns)). Commissions are custom-made from the client's own device and are final ([details](${BASE}/submit#returns)).
 
 ## About
 - [About Techsidermy](${BASE}/practice): natural history for machines; the studio, the process and the exhibition
