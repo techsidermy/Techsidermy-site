@@ -790,3 +790,79 @@ body.demo .lab-head .label::after { content: " · demo data"; color: var(--accen
 @media (max-width: 620px) { .pp-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pp-stages li:nth-child(4) { border-left: 0; } .pp-stages li:nth-child(n+4) { border-top: 1px solid var(--rule); } .pp-trace { display: none; } .pp-list button { grid-template-columns: minmax(0, 1fr) auto; } .pp-when { grid-column: 1 / -1; text-align: left; } }
 .view b { font-family: var(--f-sans); font-weight: 500; }
 .view .sub { font-family: var(--f-mono); }
+
+/* ==========================================================================
+   v3 CALM (Dec 2026): the rail's feel across the whole command center.
+   Plain soft background, white cards with soft edges, sentence-case labels in
+   the reading font, gentle hover rows. Mono stays for numbers and dates.
+   ========================================================================== */
+body[data-page="lab"] { --rule: #E5E9EC; --rule-2: #EEF1F3; --hover: #F5F7F8; background: #F4F6F7; }
+body[data-page="lab"]::before { display: none; }
+
+/* cards */
+body.authed .td-panel, body.authed .ov-panel, body.authed .an-card, body.authed .pulse, body.authed .wkstrip,
+body.authed .books, body.authed .pay-panel, body.authed .sub-card, body.authed .kb-col, body.authed .table-wrap {
+  background: #fff; border: 1px solid var(--rule); box-shadow: 0 1px 2px rgba(15, 18, 21, .03), 0 8px 24px -18px rgba(15, 18, 21, .12); }
+body.authed .td-panel, body.authed .ov-panel, body.authed .an-card { padding: 20px 22px 22px; gap: 16px; }
+
+/* labels and headings in the reading font, sentence case */
+body.authed .label { font: 500 12px/1.3 var(--f-sans); letter-spacing: .01em; text-transform: none; color: var(--ink-3); }
+body.authed .label--accent { color: var(--accent); }
+body.authed .ov-panel-head h2.label, body.authed .an-card > h2.label, body.authed .due-group > h2.label, body.authed .an-chart-head h2.label,
+body.authed .kb-col h2, body.authed .kb-head .label {
+  font: 600 14.5px/1.3 var(--f-sans); color: var(--ink); letter-spacing: 0; }
+body.authed .block-head { border-bottom: 0; padding-bottom: 4px; }
+body.authed .block-head .label { font-size: 13px; }
+
+/* links, buttons, tabs */
+body.authed .lab-link { font: 500 13px/1.2 var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+body.authed .lab-link:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+body.authed .btn { font: 500 13.5px/1 var(--f-sans); letter-spacing: 0; text-transform: none; }
+body.authed .btn--sm { height: 38px; }
+body.authed .seg { border-color: var(--rule); background: #fff; }
+body.authed .seg a { font: 500 13px/1 var(--f-sans); letter-spacing: 0; text-transform: none; padding: 10px 16px; }
+body.authed .rail-act { font: 500 13px/1 var(--f-sans); letter-spacing: 0; text-transform: none; }
+
+/* tags: soft chips */
+body.authed .tag { font: 500 11.5px/1.4 var(--f-sans); letter-spacing: 0; text-transform: none; border: 0; background: var(--rule-2); color: var(--ink-2); padding: 3px 9px; }
+body.authed .tag.ok { background: #E7F3EC; color: var(--ok); }
+
+/* quieter secondary text and empty states */
+body.authed .sub { font: 400 12.5px/1.45 var(--f-sans); color: var(--ink-3); }
+body.authed .empty { font: 400 13.5px/1.6 var(--f-sans); border: 0; background: var(--hover); color: var(--ink-3); padding: 18px 20px; }
+
+/* rows: soft hover like the rail */
+body.authed .wk-list > li, body.authed .td-list > li { border-color: var(--rule-2); }
+body.authed .wk-item, body.authed .td-files button, body.authed .pp-list button, body.authed .jot li, body.authed .ledger tbody tr,
+body.authed .due-row, body.authed .an-list li { transition: background .2s, padding .2s; }
+body.authed .td-files button:hover, body.authed .ledger tbody tr:hover, body.authed .due-row:hover { background: var(--hover); }
+body.authed .pp-list li + li, body.authed .td-files li + li, body.authed .jot li + li { border-color: var(--rule-2); }
+
+/* stat strips: lighter dividers */
+body.authed .pulse .pl, body.authed .books > div, body.authed .wkstrip-day, body.authed .pp-stages li { border-color: var(--rule-2); }
+body.authed .pulse .pl:hover, body.authed .wkstrip-day:hover, body.authed .pp-stages a:hover { background: var(--hover); }
+body.authed .pp-stages { border-color: var(--rule-2); background: #fff; }
+body.authed .pp-l, body.authed .pulse .label, body.authed .wkstrip-dow, body.authed .an-sales dt, body.authed .pay-facts dt {
+  font: 500 11.5px/1.3 var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+body.authed .wkstrip-day.today { box-shadow: inset 0 2px 0 var(--ink); background: var(--hover); }
+
+/* drawer + forms */
+body[data-page="lab"] .drawer-in { background: #fff; }
+body[data-page="lab"] .field .label { font: 500 12.5px/1.3 var(--f-sans); text-transform: none; letter-spacing: 0; color: var(--ink-2); }
+body[data-page="lab"] .field input, body[data-page="lab"] .field select, body[data-page="lab"] .field textarea { font-family: var(--f-sans); font-size: 14.5px; }
+
+/* toast + ledger headers */
+body.authed .ledger th { font: 500 12px/1.3 var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+body.authed .toast { font-family: var(--f-sans); }
+/* v3: remaining mono-caps UI text → reading font (numbers, dates and codes stay mono) */
+body.authed :is(.flow-name, .next, .nav-label, .jot-kind span, .chips button, .chip, .pay, .msg-badge, .thread-msgs .who, .wk-dow, .wk-empty,
+  .bl-file, .pub-btn, .kb-empty, .mo-dows span, .kb-more, .pay-sub summary, .an-key, .kb-next, .card-actions > button, .wk-add, .bl-status, .bl-arch) {
+  font-family: var(--f-sans); text-transform: none; letter-spacing: 0; }
+body.authed :is(.wk-dow, .wk-empty, .mo-dows span, .an-key, .bl-status, .bl-arch, .kb-empty) { font-size: 12px; font-weight: 500; }
+body.authed :is(.pub-btn, .card-actions > button, .chips button, .chip, .kb-next, .kb-more, .wk-add) { font-size: 13px; font-weight: 500; }
+body.authed :is(.sub-meta, .spec-meta, .inv-name, .parts li, .todo li a, .ov-inv li, .jot li, .thread-msgs p, .wk-s, .mo-ev, .sec-note, .due, .field.check, .an-list li, .an-funnel li, .pulse .pl-d, .jot-add #jot-text, .thread-reply textarea) {
+  font-family: var(--f-sans); }
+body.authed .wk-s, body.authed .spec-meta, body.authed .sub-meta { font-size: 12.5px; color: var(--ink-3); }
+body.authed .kb-empty { border-style: solid; border-color: var(--rule-2); background: var(--hover); }
+body.authed .client-note, body.authed .kb-note { font-size: 14px; }
+@media (max-width: 900px) { body.authed .side-label { font: 500 10px/1.1 var(--f-sans); letter-spacing: 0; text-transform: none; } }
