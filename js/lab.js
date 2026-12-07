@@ -183,7 +183,8 @@
     ['content',  'Content',  () => state.posts.filter((x) => x.status !== 'published' && x.status !== 'idea').length, () => false],
     ['pipeline', 'Pipeline', () => submissions().length + onBench().length, () => waitingDevice().some(deviceMissing) || dated().some((x) => daysFrom(x.due_on) < 0)],
     ['supplies', 'Supplies', () => lowStock().length || '', () => lowStock().length > 0],
-    ['money',    'Money',    () => owedTotal() ? money(owedTotal()) : '', () => false]
+    ['money',    'Money',    () => owedTotal() ? money(owedTotal()) : '', () => false],
+    ['traffic',  'Analytics', () => '', () => false]
   ];
   const SUBS = {
     calendar: [['week', 'Week'], ['month', 'Month']],
@@ -241,7 +242,8 @@
       content: () => sub === 'schedule' ? pageBlog() : pageBoard(),
       pipeline: () => sub === 'due' ? pageDue() : pagePipeline(),
       supplies: () => sub === 'parts' ? pageParts() : pageInventory(),
-      money: () => sub === 'archive' ? pageArchive() : pageBooks()
+      money: () => sub === 'archive' ? pageArchive() : pageBooks(),
+      traffic: () => pageAnalytics()
     })[sec]();
     bindCommon();
   }
@@ -1026,6 +1028,109 @@
         : '<p class="empty">No prices or payments logged yet. Add them on each specimen.</p>'}</section>
       <p class="sub">Supplies come from parts you’ve checked off as bought. Per-piece costs come from each specimen’s “Costs on this piece”.</p>`;
     $$('.ledger [data-edit]').forEach((tr) => tr.addEventListener('click', () => edit(tr.dataset.edit)));
+  }
+
+  /* ---------- ANALYTICS: website traffic from Umami (netlify/functions/lab-analytics.js) + sales from the specimens table ---------- */
+  const AN = { days: 7, data: {}, loading: false, error: '' };
+  const UMAMI_BOARD = 'https://cloud.umami.is/analytics/us/boards/f5c7183a-0aca-4e49-968b-fe13a803c59a';
+  const EVENT_LABEL = {
+    'intake-start': 'Started the form', 'intake-step': 'Form steps completed', 'intake-pay-view': 'Reached payment', 'intake-paid': 'Paid',
+    'intake-hosted': 'Used Stripe’s backup page', 'promo-applied': 'Promo code applied',
+    'cta-commission': 'Clicked to commission', 'cta-shop': 'Clicked to the shop', 'buy-click': 'Clicked Buy', 'outbound': 'Instagram / email clicks'
+  };
+  const fmtDur = (sec) => { sec = Math.round(sec || 0); return sec >= 60 ? `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s` : `${sec}s`; };
+  const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0);
+  async function loadAnalytics(days) {
+    AN.loading = true; AN.error = '';
+    try {
+      if (DEMO) {
+        const day = (i) => new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10) + 'T00:00:00Z';
+        const pv = Array.from({ length: days }, (_, i) => ({ x: day(i), y: 20 + ((i * 37) % 45) }));
+        AN.data[days] = { days, endAt: Date.now(), startAt: Date.now() - days * 864e5, stats: { pageviews: 1240, visitors: 410, visits: 520, bounces: 230, totaltime: 520 * 95, comparison: { pageviews: 980, visitors: 350, visits: 440, bounces: 210, totaltime: 440 * 88 } },
+          series: { pageviews: pv, sessions: pv.map((p) => ({ x: p.x, y: Math.round(p.y * 0.4) })) },
+          pages: [{ x: '/', y: 520 }, { x: '/submit', y: 260 }, { x: '/archive', y: 190 }, { x: '/last-seen-virtual-boy', y: 140 }],
+          sources: [{ x: 'google.com', y: 180 }, { x: 'instagram.com', y: 90 }, { x: 'chatgpt.com', y: 22 }, { x: 'bing.com', y: 14 }],
+          channels: [{ x: 'organicSearch', y: 200 }, { x: 'direct', y: 120 }, { x: 'organicSocial', y: 90 }],
+          devices: [{ x: 'mobile', y: 260 }, { x: 'laptop', y: 120 }, { x: 'desktop', y: 30 }], countries: [{ x: 'US', y: 380 }, { x: 'CA', y: 14 }],
+          events: [{ x: 'intake-start', y: 48 }, { x: 'intake-step', y: 140 }, { x: 'intake-pay-view', y: 22 }, { x: 'intake-paid', y: 9 }, { x: 'cta-commission', y: 120 }, { x: 'cta-shop', y: 75 }] };
+      } else {
+        const { data } = await db.auth.getSession();
+        const r = await fetch(`/.netlify/functions/lab-analytics?days=${days}`, { headers: { Authorization: `Bearer ${data.session && data.session.access_token}` } });
+        const j = await r.json();
+        if (!r.ok || j.error) throw new Error(j.error || r.status);
+        AN.data[days] = j;
+      }
+    } catch (e) { AN.error = String(e.message || e); }
+    AN.loading = false;
+    if (route().sec === 'traffic') pageAnalytics();
+  }
+  function pageAnalytics() {
+    const d = AN.data[AN.days];
+    const segs = [7, 30, 90].map((n) => `<a href="#traffic" data-days="${n}" role="tab" aria-selected="${n === AN.days}">${n} days</a>`).join('');
+    const right = `<div class="an-head"><div class="seg" role="tablist">${segs}</div><a class="lab-link" href="${UMAMI_BOARD}" target="_blank" rel="noopener">Open in Umami ↗</a></div>`;
+    if (!d) {
+      $('#view').innerHTML = `${head('Website', 'Analytics', right)}<p class="empty">${AN.error ? `Couldn’t load analytics: ${esc(AN.error)}. <button class="lab-link" type="button" id="an-retry">Try again</button>` : 'Loading traffic…'}</p>`;
+      bindAn();
+      if (!AN.loading && !AN.error) loadAnalytics(AN.days);
+      return;
+    }
+    const s = d.stats || {}, c = s.comparison || {};
+    const delta = (a, b, invert) => { if (!b) return a ? '<span class="an-d up">new</span>' : ''; const p = Math.round(((a - b) / b) * 100); const good = invert ? p < 0 : p > 0; return `<span class="an-d ${p === 0 ? '' : good ? 'up' : 'down'}">${p > 0 ? '+' : ''}${p}%</span>`; };
+    const bounce = s.visits ? Math.round((s.bounces / s.visits) * 100) : 0, bounceC = c.visits ? Math.round((c.bounces / c.visits) * 100) : 0;
+    const avg = s.visits ? s.totaltime / s.visits : 0, avgC = c.visits ? c.totaltime / c.visits : 0;
+    // daily series, zero-filled
+    const byDay = (arr) => Object.fromEntries((arr || []).map((p) => [String(p.x).slice(0, 10), p.y]));
+    const pv = byDay(d.series && d.series.pageviews), vs = byDay(d.series && d.series.sessions);
+    const daysArr = Array.from({ length: d.days }, (_, i) => new Date(d.endAt - (d.days - 1 - i) * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' }));
+    const max = Math.max(1, ...daysArr.map((k) => pv[k] || 0));
+    const bars = daysArr.map((k) => `<div class="an-bar" title="${k}: ${pv[k] || 0} views · ${vs[k] || 0} visitors"><span class="v" style="height:${((pv[k] || 0) / max) * 100}%"></span><span class="u" style="height:${((vs[k] || 0) / max) * 100}%"></span></div>`).join('');
+    const tick = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const list = (title, rows, fmt = (x) => esc(x), empty = 'Nothing yet') => {
+      const tot = rows.reduce((a, r) => a + r.y, 0);
+      return `<section class="an-card"><h2 class="label">${title}</h2>${rows.length ? `<ol class="an-list">${rows.slice(0, 8).map((r) => `<li><span class="k">${fmt(r.x)}</span><span class="n">${r.y.toLocaleString()}</span><span class="bar" style="width:${pct(r.y, tot)}%"></span></li>`).join('')}</ol>` : `<p class="sub">${empty}</p>`}</section>`;
+    };
+    const chan = { organicSearch: 'Search (Google, Bing…)', direct: 'Direct / typed', organicSocial: 'Social', referral: 'Other websites', email: 'Email', paidSearch: 'Paid search', paidSocial: 'Paid social', aiAssistant: 'AI assistants', sms: 'Text message' };
+    const ev = Object.fromEntries((d.events || []).map((e) => [e.x, e.y]));
+    const submitViews = ((d.pages || []).find((p) => p.x === '/submit') || {}).y || 0;
+    const steps = [['Opened Submit', submitViews], ['Started the form', ev['intake-start'] || 0], ['Reached payment', ev['intake-pay-view'] || 0], ['Paid', ev['intake-paid'] || 0]];
+    // sales in the same window, from the specimens table (real money, not tracking)
+    const since = new Date(d.startAt).toISOString().slice(0, 10);
+    const paidRows = state.specimens.filter((x) => !isArchive(x) && x.accepted_on && x.accepted_on >= since && Number(x.paid) > 0);
+    const revenue = paidRows.reduce((a, x) => a + Number(x.paid || 0), 0);
+    const unpaidNew = state.specimens.filter((x) => x.stage === 'submitted' && (x.submitted_on || '') >= since).length;
+    $('#view').innerHTML = `
+      ${head('Website', 'Analytics', right)}
+      <dl class="books an-kpis">
+        <div><dt class="label">Visitors</dt><dd>${(s.visitors || 0).toLocaleString()}</dd>${delta(s.visitors, c.visitors)}</div>
+        <div><dt class="label">Page views</dt><dd>${(s.pageviews || 0).toLocaleString()}</dd>${delta(s.pageviews, c.pageviews)}</div>
+        <div><dt class="label">Bounce rate</dt><dd>${bounce}%</dd>${delta(bounce, bounceC, true)}</div>
+        <div><dt class="label">Avg. visit</dt><dd>${fmtDur(avg)}</dd>${delta(avg, avgC)}</div>
+      </dl>
+      <p class="sub an-note">Compared with the ${d.days} days before. Counts every visit to techsidermy.store; your command center isn’t tracked.</p>
+      <section class="an-card an-chart"><div class="an-chart-head"><h2 class="label">Traffic, last ${d.days} days</h2><span class="an-key"><i class="v"></i>Views <i class="u"></i>Visitors</span></div>
+        <div class="an-bars" style="--n:${d.days}">${bars}</div>
+        <div class="an-ticks"><span>${tick(daysArr[0])}</span><span>${tick(daysArr[Math.floor(daysArr.length / 2)])}</span><span>${tick(daysArr[daysArr.length - 1])}</span></div></section>
+      <div class="an-grid">
+        <section class="an-card"><h2 class="label">Checkout funnel</h2>
+          <ol class="an-funnel">${steps.map(([l, n], i) => `<li><span class="k">${l}</span><span class="n">${n.toLocaleString()}</span>${i ? `<span class="p">${pct(n, steps[i - 1][1])}%</span>` : '<span class="p"></span>'}<span class="bar" style="width:${pct(n, steps[0][1] || 1)}%"></span></li>`).join('')}</ol>
+          <p class="sub">Each % is the share who made it from the step above.</p></section>
+        <section class="an-card"><h2 class="label">Sales · same ${d.days} days</h2>
+          <dl class="an-sales"><div><dt>Paid commissions</dt><dd>${paidRows.length}</dd></div><div><dt>Revenue</dt><dd>${money(revenue, true)}</dd></div>
+            <div><dt>Avg. order</dt><dd>${paidRows.length ? money(revenue / paidRows.length, true) : '—'}</dd></div><div><dt>Started, not paid</dt><dd>${unpaidNew}</dd></div></dl>
+          <p class="sub">From your orders, so it matches Stripe. Visitors to paid: ${s.visitors ? (Math.round((paidRows.length / s.visitors) * 1000) / 10) : 0}%.</p></section>
+        ${list('Top pages', d.pages || [])}
+        ${list('Where visitors come from', d.sources || [], (x) => esc(x || 'Direct'), 'No referring sites yet: visits so far are direct.')}
+        ${list('Channels', d.channels || [], (x) => esc(chan[x] || x))}
+        ${list('Clicks & actions', (d.events || []).filter((e) => EVENT_LABEL[e.x]), (x) => esc(EVENT_LABEL[x] || x))}
+        ${list('Devices', d.devices || [], (x) => esc(String(x).replace(/^\w/, (m) => m.toUpperCase())))}
+        ${list('Countries', d.countries || [], (x) => esc(x))}
+      </div>
+      <p class="sub">Live from Umami${AN.error ? ` · last refresh failed: ${esc(AN.error)}` : ''}. <button class="lab-link" type="button" id="an-retry">Refresh</button></p>`;
+    bindAn();
+  }
+  function bindAn() {
+    $$('[data-days]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); AN.days = Number(a.dataset.days); pageAnalytics(); }));
+    const r = $('#an-retry'); if (r) r.addEventListener('click', () => { delete AN.data[AN.days]; AN.error = ''; pageAnalytics(); });
   }
 
   /* ---------- PARTS ---------- */

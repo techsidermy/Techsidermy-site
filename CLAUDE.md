@@ -50,7 +50,7 @@ if Stripe.js can't load it falls back to Stripe's hosted page. API version pinne
 `COMMISSION.tiers` in `js/data.js` (`ship` = flat return shipping charged on top of `price`; specimens.price stores the total), copied to
 `netlify/lib/pricing.json` by the build. Stage flow: submitted (unpaid) → awaiting_device (paid) → received
 (Nº assigned) → … → shipped · cancelled. Fail-safes live in `netlify/functions/lab-payments.js`.
-Analytics: Umami Cloud, website ID in `window.ANALYTICS` (js/data.js); events documented at the top of js/site.js.
+Analytics: Umami Cloud, website ID in `window.ANALYTICS` (js/data.js); events documented at the top of js/site.js. The lab's Analytics page reads Umami through the read-only share link (SHARE_ID in netlify/functions/lab-analytics.js).
 Env: STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY,
 SUPABASE_SERVICE_ROLE_KEY, LAB_SHIP_TO (optional, ` | ` between lines).
 

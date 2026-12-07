@@ -8,7 +8,7 @@
 
   /* ---------- analytics: Umami (cookieless; loads after the page, ~2 KB) ----------
      Events (Umami → Events / Funnels):
-       intake-step        a form step was reached (step: 1–5)
+       intake-start       moved past step 1 (once per visit)    intake-step   a form step was reached (step: 2–5)
        intake-pay-view    the payment fields loaded            intake-paid   payment confirmed (revenue)
        intake-hosted      fell back to Stripe's hosted page    promo-applied a promo code worked
        cta-commission     clicked through to Submit            cta-shop      clicked through to the Archive
@@ -398,6 +398,7 @@
       err.textContent = '';
       if (k === panes.length - 1) { buildPreview(); buildPrice(); loadStripe().catch(() => {}); }
       if (k > 0) track('intake-step', { step: k + 1 });
+      if (k === 1 && !go.started) { go.started = true; track('intake-start'); }
       const top = form.getBoundingClientRect().top + scrollY - 100;
       if (scrollY > top) scrollTo({ top, behavior: 'smooth' });
     };

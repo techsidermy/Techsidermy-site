@@ -212,7 +212,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=25"></script>
-<script src="js/site.js?v=24"></script>
+<script src="js/site.js?v=25"></script>
 </body>
 </html>
 `;
