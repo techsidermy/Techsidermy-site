@@ -33,7 +33,7 @@ exports.handler = async (event) => {
   } else if (req.type === 'stage') {
     if (!KEY_STAGES.includes(x.stage)) return M.json(200, { skipped: `no email for stage ${x.stage}` });
     if (x.stage === 'accepted') {
-      const shipTo = process.env.LAB_SHIP_TO;
+      const shipTo = (process.env.LAB_SHIP_TO || '').split(/\s*\|\s*/).filter(Boolean).join('\n');
       const pay = x.checkout_url;
       mail = {
         subject: `Accepted: ${x.device} is ${numLine || 'in'}`,
