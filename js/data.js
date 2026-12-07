@@ -153,7 +153,7 @@ window.ARCHIVE_SLOTS = 4;
 // The build writes this into Google's return-policy data; keep the FAQ wording on archive.html / submit.html in step.
 // Analytics: Umami Cloud (free, cookieless, no banner). Paste the Website ID from umami.is
 // (Settings → Websites → your site). Empty = no tracking. Only counts on techsidermy.store.
-window.ANALYTICS = { umami: '' };
+window.ANALYTICS = { umami: '5acbda98-cd4c-4ffa-ae64-d62fcbb3cd37' };
 
 window.RETURNS = { shopDays: 7, buyerPaysReturnShipping: true };
 
