@@ -1390,6 +1390,10 @@
   }
 
   function bindCommon() {
+    // phones: tables become cards, so every cell carries its column name
+    $$('#view table.ledger').forEach((t) => { const hs = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      t.querySelectorAll('tbody tr, tfoot tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (hs[i] && !td.dataset.label) td.dataset.label = hs[i]; })); });
+    $$('#view .kb-col').forEach((c) => c.classList.toggle('is-empty', !c.querySelector('.kb-card')));
     $$('#view [data-focus]').forEach((el) => el.addEventListener('click', () => { flowFocus = el.dataset.focus; }));
     $$('#view button[data-edit], #view a[data-edit]').forEach((el) => el.addEventListener('click', (e) => {
       if (el.tagName === 'A') e.preventDefault();

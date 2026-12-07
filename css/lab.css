@@ -674,7 +674,7 @@ body.demo .lab-head .label::after { content: " · demo data"; color: var(--accen
 .pulse .pl-d.up { color: var(--ink); }
 .pulse .pl-d.up::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
 @media (max-width: 1100px) { .pulse { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pulse .pl:nth-child(4) { border-left: 0; } .pulse .pl:nth-child(n+4) { border-top: 1px solid var(--rule); } }
-@media (max-width: 560px) { .pulse { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; } .pulse .pl { flex: 0 0 44%; scroll-snap-align: start; border-top: 0 !important; border-left: 1px solid var(--rule) !important; } .pulse .pl:first-child { border-left: 0 !important; } }
+@media (max-width: 560px) { .pulse { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pulse .pl { border-left: 1px solid var(--rule) !important; border-top: 1px solid var(--rule) !important; padding: 12px 14px; } .pulse .pl:nth-child(odd) { border-left: 0 !important; } .pulse .pl:nth-child(-n+2) { border-top: 0 !important; } .pulse .pl b { font-size: 20px; } }
 
 /* refresh button (header) */
 .lab-refresh { display: inline-flex; align-items: center; gap: 8px; }
@@ -879,7 +879,7 @@ body.authed .client-note, body.authed .kb-note { font-size: 14px; }
 .fl-rail button.has .fl-rn, .fl-rail button.on .fl-rn { color: var(--ink); }
 .fl-rl { font: 500 12px/1.25 var(--f-sans); }
 @media (max-width: 1100px) { .fl-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 6px; } .fl-rail li:nth-child(4) > i { display: none; } }
-@media (max-width: 520px) { .fl-rail { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; } .fl-rail li { flex: 0 0 40%; scroll-snap-align: start; } }
+@media (max-width: 520px) { .fl-rail { padding: 8px; } .fl-rail button { padding: 8px 8px; gap: 4px; } .fl-rn { font-size: 18px; } .fl-rl { font-size: 11px; } }
 
 .fl-group { background: #fff; border: 1px solid var(--rule); box-shadow: 0 1px 2px rgba(15,18,21,.03), 0 8px 24px -18px rgba(15,18,21,.12); padding: 16px 20px 10px; display: grid; gap: 6px; }
 .fl-queue { border-left: 2px solid var(--accent); }
@@ -906,4 +906,30 @@ body.authed .client-note, body.authed .kb-note { font-size: 14px; }
   .fl-open { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
   .fl-track { grid-column: 1 / -1; grid-row: 2; }
   .fl-act { justify-self: start; margin-left: 6px; }
+}
+
+/* ---------- phones: nothing scrolls sideways ---------- */
+@media (max-width: 620px) {
+  .kb, .kb-pipe { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; overflow: visible; scroll-snap-type: none; padding-bottom: 0; }
+  .kb-col { min-height: 0; }
+  .kb-col.is-empty { grid-template-rows: auto; padding-bottom: 2px; }
+  .kb-col.is-empty .kb-head { border-bottom: 0; padding-bottom: 2px; }
+  .kb-col.is-empty .kb-cards { display: none; }
+  .table-wrap { overflow: visible; border: 0; background: transparent; }
+  .ledger { min-width: 0; display: block; }
+  .ledger thead { display: none; }
+  .ledger tbody { display: grid; gap: 10px; }
+  .ledger tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; padding: 14px 16px; background: #fff; border: 1px solid var(--rule); }
+  .ledger td { display: grid; gap: 3px; padding: 0; border: 0 !important; text-align: left !important; min-width: 0; }
+  .ledger td:first-child { grid-column: 1 / -1; }
+  .ledger td[data-label]:not(:first-child)::before { content: attr(data-label); font: 400 11px/1.2 var(--f-sans); color: var(--ink-3); }
+  .ledger tfoot { display: block; }
+  .ledger tfoot tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; padding: 12px 16px; }
+  .ledger tfoot td { padding: 0; border: 0; text-align: left !important; }
+}
+@media (max-width: 900px) {
+  .arch-money { grid-template-columns: 1fr 1fr; }
+  .arch-money > div { grid-column: auto !important; padding: 16px; border-left: 1px solid var(--rule-2) !important; border-top: 1px solid var(--rule-2) !important; }
+  .arch-money > div:nth-child(odd) { border-left: 0 !important; }
+  .arch-money > div:nth-child(-n+2) { border-top: 0 !important; }
 }
