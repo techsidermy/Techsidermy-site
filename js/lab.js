@@ -61,7 +61,18 @@
   }
 
   let booted = false;
-  function show(session) {
+  async function show(session) {
+    // The lab and /status share one sign-in per browser. If a client account
+    // (e.g. after testing /status) is signed in here, sign it out and ask for the lab login.
+    if (session && !DEMO && !booted) {
+      const { data: ok, error } = await db.rpc('is_lab_admin');
+      if (!error && ok === false) {
+        const who = session.user && session.user.email;
+        await db.auth.signOut();
+        $('#login-msg').textContent = `${who || 'That account'} isn’t a lab account. Sign in with your lab username.`;
+        session = null;
+      }
+    }
     $('#gate').hidden = !!session; $('#app').hidden = !session; $('#signout').hidden = !session;
     if (!session) setTimeout(() => $('#login-user').focus(), 30);
     state.session = session;
@@ -71,8 +82,8 @@
     const el = $('#err');
     if (!error) { el.hidden = true; return false; }
     el.hidden = false;
-    el.textContent = /row-level|permission/i.test(error.message)
-      ? 'This account isn’t on the lab list. Add its email to lab_admins in Supabase.'
+    el.textContent = /row-level|permission|PGRST116|0 rows/i.test((error.code || '') + ' ' + error.message)
+      ? 'This sign-in isn’t a lab account (often a client test login from /status). Tap Sign out, then sign in with your lab username.'
       : 'Couldn’t reach the database: ' + error.message;
     return true;
   }
