@@ -35,7 +35,8 @@ function svc(path, opts = {}) {
   if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY not set');
   return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     ...opts,
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(opts.headers || {}) }
+    // New sb_secret_ keys go in apikey only (not JWTs); legacy service_role JWTs also need Bearer.
+    headers: { apikey: key, ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }), 'Content-Type': 'application/json', Prefer: 'return=representation', ...(opts.headers || {}) }
   }).then(async (r) => { const j = await r.json().catch(() => null); if (!r.ok) throw new Error(`Supabase ${r.status}: ${JSON.stringify(j)}`); return j; });
 }
 /* who is calling, from their Supabase session token */
