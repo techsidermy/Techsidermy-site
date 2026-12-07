@@ -539,22 +539,52 @@
       ship.mount('#ship-el'); card.mount('#pay-el'); mounted = [ship, card];
       const res = await within(checkout.loadActions(), 15000);
       if (!res || res.type !== 'success') throw new Error((res && res.error && res.error.message) || 'Checkout did not load');
-      const actions = res.actions, sess = actions.getSession();
-      const total = sess.total && sess.total.total && sess.total.total.amount;   // Stripe's own formatted total
+      const actions = res.actions;
       const t = TIERS[v('frame_size')] || {};
-      $('#pay-summary').innerHTML = `
-        <div class="pb-row"><span>${esc(v('model') || 'Your device')} · size ${v('frame_size')}${t.frame ? ` (${t.frame})` : ''}</span><span>${t.price != null ? money(t.price) : ''}</span></div>
-        <div class="pb-row"><span>Insured return shipping · flat rate</span><span>${t.ship != null ? money(t.ship) : ''}</span></div>
-        <div class="pb-row pb-total"><span>Total</span><span>${total || (t.price != null ? money(t.price + (t.ship || 0)) : '')}</span></div>`;
+      let total = '';
+      const render = (sess) => {
+        if (!sess) return;
+        total = (sess.total && sess.total.total && sess.total.total.amount) || '';   // Stripe's own formatted total
+        const discs = (sess.discountAmounts || []).filter((d) => d && d.amount);
+        const discRows = discs.length ? discs.map((d) => `<div class="pb-row pb-disc"><span>Promo code${d.promotionCode ? ' · ' + esc(d.promotionCode) : d.displayName ? ' · ' + esc(d.displayName) : ''}</span><span>−${esc(String(d.amount).replace(/^-/, ''))}</span></div>`).join('')
+          : (sess.total && sess.total.discount && Number(sess.total.discount.minorUnitsAmount) > 0 ? `<div class="pb-row pb-disc"><span>Promo code</span><span>−${esc(sess.total.discount.amount)}</span></div>` : '');
+        $('#pay-summary').innerHTML = `
+          <div class="pb-row"><span>${esc(v('model') || 'Your device')} · size ${v('frame_size')}${t.frame ? ` (${t.frame})` : ''}</span><span>${t.price != null ? money(t.price) : ''}</span></div>
+          <div class="pb-row"><span>Insured return shipping · flat rate</span><span>${t.ship != null ? money(t.ship) : ''}</span></div>
+          ${discRows}
+          <div class="pb-row pb-total"><span>Total</span><span>${total || (t.price != null ? money(t.price + (t.ship || 0)) : '')}</span></div>`;
+        if (!go2.dataset.busy) go2.textContent = `Pay ${total}`.trim();
+        const pm = $('#promo-msg');
+        if (discs.length || (sess.total && sess.total.discount && Number(sess.total.discount.minorUnitsAmount) > 0)) {
+          pm.innerHTML = `Code applied.<button type="button" id="promo-remove">Remove</button>`;
+          $('#promo-remove').onclick = async () => { await actions.removePromotionCode(); render(actions.getSession()); pm.textContent = ''; };
+        }
+      };
+      render(actions.getSession());
+      if (typeof checkout.on === 'function') checkout.on('change', render);
+      /* promo codes are created in the Stripe dashboard; Stripe checks and applies them */
+      const pOpen = $('#promo-open'), pRow = $('#promo-row'), pIn = $('#promo-in'), pMsg = $('#promo-msg');
+      pOpen.onclick = () => { pRow.hidden = !pRow.hidden; pOpen.setAttribute('aria-expanded', String(!pRow.hidden)); if (!pRow.hidden) pIn.focus(); };
+      const applyCode = async () => {
+        const code = pIn.value.trim(); if (!code) { pIn.focus(); return; }
+        const b = $('#promo-apply'); b.disabled = true; pMsg.textContent = 'Checking…';
+        let r; try { r = await actions.applyPromotionCode(code); } catch (e) { r = { type: 'error', error: e }; }
+        b.disabled = false;
+        if (r && (r.type === 'error' || r.error)) { pMsg.textContent = (r.error && r.error.message) || 'That code isn’t valid.'; return; }
+        pIn.value = ''; pRow.hidden = true; pOpen.setAttribute('aria-expanded', 'false');
+        render((r && r.session) || actions.getSession());
+      };
+      $('#promo-apply').onclick = applyCode;
+      pIn.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } };
       showPayStep();
-      go2.textContent = `Pay ${total || ''}`.trim(); go2.disabled = false;
+      go2.disabled = false;
       go2.onclick = async () => {
-        go2.disabled = true; go2.textContent = 'Processing…'; perr.textContent = '';
+        go2.disabled = true; go2.dataset.busy = '1'; go2.textContent = 'Processing…'; perr.textContent = '';
         let out;
         try { out = await actions.confirm({ redirect: 'if_required' }); } catch (e) { out = { type: 'error', error: e }; }
         if (out && (out.type === 'error' || out.error)) {
           perr.textContent = (out.error && out.error.message) || 'Payment didn’t go through. Check the details and try again.';
-          go2.disabled = false; go2.textContent = `Pay ${total || ''}`.trim(); return;
+          delete go2.dataset.busy; go2.disabled = false; go2.textContent = `Pay ${total || ''}`.trim(); return;
         }
         try { sessionStorage.removeItem('tsd-intake'); } catch (e) { /* */ }
         showDone('paid');

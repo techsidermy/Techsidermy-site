@@ -822,7 +822,8 @@
     if (sel) {
       const explain = () => {
         const t = T[sel.value]; if (!t || sel.value === x.frame_size) { note.textContent = ''; return; }
-        const all = t.price + (t.ship || 0), d = all - Number(x.paid || 0);
+        const tot = (z) => z.price + (z.ship || 0), was = T[x.frame_size];
+        const all = was && x.price != null ? Number(x.price) + tot(t) - tot(was) : tot(t), d = all - Number(x.paid || 0);
         note.textContent = !Number(x.paid) ? `New total ${money(all)} with shipping. Their next payment link uses it.`
           : d > 0 ? `They’ll be emailed a link for the ${money(d)} difference.` : d < 0 ? `${money(-d)} is refunded to their card automatically.` : 'Same price. Nothing to charge or refund.';
       };

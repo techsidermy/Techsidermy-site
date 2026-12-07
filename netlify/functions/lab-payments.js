@@ -72,7 +72,9 @@ exports.handler = async (event) => {
       if (!t) return M.json(400, { error: 'Unknown size.' });
       if (q.size === x.frame_size) return M.json(400, { error: `It’s already size ${q.size}.` });
       const was = x.frame_size;
-      const newTotal = S.total(t);
+      // new price = current price ± the difference between the two sizes, so any promo discount is kept
+      const oldT = S.tier(was);
+      const newTotal = oldT && x.price != null ? round(Number(x.price) + S.total(t) - S.total(oldT)) : S.total(t);
       const diff = round(newTotal - Number(x.paid || 0));
       let row = await patch({ frame_size: q.size, price: newTotal, ship_charged: t.ship });
       if (diff > 0 && Number(x.paid || 0) > 0) {

@@ -1076,3 +1076,15 @@ a.file-card:hover { border-color: var(--ink); transform: translateY(-2px); }
 .pay-step .form-nav { margin-top: 4px; }
 .pay-fine { margin: 0; font: 400 11px/1.5 var(--f-mono); letter-spacing: .04em; color: var(--ink-3); }
 .pay-fine::before { content: ''; display: inline-block; width: 8px; height: 9px; margin-right: 8px; vertical-align: -1px; border: 1.5px solid var(--ink-3); border-top-width: 3px; }
+/* promo code (step 05) */
+.promo { display: grid; gap: 10px; justify-items: start; margin-top: -10px; }
+.promo-open { font: 400 11px/1.4 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); background: none; border: 0; padding: 4px 0; cursor: pointer; }
+.promo-open::before { content: '+'; display: inline-block; width: 14px; color: var(--ink-3); }
+.promo-open[aria-expanded="true"]::before { content: '−'; }
+.promo-row:not([hidden]) { display: flex; gap: 10px; align-items: stretch; width: 100%; max-width: 360px; }
+.promo-row input { flex: 1; min-width: 0; font: 400 15px/1.4 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); background: var(--paper); border: 0; border-bottom: 1px solid var(--trace); border-radius: 0; padding: 10px 2px; outline: none; }
+.promo-row input:focus { background: #fff; border-bottom-color: var(--ink); }
+.promo-msg { font: 400 11.5px/1.5 var(--f-mono); color: var(--ink-3); }
+.promo-msg:empty { display: none; }
+.promo-msg button { font: inherit; color: var(--ink-2); background: none; border: 0; padding: 0; margin-left: 8px; text-decoration: underline; text-decoration-color: var(--trace); text-underline-offset: 3px; cursor: pointer; }
+.price-break .pb-disc span:last-child { color: var(--ink); }

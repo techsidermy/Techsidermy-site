@@ -82,6 +82,7 @@ async function checkout(x, kind, amount, ui) {
     metadata: base,
     payment_intent_data: { metadata: base, description: `Techsidermy · ${x.device}` },
     shipping_address_collection: kind === 'commission' ? { allowed_countries: ['US'] } : undefined,
+    allow_promotion_codes: kind === 'commission' ? 'true' : undefined,   // codes are created in the Stripe dashboard
     ...(embedded
       ? { ui_mode: 'custom', return_url: `${M.SITE}/submit?paid=${kind}&id=${x.id}#done` }
       : { phone_number_collection: kind === 'commission' ? { enabled: 'true' } : undefined,

@@ -23,7 +23,7 @@
 <!-- /seo -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=37">
+<link rel="stylesheet" href="css/site.css?v=38">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -218,6 +218,15 @@
           <div class="pay-step" id="pay-step" hidden>
             <div><span class="label label--accent">05 · Pay</span><h3 class="h3 mt-1">Secure payment</h3></div>
             <div class="price-break" id="pay-summary"></div>
+            <div class="promo">
+              <button type="button" class="promo-open" id="promo-open" aria-expanded="false">Have a promo code?</button>
+              <div class="promo-row" id="promo-row" hidden>
+                <label class="sr" for="promo-in">Promo code</label>
+                <input id="promo-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE">
+                <button type="button" class="btn btn--ghost btn--sm" id="promo-apply">Apply</button>
+              </div>
+              <span class="promo-msg" id="promo-msg" role="status"></span>
+            </div>
             <div class="pay-block">
               <span class="pay-lab">Return address</span>
               <div id="ship-el" class="pay-el"></div>
@@ -289,6 +298,6 @@
 
 <footer data-site-foot></footer>
 <script src="js/data.js?v=23"></script>
-<script src="js/site.js?v=21"></script>
+<script src="js/site.js?v=22"></script>
 </body>
 </html>

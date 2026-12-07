@@ -23,7 +23,8 @@ exports.handler = async (event) => {
   const o = ev.data && ev.data.object;
 
   try {
-    if (ev.type === 'checkout.session.completed' && o.payment_status === 'paid') return M.json(200, await paid(o));
+    // 'no_payment_required' = a 100%-off promo code
+    if (ev.type === 'checkout.session.completed' && ['paid', 'no_payment_required'].includes(o.payment_status)) return M.json(200, await paid(o));
     if (ev.type === 'charge.refunded') return M.json(200, await refunded(o));
   } catch (e) {
     console.error(ev.type, e);
@@ -38,8 +39,10 @@ async function paid(o) {
   const [x] = await M.svc(`specimens?id=eq.${encodeURIComponent(id)}&select=*`);
   if (!x) throw new Error(`no specimen ${id}`);
   const pis = String(x.stripe_payment_intent || '').split(',').filter(Boolean);
-  if (pis.includes(o.payment_intent)) return { duplicate: true };   // Stripe can deliver an event twice
-  pis.push(o.payment_intent);
+  // Stripe can deliver an event twice
+  if (o.payment_intent ? pis.includes(o.payment_intent) : (x.stripe_session === o.id && x.stage !== 'submitted')) return { duplicate: true };
+  if (o.payment_intent) pis.push(o.payment_intent);
+  const discount = ((o.total_details && o.total_details.amount_discount) || 0) / 100;
 
   const sd = (o.collected_information && o.collected_information.shipping_details) || o.shipping_details;
   const phone = o.customer_details && o.customer_details.phone;
@@ -49,7 +52,11 @@ async function paid(o) {
     pay_url: null
   };
   if (kind === 'commission') {
-    Object.assign(patch, { accepted_on: new Date().toISOString().slice(0, 10) });
+    Object.assign(patch, { accepted_on: new Date().toISOString().slice(0, 10), stripe_session: o.id });
+    if (discount > 0) {   // a promo code: the agreed price is what they paid, so nothing shows as owed
+      patch.price = Math.round(Math.max(0, Number(x.price || 0) - discount) * 100) / 100;
+      patch.internal = [x.internal, `Promo code: −${M.money(discount)} at checkout`].filter(Boolean).join('\n');
+    }
     if (x.stage === 'submitted') patch.stage = 'awaiting_device';
     const addr = fmtAddr(sd);
     if (addr) patch.ship_to = addr + (phone ? `\n${phone}` : '');
@@ -73,7 +80,7 @@ async function paid(o) {
         body: M.p(`Hi ${M.esc(first)}, thank you. Your ${M.esc(y.device)} has a place on the bench.`)
           + M.facts([['Device', y.device], ['Frame', t ? `${y.frame_size} · ${t.frame}` : y.frame_size],
                      ['Commission', t ? M.money(t.price) : ''], ['Insured return shipping', t ? M.money(t.ship) : ''],
-                     ['Paid', M.money(o.amount_total / 100)]])
+                     ['Promo code', discount > 0 ? `−${M.money(discount)}` : ''], ['Paid', M.money(o.amount_total / 100)]])
           + M.p('<b style="color:#0F1215">Next: send us the device.</b>')
           + (shipTo ? M.p('Ship it to:') + M.quote(shipTo) : M.p('We’ll email the lab address within one business day.'))
           + M.p('Factory-reset it and remove any accounts or locks first. Wrap it in bubble wrap, box it snugly, and add a slip of paper with your name. Reply with the tracking number if you like; we’ll mark it received the day it lands.')
@@ -90,7 +97,7 @@ async function paid(o) {
       subject: `Paid: ${y.device} · ${y.customer_name || y.customer_email} · ${M.money(o.amount_total / 100)}`,
       html: M.layout({
         preheader: `${y.frame_size} · ${y.customer_email}`, eyebrow: 'New paid commission', title: y.device,
-        body: M.facts([['Client', y.customer_name], ['Email', y.customer_email], ['Frame', y.frame_size], ['Paid', M.money(o.amount_total / 100)], ['Type', y.device_type], ['Year', y.device_year]])
+        body: M.facts([['Client', y.customer_name], ['Email', y.customer_email], ['Frame', y.frame_size], ['Promo code', discount > 0 ? `−${M.money(discount)}` : ''], ['Paid', M.money(o.amount_total / 100)], ['Type', y.device_type], ['Year', y.device_year]])
           + (y.ship_to ? M.p('<b style="color:#0F1215">Return address</b>') + M.quote(y.ship_to) : '')
           + (y.story ? M.p('<b style="color:#0F1215">Their story</b>') + M.quote(y.story) : '')
           + (y.note ? M.p('<b style="color:#0F1215">Note for the plate</b>') + M.quote(y.note) : '')
