@@ -50,3 +50,8 @@
   to = "/404"
   status = 404
   force = true
+
+# Email + intake automation (see netlify/lib/mail.js for the env vars they need)
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

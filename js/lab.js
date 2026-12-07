@@ -1050,6 +1050,7 @@
         const { data, error } = await db.from('specimen_messages').insert({ specimen_id: x.id, author: 'lab', body }).select().single();
         if (fail(error)) return;
         state.messages.push(data); draw(); nav();
+        if (x.customer_email) notify({ type: 'reply', id: x.id, message_id: data.id }).then((r) => { if (r && r.sent) toast('Reply sent and emailed to the client.'); else if (r && r.error) toast(`Reply saved; email didn’t send (${r.error}).`); });
       });
     };
     draw();
@@ -1107,7 +1108,18 @@
   /* ---------- shared: save, drawer, two-tap ---------- */
   const KEY = { lab_notes: 'notes', specimen_messages: 'messages', blog_posts: 'posts', lab_tasks: 'tasks' };
   const ZERO = ['paid', 'costs', 'qty', 'device_cost', 'labor_hours', 'ship_charged', 'ship_cost'];
+  /* client emails (Netlify function → Resend). Key stages send automatically. */
+  const EMAIL_STAGES = ['accepted', 'received', 'shipped', 'declined'];
+  async function notify(body) {
+    if (DEMO) return { demo: true };
+    try {
+      const { data } = await db.auth.getSession();
+      const r = await fetch('/.netlify/functions/lab-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session && data.session.access_token}` }, body: JSON.stringify(body) });
+      return await r.json();
+    } catch (e) { return { error: String(e) }; }
+  }
   async function save(table, id, patch) {
+    const before = id && table === 'specimens' ? (state.specimens.find((r) => r.id === id) || {}).stage : null;
     const q = id ? db.from(table).update(patch).eq('id', id).select().single()
                  : db.from(table).insert(patch).select().single();
     const { data, error } = await q;
@@ -1115,6 +1127,12 @@
     const list = state[KEY[table] || table], i = list.findIndex((r) => r.id === data.id);
     if (i >= 0) list[i] = data; else list.unshift(data);
     render();
+    if (table === 'specimens' && patch.stage && patch.stage !== before && EMAIL_STAGES.includes(patch.stage) && data.customer_email) {
+      notify({ type: 'stage', id: data.id }).then((r) => {
+        if (r && r.sent) toast(`Client emailed: ${patch.stage}.`);
+        else if (r && r.error) toast(`Saved, but the client email didn’t send (${r.error}).`);
+      });
+    }
     return true;
   }
   function twoTap(btn, armedText, action) {

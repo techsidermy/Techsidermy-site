@@ -1,0 +1,86 @@
+/* Shared email + Supabase helpers for the site's Netlify Functions.
+   Environment (Netlify → Site configuration → Environment variables):
+     RESEND_API_KEY             Resend API key (sending from lab@techsidermy.store)
+     SUPABASE_SERVICE_ROLE_KEY  Supabase service role key (server only, never in the browser)
+     LAB_NOTIFY_TO              where lab alerts go (default techsidermy@gmail.com)
+     LAB_SHIP_TO                optional: where clients mail their device (shown in the Accepted email)
+   Without RESEND_API_KEY nothing is sent and the functions report "skipped". */
+
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://hmjdrurqvqegdcocvdhn.supabase.co';
+const ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhtamRydXJxdnFlZ2Rjb2N2ZGhuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1MTI1NTIsImV4cCI6MjEwODA4ODU1Mn0.1_JLkObnjWxykdqkUdl60hs3Le6rwRcgQmafy-UiEM0';
+const SITE = 'https://techsidermy.store';
+const FROM = 'Techsidermy Lab <lab@techsidermy.store>';
+const REPLY_TO = 'techsidermy@gmail.com';
+const LAB_TO = () => process.env.LAB_NOTIFY_TO || 'techsidermy@gmail.com';
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => (n == null || n === '' ? '' : '$' + Number(n).toFixed(Number(n) % 1 ? 2 : 0));
+
+async function send({ to, subject, html, text }) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return { skipped: 'RESEND_API_KEY not set' };
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: FROM, reply_to: REPLY_TO, to: Array.isArray(to) ? to : [to], subject, html, text })
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Resend ${r.status}: ${body.message || JSON.stringify(body)}`);
+  return body;
+}
+
+/* --- Supabase (service role: bypasses row level security, server only) --- */
+function svc(path, opts = {}) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY not set');
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...opts,
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(opts.headers || {}) }
+  }).then(async (r) => { const j = await r.json().catch(() => null); if (!r.ok) throw new Error(`Supabase ${r.status}: ${JSON.stringify(j)}`); return j; });
+}
+/* who is calling, from their Supabase session token */
+async function whoIs(event) {
+  const h = event.headers.authorization || event.headers.Authorization || '';
+  const token = h.replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
+  if (!r.ok) return null;
+  const u = await r.json();
+  return u && u.email ? { id: u.id, email: String(u.email).toLowerCase() } : null;
+}
+async function isLabAdmin(email) {
+  const rows = await svc(`lab_admins?select=email`);
+  return rows.some((r) => String(r.email).toLowerCase() === email);
+}
+
+/* --- the look: white, quiet, mono labels, one orange mark --- */
+function layout({ preheader = '', eyebrow, title, body, cta }) {
+  const row = cta ? `<tr><td style="padding:8px 0 4px"><a href="${esc(cta.href)}" style="display:inline-block;background:#0F1215;color:#ffffff;text-decoration:none;font:600 12px/1 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;padding:14px 18px"><span style="display:inline-block;width:7px;height:7px;background:#E4531B;margin-right:10px;vertical-align:1px"></span>${esc(cta.label)} &rarr;</a></td></tr>` : '';
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#F3F5F6">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F5F6"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+  <tr><td style="padding:0 0 18px;font:600 15px/1 'IBM Plex Sans Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.32em;color:#0F1215">TECHSIDERMY<span style="font-size:9px;letter-spacing:.2em;margin-left:4px">LAB</span></td></tr>
+  <tr><td style="background:#ffffff;border:1px solid #DCE1E4;padding:32px 30px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="font:500 11px/1.4 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:#7E8790;padding-bottom:12px">${esc(eyebrow)}</td></tr>
+      <tr><td style="font:700 26px/1.15 'IBM Plex Sans',Helvetica,Arial,sans-serif;text-transform:uppercase;letter-spacing:-.01em;color:#0F1215;padding-bottom:18px">${esc(title)}<span style="color:#E4531B">.</span></td></tr>
+      <tr><td style="font:400 15px/1.6 'IBM Plex Sans',Helvetica,Arial,sans-serif;color:#47505A">${body}</td></tr>
+      ${row}
+    </table>
+  </td></tr>
+  <tr><td style="padding:18px 2px 0;font:400 11px/1.6 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.08em;color:#7E8790">Specimens of obsolete technology · Arizona<br>Reply to this email to reach the lab. <a href="${SITE}" style="color:#7E8790">techsidermy.store</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+const p = (t) => `<p style="margin:0 0 14px">${t}</p>`;
+function facts(rows) {
+  const r = rows.filter(([, v]) => v != null && v !== '').map(([k, v]) => `<tr><td style="padding:9px 14px 9px 0;border-top:1px solid #EBEEF0;font:500 11px/1.4 'IBM Plex Mono',Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:#7E8790;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:9px 0;border-top:1px solid #EBEEF0;font:400 14px/1.5 'IBM Plex Mono',Menlo,monospace;color:#0F1215">${esc(v)}</td></tr>`).join('');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border-bottom:1px solid #EBEEF0">${r}</table>`;
+}
+const quote = (t) => `<div style="margin:4px 0 18px;padding:14px 16px;background:#F3F5F6;border-left:2px solid #0F1215;font:italic 15px/1.55 'Courier Prime','Courier New',monospace;color:#0F1215;white-space:pre-wrap">${esc(t)}</div>`;
+const plain = (...lines) => lines.filter(Boolean).join('\n\n') + '\n\n— Techsidermy Lab\ntechsidermy.store';
+
+const json = (code, obj) => ({ statusCode: code, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
+
+module.exports = { SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };

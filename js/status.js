@@ -97,6 +97,7 @@
       btn.disabled = false;
       if (error) { note.textContent = 'Didn’t send. Try again, or email techsidermy@gmail.com.'; return; }
       state.messages.push(data);
+      db.auth.getSession().then(({ data: s }) => fetch('/.netlify/functions/client-message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session && s.session.access_token}` }, body: JSON.stringify({ message_id: data.id }) })).catch(() => {});
       const open = f.closest('.st-card').dataset.sid;
       render();
       const again = $(`.st-card[data-sid="${open}"] .st-sent`); if (again) again.textContent = 'Sent. We reply from the bench, usually within a day.';
