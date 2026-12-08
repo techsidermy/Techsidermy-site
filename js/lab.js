@@ -38,7 +38,7 @@
   if (!DEMO && (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase)) { $('#setup').hidden = false; return; }
   const db = DEMO ? demoDb() : window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
-  const state = { specimens: [], inventory: [], parts: [], notes: [], messages: [], posts: [], tasks: [], contentMissing: false, settings: { overhead_monthly: 0, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }, loaded: false };
+  const state = { specimens: [], inventory: [], parts: [], notes: [], messages: [], posts: [], tasks: [], inbox: [], contentMissing: false, settings: { overhead_monthly: 0, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }, loaded: false };
 
   /* ---------- auth: username + password ---------- */
   if (DEMO) { document.body.classList.add('demo'); }
@@ -113,6 +113,9 @@
       db.from('blog_posts').select('*').order('publish_on'),
       db.from('lab_tasks').select('*').order('due_on')
     ]);
+    // inbox (emails + form submissions) arrives with its own migration; the lab works without it
+    const ib = await db.from('lab_inbox').select('*').eq('seen', false).order('created_at', { ascending: false }).limit(50);
+    state.inbox = ib.error ? [] : (ib.data || []);
     /* the content tables arrive with their own migration; until it's run, Week and Blog say so */
     const missing = (r) => r.error && /does not exist|schema cache|relation/i.test(r.error.message);
     state.contentMissing = missing(bp) || missing(lt);
@@ -147,6 +150,12 @@
   $('#refresh').addEventListener('click', () => refresh(true));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - (state.loadedAt || 0) > 30e3) refresh(false); });
   setInterval(() => { if (document.visibilityState === 'visible') refresh(false); }, 120e3);
+
+  /* inbox: mark an email / form ping handled (it stays in Gmail / the pipeline) */
+  async function markInbox(id) {
+    state.inbox = state.inbox.filter((m) => m.id !== id); render();
+    if (!DEMO) { const { error } = await db.from('lab_inbox').update({ seen: true }).eq('id', id); if (error) toast('Couldn’t save that. Try again.'); }
+  }
 
   /* ---------- derived numbers (shared by nav and pages) ---------- */
   const byId = (id) => state.specimens.find((s) => s.id === id);
@@ -322,7 +331,7 @@
     if (!state.loaded) return;
     if (TV && window.LabTV) {
       try {
-        window.LabTV.render({ state, DEMO, LABEL, FLOW, flowIdx, onBench, dated, daysFrom, isArchive, money, refresh,
+        window.LabTV.render({ state, DEMO, LABEL, FLOW, flowIdx, onBench, dated, daysFrom, isArchive, money, refresh, markInbox, unreadFor, unreadSpecimens,
           exit: () => { const q = new URLSearchParams(location.search); q.delete('tv'); location.href = location.pathname + (q.toString() ? '?' + q.toString().replace(/=(&|$)/g, '$1') : '') + '#today'; } });
         return;
       } catch (e) { console.error(e); }
@@ -427,6 +436,9 @@
     overdueSteps().forEach((t) => out.push({ type: 'content', hot: true, title: t.label, sub: `File ${fileNo(t.post)} · ${esc(t.post.device || t.post.title)} · ${plural(-daysFrom(t.date), 'day')} behind`, step: t }));
     stepsOn(T).filter((t) => !t.done).forEach((t) => out.push({ type: t.step === 'publish' ? 'publish' : 'content', hot: t.step === 'publish', title: t.label, sub: `File ${fileNo(t.post)} · ${esc(t.post.device || t.post.title)}`, step: t }));
     state.tasks.filter((x) => !x.done && x.due_on <= T).forEach((x) => out.push({ type: 'task', hot: x.due_on < T, title: esc(x.title), sub: x.due_on < T ? `${plural(-daysFrom(x.due_on), 'day')} late` : TASK_KIND[x.kind] || 'Task', task: x }));
+    state.inbox.forEach((m) => out.push({ type: 'intake', hot: true, inbox: m,
+      title: m.kind === 'email' ? `Email from ${esc(m.sender_name || m.sender || 'someone')}` : `New submission · ${esc(m.subject || '')}`,
+      sub: m.kind === 'email' ? `${esc(m.subject || '(no subject)')} · ${ago(m.created_at)}` : `${esc(m.sender_name || m.sender || '')} · ${ago(m.created_at)}` }));
     unreadSpecimens().forEach((x) => out.push({ type: 'intake', hot: true, title: `Reply to ${esc(x.customer_name || 'client')}`, sub: `${esc(x.device)} · ${plural(unreadFor(x.id).length, 'new message')}`, edit: x.id }));
     const Q = submissions();
     if (Q.length) out.push({ type: 'intake', title: unpaidLabel(Q), sub: `checkout not finished · oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#pipeline' });
@@ -441,8 +453,9 @@
   function itemRow(it) {
     const box = it.step ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-step="${it.step.post.id}:${it.step.step}" aria-label="Mark ${esc(it.title)} done">`
       : it.task ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-task="${it.task.id}" aria-label="Mark ${esc(it.title)} done">`
+      : it.inbox ? `<input type="checkbox" data-inbox="${it.inbox.id}" aria-label="Mark ${esc(it.title)} handled">`
       : '<span class="wk-pad"></span>';
-    const open = it.step ? `data-post="${it.step.post.id}"` : it.task ? `data-task-edit="${it.task.id}"` : it.edit ? `data-edit="${it.edit}"` : it.href ? `data-href="${it.href}"` : '';
+    const open = it.inbox ? (it.inbox.kind === 'email' ? `data-mail="${esc(it.inbox.sender || '')}"` : it.inbox.specimen_id ? `data-edit="${it.inbox.specimen_id}"` : 'data-href="#pipeline"') : it.step ? `data-post="${it.step.post.id}"` : it.task ? `data-task-edit="${it.task.id}"` : it.edit ? `data-edit="${it.edit}"` : it.href ? `data-href="${it.href}"` : '';
     const pub = it.step && it.step.step === 'publish' && !it.done ? `<button type="button" class="pub-btn" data-publish="${it.step.post.id}">Publish</button>` : '';
     return `<li class="wk-item t-${it.type}${it.done ? ' done' : ''}${it.hot ? ' hot' : ''}${it.step && it.step.current ? ' now' : ''}">${box}
       <button type="button" class="wk-open" ${open}><span class="wk-t">${it.title}</span><span class="wk-s">${it.sub}</span></button>${pub}</li>`;
@@ -451,6 +464,8 @@
     bindContent();
     $$('#view [data-task-edit]').forEach((b) => b.addEventListener('click', () => editTask(b.dataset.taskEdit)));
     $$('#view [data-task]').forEach((c) => c.addEventListener('change', () => save('lab_tasks', c.dataset.task, { done: c.checked })));
+    $$('#view [data-inbox]').forEach((c) => c.addEventListener('change', () => markInbox(c.dataset.inbox)));
+    $$('#view [data-mail]').forEach((b) => b.addEventListener('click', () => window.open('https://mail.google.com/mail/u/?authuser=techsidermy@gmail.com#search/' + encodeURIComponent('from:' + b.dataset.mail), '_blank', 'noopener')));
     $$('#view [data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
     $$('#view [data-publish]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); publishPost(b.dataset.publish); }));
   }
@@ -1654,7 +1669,8 @@
       ],
       parts: [['Teardown','Precision driver + bits',10,true],['Teardown','Spudgers + pry tools',20,false],['Teardown','Anti-static mat + wrist strap',30,false],['Plate','Plate print on 2mm styrene',50,false],['Mounting','Acrylic rod, 3mm',80,true],['Frame','11×14 shadowbox, 2.5" usable depth',140,false]].map(([section,item,sort,bought]) => ({ id: id(), section, item, sort, bought, per_piece: false })), lab_notes: [{ id: id(), kind: 'note', body: 'Ask a gallery about a spring wall.', done: false, created_at: add(-1) }],
       lab_settings: [{ id: 1, overhead_monthly: 120, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }],
-      specimen_messages: [],
+      specimen_messages: [{ id: 'demo-m1', specimen_id: 'demo-1', author: 'client', body: 'Any chance the plate can say “Atomic Purple, 1999”?', seen: false, created_at: new Date(Date.now() - 12 * 60e3).toISOString() }],
+      lab_inbox: [{ id: id(), kind: 'email', sender: 'jules@example.com', sender_name: 'Jules P.', subject: 'Could you frame a Palm Pilot?', preview: 'Hi! I have my dad’s old Palm V and wondered if…', seen: false, created_at: new Date(Date.now() - 40 * 60e3).toISOString() }],
       blog_posts: lineup.map(([title, device, status, keywords], i) => ({ id: id(), file_no: i + 1, title, device, status, keywords, publish_on: wk(i), slug: 'last-seen-' + device.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''), archive_num: i === 2 ? '0005' : null })),
       lab_tasks: [
         { id: id(), title: 'Order 11×14 frames', due_on: add(1), kind: 'bench', done: false },
@@ -1666,7 +1682,7 @@
     return { auth: {}, from(t) {
       const rows = tables[t] || [];
       const q = { _rows: rows, _filters: [], _single: false, _op: 'select', _patch: null,
-        select() { return q; }, order() { return q; }, in(k, v) { q._filters.push((r) => v.includes(r[k])); return q; },
+        select() { return q; }, order() { return q; }, limit() { return q; }, in(k, v) { q._filters.push((r) => v.includes(r[k])); return q; },
         eq(k, v) { q._filters.push((r) => r[k] === v); return q; }, single() { q._single = true; return q; },
         insert(p) { q._op = 'insert'; q._patch = p; return q; }, update(p) { q._op = 'update'; q._patch = p; return q; }, delete() { q._op = 'delete'; return q; },
         then(res, rej) {

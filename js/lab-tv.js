@@ -50,14 +50,16 @@
       <div class="tv-frame">
         <header class="tv-top">
           <div class="tv-mark"><span class="tv-word">TECHSIDERMY</span><span class="tv-lab">LAB</span><span class="tv-sub">Bench 01 · live</span></div>
+          <div class="tv-inbox" data-k="inbox-chip" hidden><span class="tv-ib-pad"></span><b data-k="inbox-n">0</b><span data-k="inbox-l">to answer</span></div>
           <div class="tv-live"><span class="tv-dot"></span><b data-k="active">0</b><span data-k="active-l">on the site now</span></div>
           <div class="tv-clock"><b data-k="time"></b><span data-k="date"></span></div>
         </header>
 
         <section class="tv-logo tv-panel" aria-label="Techsidermy mark">
           <span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br br_"></span>
-          <div class="t3d-scene"><div class="t3d" data-k="t3d"></div></div>
-          <div class="tv-logo-foot"><span class="tv-l">Specimen T</span><span data-k="arch"></span></div>
+          <div class="t3d-scene"><i class="t3d-ring" aria-hidden="true"></i><div class="t3d" data-k="t3d"></div></div>
+          <div class="tv-ib" data-k="ib" hidden><h2 class="tv-h tv-ib-h">To answer <span data-k="ib-n"></span></h2><ol data-k="ib-list"></ol></div>
+          <div class="tv-logo-foot"><span class="tv-l" data-k="logo-l">Specimen T</span><span data-k="arch"></span></div>
         </section>
 
         <section class="tv-stats" aria-label="Today">
@@ -76,14 +78,17 @@
           <div class="tv-beat-axis" data-k="axis"></div>
         </section>
 
-        <section class="tv-panel tv-feed" aria-label="Live activity"><h2 class="tv-h">Live</h2><ol data-k="feed"></ol></section>
+        <section class="tv-panel tv-feed" aria-label="Inbox and live activity">
+          <h2 class="tv-h">Live</h2><ol data-k="feed"></ol></section>
       </div>
 
       <div class="tv-night" aria-hidden="true">
-        <div class="t3d-scene t3d-night"><div class="t3d" data-k="t3d-n"></div></div>
+        <div class="t3d-scene t3d-night"><i class="t3d-ring" aria-hidden="true"></i><div class="t3d" data-k="t3d-n"></div></div>
         <b class="tv-n-time" data-k="time-n"></b>
         <span class="tv-n-date" data-k="date-n"></span>
         <span class="tv-n-live"><span class="tv-dot"></span><span data-k="night-l"></span></span>
+        <span class="tv-n-inbox" data-k="night-ib" hidden></span>
+        <dl class="tv-n-stats" data-k="night-stats"></dl>
         <div class="tv-n-beat"><svg data-k="beat-n" viewBox="0 0 240 60" preserveAspectRatio="none"></svg></div>
       </div>
 
@@ -328,6 +333,7 @@
     k('feed').innerHTML = live.feed.length
       ? live.feed.map((f) => `<li class="${f.hot ? 'hot' : ''}"><span class="tv-f-t">${esc(f.text)}</span><span class="tv-f-w">${esc(f.where)}</span><time>${ago(f.at)}</time></li>`).join('')
       : `<li class="tv-quiet">${live.error ? esc(live.error) : 'Quiet for now. Visits show up here as they happen.'}</li>`;
+    if (ctx && ctx.state) { const ns = k('night-stats'); if (ns && live.today && ns.firstChild) { ns.querySelector('div:nth-child(1) dd').textContent = n(live.today.visitors); if (live.month) ns.querySelector('div:nth-child(2) dd').textContent = n(live.month.visitors); } }
     k('night-l').textContent = `${live.active} on the site now${t ? ' · ' + n(t.visitors) + ' visitors today' : ''}`;
   }
   function paintData() {
@@ -357,11 +363,65 @@
         <span class="tv-b-stage">${esc(LABEL[x.stage] || x.stage)}</span></li>`;
     }).join('') : '<li class="tv-quiet">Bench is clear.</li>';
 
+    /* night: the few numbers worth a glance from the bench */
+    const next = dated().filter((x) => !['shipped'].includes(x.stage))[0];
+    const nd = next ? daysFrom(next.due_on) : null;
+    k('night-stats').innerHTML = [
+      ['Visitors today', live.today ? n(live.today.visitors) : '—'],
+      ['Visitors · 30 days', live.month ? n(live.month.visitors) : '—'],
+      ['Paid · 30 days', `${p30.length} · ${money(sum(p30))}`],
+      [next ? `Next due · ${nd < 0 ? -nd + ' days late' : nd === 0 ? 'today' : nd === 1 ? 'tomorrow' : 'in ' + nd + ' days'}` : 'Next due', next ? esc(next.device) : 'Nothing due']
+    ].map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('');
+    paintInbox();
+
     /* new paid order since the TV started → takeover */
     const paidNow = S.filter((x) => !isArchive(x) && Number(x.paid) > 0 && x.stage !== 'submitted');
     if (paidSeen) { const fresh = paidNow.filter((x) => !paidSeen.has(x.id)); if (fresh.length) takeover(fresh[0]); }
     paidSeen = new Set(paidNow.map((x) => x.id));
   }
+  /* ---------- inbox: emails, form submissions, client chat ---------- */
+  let inboxSeen = null;
+  const KIND = { email: 'Email', form: 'Form', chat: 'Chat' };
+  function inboxItems() {
+    const { state, unreadFor, unreadSpecimens } = ctx;
+    const out = (state.inbox || []).map((m) => ({ key: 'i:' + m.id, id: m.id, kind: m.kind, at: m.created_at,
+      who: m.sender_name || m.sender || (m.kind === 'form' ? 'New submission' : 'Someone'),
+      what: m.kind === 'form' ? 'Submitted: ' + (m.subject || 'a commission') : (m.subject || '(no subject)'), sender: m.sender, specimen: m.specimen_id }));
+    unreadSpecimens().forEach((x) => unreadFor(x.id).forEach((m) => out.push({ key: 'm:' + m.id, kind: 'chat', at: m.created_at,
+      who: x.customer_name || 'Client', what: m.body, specimen: x.id, device: x.device })));
+    return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  }
+  function paintInbox() {
+    const items = inboxItems();
+    const chip = k('inbox-chip'); chip.hidden = !items.length;
+    k('inbox-n').textContent = items.length; k('inbox-l').textContent = 'to answer';
+    root.classList.toggle('has-inbox', items.length > 0);
+    const ib = k('ib'); ib.hidden = !items.length;
+    k('ib-n').textContent = items.length;
+    k('logo-l').textContent = items.length ? `${items.length} new ${items.length === 1 ? 'message' : 'messages'}` : 'Specimen T';
+    k('ib-list').innerHTML = items.slice(0, 4).map((m) => `<li data-ib="${esc(m.key)}"><span class="tv-ib-k">${KIND[m.kind]}</span>
+      <span class="tv-ib-w">${esc(m.who)}</span><time>${ago(m.at)}</time><span class="tv-ib-s">${esc(m.what)}</span>
+      ${m.kind !== 'chat' ? `<button type="button" class="tv-ib-done" data-done="${esc(m.id)}" title="Mark handled">Done</button>` : ''}</li>`).join('')
+      + (items.length > 4 ? `<li class="tv-ib-more">+ ${items.length - 4} more in the command center</li>` : '');
+    const ni = k('night-ib'); ni.hidden = !items.length;
+    ni.textContent = items.length ? `${items.length} to answer · ${KIND[items[0].kind]} from ${items[0].who}` : '';
+    /* ping anything new since the TV started */
+    if (inboxSeen) items.filter((m) => !inboxSeen.has(m.key)).slice(0, 3).reverse().forEach((m, i) => setTimeout(() => arrive(m), i * 900));
+    inboxSeen = new Set(items.map((m) => m.key));
+  }
+  function arrive(m) {
+    // a new message: the T kicks harder for a minute, the row flashes, the board pulses
+    root.classList.remove('ib-new'); void root.offsetWidth; root.classList.add('ib-new');
+    clearTimeout(arrive.t); arrive.t = setTimeout(() => root.classList.remove('ib-new'), 60e3);
+    const row = root.querySelector(`[data-ib="${CSS.escape(m.key || '')}"]`); if (row) row.classList.add('fresh');
+    burst(6, 'visit'); board.flash = Math.max(board.flash, 0.5); chime();
+  }
+  function openItem(key) {
+    const m = inboxItems().find((x) => x.key === key); if (!m) return;
+    if (m.kind === 'email') window.open('https://mail.google.com/mail/#search/' + encodeURIComponent('from:' + (m.sender || '')), '_blank', 'noopener');
+    else window.open('/lab#pipeline', '_blank', 'noopener');
+  }
+
   function takeover(x) {
     const el = k('order');
     el.innerHTML = `<div class="tv-o-in"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br br_"></span>
@@ -418,6 +478,11 @@
       if (c.dataset.c === 'exit') ctx.exit();
       labels();
     });
+    root.addEventListener('click', (e) => {
+      const d = e.target.closest('[data-done]');
+      if (d) { e.stopPropagation(); ctx.markInbox(d.dataset.done); return; }
+      const it = e.target.closest('[data-ib]'); if (it) openItem(it.dataset.ib);
+    });
     window.addEventListener('keydown', (e) => {
       if (e.target.closest('input,textarea')) return;
       if (e.key === 'f') root.querySelector('[data-c="full"]').click();
@@ -441,7 +506,7 @@
     const loop = () => setTimeout(() => { if (document.visibilityState === 'visible') pollLive(); loop(); }, ctx.DEMO ? 2500 + Math.random() * 3500 : night ? 45e3 : 15e3);
     loop();
     setInterval(() => { if (document.visibilityState === 'visible') pollDaily(); }, 5 * 60e3);
-    setInterval(() => { if (document.visibilityState === 'visible') ctx.refresh(false); }, 60e3);
+    setInterval(() => { if (document.visibilityState === 'visible') ctx.refresh(false); }, 30e3);   // messages ping within ~30s
     setInterval(() => paintLive(), 30e3);   // keep "2m ago" honest
     /* burn-in guard: drift the whole layout a few pixels every couple of minutes */
     setInterval(() => { root.style.setProperty('--dx', (Math.random() * 8 - 4).toFixed(1) + 'px'); root.style.setProperty('--dy', (Math.random() * 8 - 4).toFixed(1) + 'px'); }, 120e3);
@@ -454,6 +519,7 @@
       paintData(); paintLive();
     },
     /* preview the new-order screen: LabTV.previewOrder() in the console */
+    previewMessage() { ctx.state.inbox.unshift({ id: 'preview-' + Date.now(), kind: 'email', sender: 'jules@example.com', sender_name: 'Jules P.', subject: 'Could you frame a Palm Pilot?', created_at: new Date().toISOString() }); paintInbox(); },
     previewOrder() { if (ctx) takeover(ctx.state.specimens.find((x) => Number(x.paid) > 0) || ctx.state.specimens[0] || {}); }
   };
 })();

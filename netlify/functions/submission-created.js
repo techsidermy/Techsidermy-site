@@ -67,6 +67,11 @@ exports.handler = async (event) => {
       }).catch((e) => ({ error: String(e.message || e) }));
     }
   }
+  // 4 · ping the lab inbox (command center + Bench mode). Skipped quietly if the inbox table isn't there yet.
+  await M.svc('lab_inbox?on_conflict=ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+    body: JSON.stringify({ kind: 'form', sender: d.email || null, sender_name: d.name || null,
+      subject: (x && x.device) || rowFromForm(d).device || 'New submission', preview: String(d.story || d.note || '').slice(0, 160) || null,
+      specimen_id: (x && x.id) || null, ref: 'form:' + (payload.id || (x && x.id) || Date.now()) }) }).catch((e) => { out.inbox = String(e.message || e); });
   console.log('intake', JSON.stringify(out));
   return M.json(200, out);
 };

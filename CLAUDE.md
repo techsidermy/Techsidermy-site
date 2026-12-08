@@ -31,6 +31,7 @@ lab (private command center at /lab: week calendar, blog pipeline, specimens pip
 progress report). Blog Files and weekly tasks live in `blog_posts` / `lab_tasks`; workflow steps are derived
 from each File's publish date. Preview hosts (not techsidermy.store) can open /lab?demo with sample data.
 Bench mode (/lab?tv, `js/lab-tv.js` + `css/lab-tv.css`): always-on wall-TV view rendered by `LabTV.render(ctx)` from lab.js; live traffic polled straight from the Umami share link (no function calls); auto night mode 9pm–6am; `LabTV.previewOrder()` previews the new-order screen.
+Inbox (`lab_inbox`, migration 20261208): emails (Gmail forwards a copy → Resend inbound → `netlify/functions/inbound-email.js`, env RESEND_INBOUND_SECRET) and form submissions (submission-created.js); client chat stays in specimen_messages. Today shows them under Needs you; Bench mode pulses the T and lists them in its box. Store sender/subject/short preview only.
 lab data lives in Supabase (schema in `supabase/migrations/`); keys in `js/lab-config.js`. Row level
 security limits every table to emails in `lab_admins`. Never expose the specimens table to customers;
 customers use status (/status): emailed sign-in link, data only through `my_specimens()` (safe columns)
