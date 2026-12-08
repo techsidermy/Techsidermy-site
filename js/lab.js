@@ -58,8 +58,12 @@
   $('#signout').addEventListener('click', async () => { if (DEMO) { location.href = location.pathname; return; } await db.auth.signOut(); location.hash = ''; location.reload(); });
   if (DEMO) setTimeout(() => show({ demo: true }), 0);
   else {
-    db.auth.onAuthStateChange((_e, session) => show(session));
-    db.auth.getSession().then(({ data }) => show(data.session));
+    // Supabase holds its auth lock while this callback runs: calling the database from inside it
+    // deadlocks (blank page when a saved login needs refreshing). Hand off to the next tick instead.
+    db.auth.onAuthStateChange((_e, session) => { setTimeout(() => show(session), 0); });
+    db.auth.getSession().then(({ data }) => show(data.session)).catch(() => show(null));
+    // never leave the page empty: if nothing has answered in 8s, show the sign-in form
+    setTimeout(() => { if (!state.session && $('#gate').hidden && $('#app').hidden) show(null); }, 8000);
   }
 
   let booted = false;
@@ -67,7 +71,10 @@
     // The lab and /status share one sign-in per browser. If a client account
     // (e.g. after testing /status) is signed in here, sign it out and ask for the lab login.
     if (session && !DEMO && !booted) {
-      const { data: ok, error } = await db.rpc('is_lab_admin');
+      const { data: ok, error } = await Promise.race([
+        db.rpc('is_lab_admin'),
+        new Promise((r) => setTimeout(() => r({ data: null, error: { message: 'timeout' } }), 6000))
+      ]);
       if (!error && ok === false) {
         const who = session.user && session.user.email;
         await db.auth.signOut();
