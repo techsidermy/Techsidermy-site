@@ -34,6 +34,7 @@
   const cfg = window.LAB_CONFIG || {};
   const PROD = /techsidermy\.(store|shop)$/.test(location.hostname);
   const DEMO = !PROD && (new URLSearchParams(location.search).has('demo') || !cfg.supabaseUrl);
+  const TV = new URLSearchParams(location.search).has('tv');   // Bench mode: the wall-TV view (js/lab-tv.js)
   if (!DEMO && (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase)) { $('#setup').hidden = false; return; }
   const db = DEMO ? demoDb() : window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
@@ -271,6 +272,7 @@
           <div class="new-menu" id="new-menu" hidden>${NEW.map(([k, l]) => `<button type="button" data-new="${k}">${l}</button>`).join('')}</div></div>
         <div class="rail-actions">
           <button type="button" class="rail-act" data-act="refresh"><span class="rf-ico" aria-hidden="true"></span><span class="rf-label">${state.loadedAt ? 'Updated ' + new Date(state.loadedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'Refresh'}</span></button>
+          <a class="rail-act" href="${DEMO ? '?demo&tv' : '?tv'}">Bench mode</a>
           <a class="rail-act" href="index.html" target="_blank" rel="noopener">View site ↗</a>
           <button type="button" class="rail-act" data-act="signout">Sign out</button>
         </div>
@@ -318,6 +320,13 @@
 
   function render() {
     if (!state.loaded) return;
+    if (TV && window.LabTV) {
+      try {
+        window.LabTV.render({ state, DEMO, LABEL, FLOW, flowIdx, onBench, dated, daysFrom, isArchive, money, refresh,
+          exit: () => { const q = new URLSearchParams(location.search); q.delete('tv'); location.href = location.pathname + (q.toString() ? '?' + q.toString().replace(/=(&|$)/g, '$1') : '') + '#today'; } });
+        return;
+      } catch (e) { console.error(e); }
+    }
     try {
     nav(); subnav();
     const { sec, sub } = route();

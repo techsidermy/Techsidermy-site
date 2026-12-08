@@ -30,6 +30,7 @@ index (home) · archive (store) · submit (commission intake) · practice (story
 lab (private command center at /lab: week calendar, blog pipeline, specimens pipeline, inventory, parts list,
 progress report). Blog Files and weekly tasks live in `blog_posts` / `lab_tasks`; workflow steps are derived
 from each File's publish date. Preview hosts (not techsidermy.store) can open /lab?demo with sample data.
+Bench mode (/lab?tv, `js/lab-tv.js` + `css/lab-tv.css`): always-on wall-TV view rendered by `LabTV.render(ctx)` from lab.js; live traffic polled straight from the Umami share link (no function calls); auto night mode 9pm–6am; `LabTV.previewOrder()` previews the new-order screen.
 lab data lives in Supabase (schema in `supabase/migrations/`); keys in `js/lab-config.js`. Row level
 security limits every table to emails in `lab_admins`. Never expose the specimens table to customers;
 customers use status (/status): emailed sign-in link, data only through `my_specimens()` (safe columns)
