@@ -16,7 +16,7 @@
                   set(k, v) { try { localStorage.setItem('tv.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
 
   let ctx = null, root = null, mounted = false;
-  const live = { active: 0, today: null, events: {}, hours: [], feed: [], seen: new Set(), primed: false, error: '' };
+  const live = { active: 0, today: null, month: null, events: {}, hours: [], feed: [], seen: new Set(), primed: false, error: '' };
   let mode = store.get('mode', 'auto');      // auto | day | night
   let sound = store.get('sound', false);
   let night = false;
@@ -63,8 +63,8 @@
         <section class="tv-stats" aria-label="Today">
           <div class="tv-panel tv-stat"><span class="tv-l">Visitors today</span><b data-k="vis">—</b><span class="tv-s" data-k="vis-s"></span></div>
           <div class="tv-panel tv-stat"><span class="tv-l">Page views today</span><b data-k="pv">—</b><span class="tv-s" data-k="pv-s"></span></div>
-          <div class="tv-panel tv-stat"><span class="tv-l">Reached payment today</span><b data-k="pay">—</b><span class="tv-s" data-k="pay-s"></span></div>
-          <div class="tv-panel tv-stat"><span class="tv-l">Paid orders · 7 days</span><b data-k="paid">—</b><span class="tv-s" data-k="paid-s"></span></div>
+          <div class="tv-panel tv-stat"><span class="tv-l">Visitors · 30 days</span><b data-k="v30">—</b><span class="tv-s" data-k="v30-s"></span></div>
+          <div class="tv-panel tv-stat"><span class="tv-l">Paid orders · 30 days</span><b data-k="paid">—</b><span class="tv-s" data-k="paid-s"></span></div>
         </section>
 
         <section class="tv-panel tv-pipe" aria-label="Pipeline"><h2 class="tv-h">Pipeline</h2><ol data-k="pipe"></ol></section>
@@ -121,7 +121,7 @@
   function palette() {
     return night
       ? { trace: 'rgba(120,134,146,.14)', pad: 'rgba(120,134,146,.24)', amb: 'rgba(170,182,192,.55)', hot: '#E4531B', bg: '#0C0F12' }
-      : { trace: 'rgba(110,122,132,.30)', pad: 'rgba(110,122,132,.42)', amb: 'rgba(71,80,90,.55)', hot: '#E4531B', bg: '#F3F5F6' };
+      : { trace: 'rgba(96,108,118,.30)', pad: 'rgba(96,108,118,.44)', amb: 'rgba(60,68,76,.6)', hot: '#E4531B', bg: '#E3E8EB' };
   }
   function buildBoard() {
     const cv = board.cv; const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -242,13 +242,15 @@
     if (ctx.DEMO) return;
     try {
       const end = Date.now(), m = midnight();
-      const [st, ev, pv] = await Promise.all([
+      const [st, ev, pv, s30] = await Promise.all([
         um(`/stats?startAt=${m}&endAt=${end}`),
         um(`/metrics?startAt=${m}&endAt=${end}&type=event&limit=20`).catch(() => []),
-        um(`/pageviews?startAt=${end - 24 * 36e5}&endAt=${end}&unit=hour&timezone=${encodeURIComponent(TZ)}`).catch(() => ({}))
+        um(`/pageviews?startAt=${end - 24 * 36e5}&endAt=${end}&unit=hour&timezone=${encodeURIComponent(TZ)}`).catch(() => ({})),
+        um(`/stats?startAt=${end - 30 * 864e5}&endAt=${end}`).catch(() => null)
       ]);
       const val = (v) => (v && typeof v === 'object' ? v.value : v);
       live.today = { visitors: val(st.visitors), pageviews: val(st.pageviews) };
+      if (s30) { const c = s30.comparison || {}; live.month = { visitors: val(s30.visitors), prev: c.visitors != null ? val(c.visitors) : (s30.visitors && s30.visitors.prev) }; }
       live.events = Object.fromEntries((ev || []).map((x) => [x.x, x.y]));
       const map = Object.fromEntries((pv.pageviews || []).map((p) => [new Date(p.x).getTime(), p.y]));
       const h0 = new Date(); h0.setMinutes(0, 0, 0);
@@ -277,7 +279,7 @@
     if (!live.hours.length) {
       const h0 = new Date(); h0.setMinutes(0, 0, 0);
       live.hours = Array.from({ length: 24 }, (_, i) => { const hr = new Date(h0.getTime() - (23 - i) * 36e5).getHours(); const base = hr >= 8 && hr <= 22 ? 6 + Math.sin(hr / 3) * 4 : 1; return { t: h0.getTime() - (23 - i) * 36e5, y: Math.max(0, Math.round(base + Math.random() * 5)) }; });
-      live.today = { visitors: 38, pageviews: 112 }; live.events = { 'intake-pay-view': 3, 'intake-start': 7 };
+      live.today = { visitors: 38, pageviews: 112 }; live.month = { visitors: 1284, prev: 1046 }; live.events = { 'intake-pay-view': 3, 'intake-start': 7 };
     }
     live.active = Math.max(0, Math.min(6, live.active + Math.round(Math.random() * 2 - 0.9)));
     const paths = ['/', '/archive', '/submit', '/specimen-0001', '/practice', '/specimen-0002'];
@@ -311,8 +313,9 @@
     const t = live.today;
     k('vis').textContent = t ? n(t.visitors) : '—';
     k('pv').textContent = t ? n(t.pageviews) : '—';
-    k('pay').textContent = t ? n(live.events['intake-pay-view'] || 0) : '—';
-    k('pay-s').textContent = t ? `${n(live.events['intake-start'] || 0)} started the form` : '';
+    const mo = live.month;
+    k('v30').textContent = mo ? n(mo.visitors) : '—';
+    k('v30-s').textContent = mo && mo.prev ? (() => { const p = Math.round(((mo.visitors - mo.prev) / mo.prev) * 100); return `${p >= 0 ? '+' : ''}${p}% vs the 30 days before`; })() : (mo ? 'last 30 days' : '');
     k('vis-s').textContent = live.error || 'since midnight';
     k('pv-s').textContent = t && t.visitors ? `${(t.pageviews / t.visitors).toFixed(1)} per visitor` : '';
     paintBeat(k('beat')); paintBeat(k('beat-n'), true);
@@ -330,10 +333,12 @@
   function paintData() {
     const { state, LABEL, FLOW, flowIdx, onBench, dated, daysFrom, isArchive, money } = ctx;
     const S = state.specimens;
-    const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-    const paid7 = S.filter((x) => !isArchive(x) && x.accepted_on && x.accepted_on >= since && Number(x.paid) > 0);
-    k('paid').textContent = paid7.length;
-    k('paid-s').textContent = money(paid7.reduce((a, x) => a + Number(x.paid || 0), 0)) + ' collected';
+    const paidSince = (from) => S.filter((x) => !isArchive(x) && x.accepted_on && x.accepted_on >= from && Number(x.paid) > 0);
+    const sum = (a) => a.reduce((t, x) => t + Number(x.paid || 0), 0);
+    const p30 = paidSince(new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
+    const ytd = paidSince(new Date().getFullYear() + '-01-01');
+    k('paid').textContent = p30.length;
+    k('paid-s').innerHTML = `${money(sum(p30))} collected<br><span class="tv-ytd">Year to date · ${ytd.length} order${ytd.length === 1 ? '' : 's'} · ${money(sum(ytd))}</span>`;
     const nums = S.filter((x) => x.num).length;
     k('arch').textContent = nums ? `${nums} numbered specimen${nums === 1 ? '' : 's'}` : '';
 
