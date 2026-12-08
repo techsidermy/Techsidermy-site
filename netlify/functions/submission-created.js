@@ -14,7 +14,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 exports.handler = async (event) => {
   let payload;
   try { payload = JSON.parse(event.body).payload; } catch (e) { return M.json(400, { error: 'bad payload' }); }
-  if (!payload || payload.form_name !== 'intake') return M.json(200, { ignored: payload && payload.form_name });
+  if (!payload) return M.json(400, { error: 'no payload' });
+  // any other Netlify form (contact, signup…): just ping the lab inbox
+  if (payload.form_name !== 'intake') {
+    const f = payload.data || {};
+    if (f['bot-field']) return M.json(200, { ignored: 'honeypot' });
+    const body = f.message || f.note || f.body || '';
+    await M.svc('lab_inbox?on_conflict=ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify({ kind: 'form', sender: f.email || null, sender_name: f.name || null,
+        subject: f.subject || `${payload.form_name} form`, preview: String(body).slice(0, 160) || null, ref: 'form:' + (payload.id || Date.now()) }) }).catch(() => {});
+    return M.json(200, { inbox: payload.form_name });
+  }
   const d = payload.data || {};
   if (d['bot-field']) return M.json(200, { ignored: 'honeypot' });
   const photo = typeof d.photo === 'string' ? d.photo : (d.photo && d.photo.url) || null;
