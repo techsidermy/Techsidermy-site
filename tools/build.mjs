@@ -131,7 +131,7 @@ for (const s of specimens) {
   const graph = [art, {
     '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Techsidermy Lab', item: BASE + '/' },
-      { '@type': 'ListItem', position: 2, name: 'Shop the Archive', item: BASE + '/archive' },
+      { '@type': 'ListItem', position: 2, name: 'Shop', item: BASE + '/archive' },
       { '@type': 'ListItem', position: 3, name: `Nº ${s.num} ${s.name}`, item: url }]
   }];
   if (forSale(s)) {
@@ -185,7 +185,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <main>
   <section class="hero" style="padding-bottom:32px">
     <div class="wrap">
-      <nav class="mono-sm crumbs" aria-label="Breadcrumb"><a href="archive.html"><u>The Archive</u></a> · Nº ${s.num}</nav>
+      <nav class="mono-sm crumbs" aria-label="Breadcrumb"><a href="archive.html"><u>Shop</u></a> · Nº ${s.num}</nav>
       <span class="label label--accent mt-2">Specimen Nº ${s.num} · ${esc(s.series)}</span>
       <div class="row-between">
         <h1 class="display">${esc(s.name)}<span class="dot">.</span></h1>
