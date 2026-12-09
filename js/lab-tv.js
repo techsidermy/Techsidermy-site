@@ -65,8 +65,8 @@
         <section class="tv-stats" aria-label="Today">
           <div class="tv-panel tv-stat"><span class="tv-l">Visitors today</span><b data-k="vis">—</b><span class="tv-s" data-k="vis-s"></span></div>
           <div class="tv-panel tv-stat"><span class="tv-l">Page views today</span><b data-k="pv">—</b><span class="tv-s" data-k="pv-s"></span></div>
-          <div class="tv-panel tv-stat"><span class="tv-l">Visitors · 30 days</span><b data-k="v30">—</b><span class="tv-s" data-k="v30-s"></span></div>
-          <div class="tv-panel tv-stat"><span class="tv-l">Paid orders · 30 days</span><b data-k="paid">—</b><span class="tv-s" data-k="paid-s"></span></div>
+          <div class="tv-panel tv-stat"><span class="tv-l">Reach · 30 days</span><b data-k="v30">—</b><span class="tv-src" data-k="v30-src"></span><span class="tv-s" data-k="v30-s"></span></div>
+          <div class="tv-panel tv-stat"><span class="tv-l">Sales · 30 days</span><b data-k="paid">—</b><span class="tv-s" data-k="paid-s"></span></div>
         </section>
 
         <section class="tv-panel tv-pipe" aria-label="Pipeline"><h2 class="tv-h">Pipeline</h2><ol data-k="pipe"></ol></section>
@@ -319,7 +319,12 @@
     k('vis').textContent = t ? n(t.visitors) : '—';
     k('pv').textContent = t ? n(t.pageviews) : '—';
     const mo = live.month;
-    k('v30').textContent = mo ? n(mo.visitors) : '—';
+    const cv = ctx && ctx.channelViews ? ctx.channelViews(30) : {}, chans = (ctx && ctx.VIEW_CH || []).filter((c) => cv[c]);
+    const reach = mo ? mo.visitors + chans.reduce((a, c) => a + cv[c], 0) : null;
+    k('v30').textContent = reach == null ? '—' : n(reach);
+    const parts = mo ? [['Site', mo.visitors], ...chans.map((c) => [ctx.CH_SHORT[c], cv[c]])] : [];
+    k('v30-src').innerHTML = parts.length > 1 ? `<span class="tv-bar">${parts.map(([l, v], i) => `<i class="s${i}" style="flex:${v}"></i>`).join('')}</span>` +
+      `<span class="tv-leg">${parts.map(([l, v], i) => `<span><i class="s${i}"></i>${esc(l)} ${n(v)}</span>`).join('')}</span>` : '';
     k('v30-s').textContent = mo && mo.prev ? (() => { const p = Math.round(((mo.visitors - mo.prev) / mo.prev) * 100); return `${p >= 0 ? '+' : ''}${p}% vs the 30 days before`; })() : (mo ? 'last 30 days' : '');
     k('vis-s').textContent = live.error || 'since midnight';
     k('pv-s').textContent = t && t.visitors ? `${(t.pageviews / t.visitors).toFixed(1)} per visitor` : '';
@@ -333,18 +338,18 @@
     k('feed').innerHTML = live.feed.length
       ? live.feed.map((f) => `<li class="${f.hot ? 'hot' : ''}"><span class="tv-f-t">${esc(f.text)}</span><span class="tv-f-w">${esc(f.where)}</span><time>${ago(f.at)}</time></li>`).join('')
       : `<li class="tv-quiet">${live.error ? esc(live.error) : 'Quiet for now. Visits show up here as they happen.'}</li>`;
-    if (ctx && ctx.state) { const ns = k('night-stats'); if (ns && live.today && ns.firstChild) { ns.querySelector('div:nth-child(1) dd').textContent = n(live.today.visitors); if (live.month) ns.querySelector('div:nth-child(2) dd').textContent = n(live.month.visitors); } }
+    if (ctx && ctx.state) { const ns = k('night-stats'); if (ns && live.today && ns.firstChild) { ns.querySelector('div:nth-child(1) dd').textContent = n(live.today.visitors); ns.querySelector('div:nth-child(2) dd').textContent = k('v30').textContent; } }
     k('night-l').textContent = `${live.active} on the site now${t ? ' · ' + n(t.visitors) + ' visitors today' : ''}`;
   }
   function paintData() {
     const { state, LABEL, FLOW, flowIdx, onBench, dated, daysFrom, isArchive, money } = ctx;
     const S = state.specimens;
-    const paidSince = (from) => S.filter((x) => !isArchive(x) && x.accepted_on && x.accepted_on >= from && Number(x.paid) > 0);
-    const sum = (a) => a.reduce((t, x) => t + Number(x.paid || 0), 0);
-    const p30 = paidSince(new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
-    const ytd = paidSince(new Date().getFullYear() + '-01-01');
+    const sum = (a) => a.reduce((t, x) => t + x.gross, 0);
+    const p30 = ctx.salesSince(ctx.isoDaysAgo(30));
+    const ytd = ctx.salesSince(new Date().getFullYear() + '-01-01');
+    const byCh = [...new Set(p30.map((x) => x.channel))].map((c) => `${ctx.CH_SHORT[c] || c} ${p30.filter((x) => x.channel === c).length}`).join(' · ');
     k('paid').textContent = p30.length;
-    k('paid-s').innerHTML = `${money(sum(p30))} collected<br><span class="tv-ytd">Year to date · ${ytd.length} order${ytd.length === 1 ? '' : 's'} · ${money(sum(ytd))}</span>`;
+    k('paid-s').innerHTML = `${money(sum(p30))}${byCh && p30.some((x) => x.channel !== 'site') ? ' · ' + esc(byCh) : ' collected'}<br><span class="tv-ytd">Year to date · ${ytd.length} sale${ytd.length === 1 ? '' : 's'} · ${money(sum(ytd))}</span>`;
     const nums = S.filter((x) => x.num).length;
     k('arch').textContent = nums ? `${nums} numbered specimen${nums === 1 ? '' : 's'}` : '';
 
@@ -368,11 +373,16 @@
     const nd = next ? daysFrom(next.due_on) : null;
     k('night-stats').innerHTML = [
       ['Visitors today', live.today ? n(live.today.visitors) : '—'],
-      ['Visitors · 30 days', live.month ? n(live.month.visitors) : '—'],
-      ['Paid · 30 days', `${p30.length} · ${money(sum(p30))}`],
+      ['Reach · 30 days', k('v30').textContent],
+      ['Sales · 30 days', `${p30.length} · ${money(sum(p30))}`],
       [next ? `Next due · ${nd < 0 ? -nd + ' days late' : nd === 0 ? 'today' : nd === 1 ? 'tomorrow' : 'in ' + nd + ' days'}` : 'Next due', next ? esc(next.device) : 'Nothing due']
     ].map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('');
     paintInbox();
+
+    /* a sale logged on any channel since the TV started → takeover */
+    const saleIds = (ctx.state.sales || []).map((x) => x.id);
+    if (salesSeen) { const fresh = (ctx.state.sales || []).find((x) => !salesSeen.has(x.id)); if (fresh) soldTakeover(fresh); }
+    salesSeen = new Set(saleIds);
 
     /* new paid order since the TV started → takeover */
     const paidNow = S.filter((x) => !isArchive(x) && Number(x.paid) > 0 && x.stage !== 'submitted');
@@ -422,10 +432,15 @@
     else window.open('/lab#pipeline', '_blank', 'noopener');
   }
 
-  function takeover(x) {
+  let salesSeen = null;
+  function soldTakeover(sale) {
+    const x = sale.specimen_id ? ctx.state.specimens.find((s) => s.id === sale.specimen_id) : null;
+    takeover({ device: x ? x.device : sale.item, customer_name: 'Sold on ' + (ctx.CH_SHORT[sale.channel] || sale.channel), paid: Number(sale.price || 0) + Number(sale.shipping_charged || 0) }, 'Sold');
+  }
+  function takeover(x, label) {
     const el = k('order');
     el.innerHTML = `<div class="tv-o-in"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br br_"></span>
-      <span class="tv-l">New commission · paid</span><b>${esc(x.device || 'New specimen')}<span class="dot">.</span></b>
+      <span class="tv-l">${label || 'New commission · paid'}</span><b>${esc(x.device || 'New specimen')}<span class="dot">.</span></b>
       <span class="tv-o-m">${esc([x.customer_name, x.size ? 'Size ' + x.size : '', ctx.money(x.paid || x.price)].filter(Boolean).join(' · '))}</span></div>`;
     el.hidden = false; board.flash = 1; burst(12, 'big'); chime();
     clearTimeout(takeover.t); takeover.t = setTimeout(() => { el.hidden = true; }, 45e3);

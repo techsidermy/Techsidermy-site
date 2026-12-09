@@ -217,3 +217,11 @@ html.tv-dark, html.tv-dark body { background: #0C0F12; }
 @keyframes t3d-ring { 0% { opacity: .7; transform: scale(.55); } 80%, 100% { opacity: 0; transform: scale(1.25); } }
 @keyframes t3d-beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.06); } 24% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tv.has-inbox .t3d-scene, .tv.has-inbox .t3d-ring { animation: none !important; } .tv.has-inbox .t3d-ring { opacity: .6; } }
+
+/* reach: one bar, a segment per source */
+.tv-src { display: grid; gap: .45em; }
+.tv-bar { display: flex; height: .45em; gap: 2px; }
+.tv-bar i, .tv-leg i { background: var(--ink); }
+.tv-bar i.s1, .tv-leg i.s1 { background: var(--ink-2); } .tv-bar i.s2, .tv-leg i.s2 { background: var(--ink-3); } .tv-bar i.s3, .tv-leg i.s3 { background: var(--line); outline: 1px solid var(--ink-3); outline-offset: -1px; }
+.tv-leg { display: flex; flex-wrap: wrap; gap: .3em 1em; font: 400 .78em/1.2 var(--f-mono); color: var(--ink-3); }
+.tv-leg span { display: inline-flex; align-items: center; gap: .4em; } .tv-leg i { display: inline-block; width: .6em; height: .6em; }

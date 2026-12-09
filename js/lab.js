@@ -38,7 +38,7 @@
   if (!DEMO && (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase)) { $('#setup').hidden = false; return; }
   const db = DEMO ? demoDb() : window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
-  const state = { specimens: [], inventory: [], parts: [], notes: [], messages: [], posts: [], tasks: [], inbox: [], contentMissing: false, settings: { overhead_monthly: 0, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }, loaded: false };
+  const state = { specimens: [], inventory: [], parts: [], notes: [], messages: [], posts: [], tasks: [], inbox: [], sales: [], listings: [], channelStats: [], channelsMissing: false, contentMissing: false, settings: { overhead_monthly: 0, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }, loaded: false };
 
   /* ---------- auth: username + password ---------- */
   if (DEMO) { document.body.classList.add('demo'); }
@@ -116,6 +116,14 @@
     // inbox (emails + form submissions) arrives with its own migration; the lab works without it
     const ib = await db.from('lab_inbox').select('*').eq('seen', false).order('created_at', { ascending: false }).limit(50);
     state.inbox = ib.error ? [] : (ib.data || []);
+    // selling channels (migration 20261209): optional until it's run
+    const [sl, ls, cs] = await Promise.all([
+      db.from('sales').select('*').order('sold_on', { ascending: false }),
+      db.from('listings').select('*'),
+      db.from('channel_stats').select('*').order('period_end', { ascending: false })
+    ]);
+    state.channelsMissing = !!(sl.error || ls.error || cs.error);
+    state.sales = sl.data || []; state.listings = ls.data || []; state.channelStats = cs.data || [];
     /* the content tables arrive with their own migration; until it's run, Week and Blog say so */
     const missing = (r) => r.error && /does not exist|schema cache|relation/i.test(r.error.message);
     state.contentMissing = missing(bp) || missing(lt);
@@ -236,10 +244,10 @@
     content:  [['board', 'Board'], ['schedule', '13 weeks']],
     pipeline: [['flow', 'Flow'], ['board', 'Board'], ['due', 'Due dates']],
     supplies: [['inventory', 'Inventory'], ['parts', 'Parts list']],
-    money:    [['books', 'Books'], ['archive', 'Archive pricing']]
+    money:    [['books', 'Books'], ['channels', 'Channels'], ['archive', 'Archive pricing']]
   };
   const ALIAS = { overview: 'today', week: 'calendar/week', blog: 'content/schedule', submissions: 'pipeline', bench: 'pipeline', due: 'pipeline/due',
-                  inventory: 'supplies/inventory', parts: 'supplies/parts', books: 'money/books', archive: 'money/archive' };
+                  inventory: 'supplies/inventory', parts: 'supplies/parts', books: 'money/books', archive: 'money/archive', channels: 'money/channels', sales: 'money/channels' };
   const owedTotal = () => unpaid().reduce((a, x) => a + owedOn(x), 0);
   const route = () => {
     let h = location.hash.replace('#', ''); h = ALIAS[h] || h;
@@ -312,6 +320,7 @@
   window.addEventListener('resize', () => placeInd());
   document.addEventListener('click', () => { const m = $('#new-menu'); if (m && !m.hidden) { m.hidden = true; $('#new-btn').setAttribute('aria-expanded', 'false'); } });
   const NEW = [
+    ['sale', 'Sale (any channel)', () => openSale()],
     ['task', 'Task', () => editTask(null)],
     ['file', 'Blog File', () => editPost(null, { publish_on: nextOpenWeek() })],
     ['sub', 'Commission (by hand)', () => edit(null, { stage: 'submitted', submitted_on: today() })],
@@ -331,7 +340,7 @@
     if (!state.loaded) return;
     if (TV && window.LabTV) {
       try {
-        window.LabTV.render({ state, DEMO, LABEL, FLOW, flowIdx, onBench, dated, daysFrom, isArchive, money, refresh, markInbox, unreadFor, unreadSpecimens,
+        window.LabTV.render({ state, DEMO, LABEL, FLOW, flowIdx, onBench, dated, daysFrom, isArchive, money, refresh, markInbox, unreadFor, unreadSpecimens, allSales, salesSince, isoDaysAgo, channelViews, CH_SHORT, VIEW_CH,
           exit: () => { const q = new URLSearchParams(location.search); q.delete('tv'); location.href = location.pathname + (q.toString() ? '?' + q.toString().replace(/=(&|$)/g, '$1') : '') + '#today'; } });
         return;
       } catch (e) { console.error(e); }
@@ -346,7 +355,7 @@
       content: () => sub === 'schedule' ? pageBlog() : pageBoard(),
       pipeline: () => sub === 'due' ? pageDue() : sub === 'board' ? pagePipeline() : pageFlow(),
       supplies: () => sub === 'parts' ? pageParts() : pageInventory(),
-      money: () => sub === 'archive' ? pageArchive() : pageBooks(),
+      money: () => sub === 'archive' ? pageArchive() : sub === 'channels' ? pageChannels() : pageBooks(),
       traffic: () => pageAnalytics()
     })[sec]();
     bindCommon();
@@ -419,11 +428,13 @@
     const chg = (a, z) => (!s ? '' : !z ? (a ? '<span class="pl-d up">new</span>' : '') : (() => { const p = Math.round(((a - z) / z) * 100); return `<span class="pl-d ${p > 0 ? 'up' : ''}">${p > 0 ? '+' : ''}${p}%</span>`; })());
     const ev = d ? Object.fromEntries((d.events || []).map((e) => [e.x, e.y])) : {};
     const conv = s && s.visitors ? `${Math.round((paid7.length / s.visitors) * 1000) / 10}%` : '—';
+    const cv = channelViews(7), cvT = VIEW_CH.reduce((a, k) => a + (cv[k] || 0), 0);
+    const S7 = salesSince(isoDaysAgo(7)), S7rev = S7.reduce((a, x) => a + x.gross, 0);
     const tiles = [
-      ['#traffic', 'Visitors · 7d', s ? s.visitors.toLocaleString() : (AN.error ? '—' : '…'), s ? chg(s.visitors, c.visitors) : ''],
+      ['#traffic', 'Reach · 7d', s ? (s.visitors + cvT).toLocaleString() : (AN.error ? '—' : '…'), s ? (cvT ? `<span class="pl-d">site ${s.visitors.toLocaleString()} · channels ${cvT.toLocaleString()}</span>` : chg(s.visitors, c.visitors)) : ''],
       ['#traffic', 'Reached payment', d ? String(ev['intake-pay-view'] || 0) : (AN.error ? '—' : '…'), d ? `<span class="pl-d">${ev['intake-start'] || 0} started</span>` : ''],
       ['#traffic', 'Visit → paid', s ? conv : (AN.error ? '—' : '…'), ''],
-      ['#pipeline', 'Paid orders · 7d', String(paid7.length), `<span class="pl-d">${money(rev7)}</span>`],
+      ['#money/channels', 'Sales · 7d', String(S7.length), `<span class="pl-d">${money(S7rev)}${S7.some((x) => x.channel !== 'site') ? ' · ' + [...new Set(S7.map((x) => CH_SHORT[x.channel]))].join(', ') : ''}</span>`],
       ['#money', 'Awaiting payment', money(b.outstanding), ''],
       ['#money', 'Received · all time', money(b.received), `<span class="pl-d">net ${money(b.net)}</span>`]
     ];
@@ -439,6 +450,7 @@
     state.inbox.forEach((m) => out.push({ type: 'intake', hot: true, inbox: m,
       title: m.kind === 'email' ? `Email from ${esc(m.sender_name || m.sender || 'someone')}` : `New submission · ${esc(m.subject || '')}`,
       sub: m.kind === 'email' ? `${esc(m.subject || '(no subject)')} · ${ago(m.created_at)}` : `${esc(m.sender_name || m.sender || '')} · ${ago(m.created_at)}` }));
+    delistTodo().forEach(({ l, x }) => out.push({ type: 'task', hot: true, delist: l, title: `Take down the ${CH_SHORT[l.channel]} listing`, sub: `${esc(pieceName(x))} sold${x.sold_on ? ' ' + ago(x.sold_on) : ''}: so it can’t sell twice` }));
     unreadSpecimens().forEach((x) => out.push({ type: 'intake', hot: true, title: `Reply to ${esc(x.customer_name || 'client')}`, sub: `${esc(x.device)} · ${plural(unreadFor(x.id).length, 'new message')}`, edit: x.id }));
     const Q = submissions();
     if (Q.length) out.push({ type: 'intake', title: unpaidLabel(Q), sub: `checkout not finished · oldest ${ago(Q[0].submitted_on || Q[0].created_at)}`, href: '#pipeline' });
@@ -454,8 +466,9 @@
     const box = it.step ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-step="${it.step.post.id}:${it.step.step}" aria-label="Mark ${esc(it.title)} done">`
       : it.task ? `<input type="checkbox" ${it.done ? 'checked' : ''} data-task="${it.task.id}" aria-label="Mark ${esc(it.title)} done">`
       : it.inbox ? `<input type="checkbox" data-inbox="${it.inbox.id}" aria-label="Mark ${esc(it.title)} handled">`
+      : it.delist ? `<input type="checkbox" data-delist="${it.delist.id}" aria-label="Mark ${esc(it.title)} done">`
       : '<span class="wk-pad"></span>';
-    const open = it.inbox ? (it.inbox.kind === 'email' ? `data-mail="${esc(it.inbox.sender || '')}"` : it.inbox.specimen_id ? `data-edit="${it.inbox.specimen_id}"` : 'data-href="#pipeline"') : it.step ? `data-post="${it.step.post.id}"` : it.task ? `data-task-edit="${it.task.id}"` : it.edit ? `data-edit="${it.edit}"` : it.href ? `data-href="${it.href}"` : '';
+    const open = it.delist ? (it.delist.url ? `data-url="${esc(it.delist.url)}"` : `data-edit="${it.delist.specimen_id}"`) : it.inbox ? (it.inbox.kind === 'email' ? `data-mail="${esc(it.inbox.sender || '')}"` : it.inbox.specimen_id ? `data-edit="${it.inbox.specimen_id}"` : 'data-href="#pipeline"') : it.step ? `data-post="${it.step.post.id}"` : it.task ? `data-task-edit="${it.task.id}"` : it.edit ? `data-edit="${it.edit}"` : it.href ? `data-href="${it.href}"` : '';
     const pub = it.step && it.step.step === 'publish' && !it.done ? `<button type="button" class="pub-btn" data-publish="${it.step.post.id}">Publish</button>` : '';
     return `<li class="wk-item t-${it.type}${it.done ? ' done' : ''}${it.hot ? ' hot' : ''}${it.step && it.step.current ? ' now' : ''}">${box}
       <button type="button" class="wk-open" ${open}><span class="wk-t">${it.title}</span><span class="wk-s">${it.sub}</span></button>${pub}</li>`;
@@ -465,6 +478,8 @@
     $$('#view [data-task-edit]').forEach((b) => b.addEventListener('click', () => editTask(b.dataset.taskEdit)));
     $$('#view [data-task]').forEach((c) => c.addEventListener('change', () => save('lab_tasks', c.dataset.task, { done: c.checked })));
     $$('#view [data-inbox]').forEach((c) => c.addEventListener('change', () => markInbox(c.dataset.inbox)));
+    $$('#view [data-delist]').forEach((c) => c.addEventListener('change', () => { const l = state.listings.find((q) => q.id === c.dataset.delist); if (l) setListing(l, { status: 'removed' }); }));
+    $$('#view [data-url]').forEach((b) => b.addEventListener('click', () => window.open(b.dataset.url, '_blank', 'noopener')));
     $$('#view [data-mail]').forEach((b) => b.addEventListener('click', () => window.open('https://mail.google.com/mail/u/?authuser=techsidermy@gmail.com#search/' + encodeURIComponent('from:' + b.dataset.mail), '_blank', 'noopener')));
     $$('#view [data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
     $$('#view [data-publish]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); publishPost(b.dataset.publish); }));
@@ -1278,6 +1293,7 @@
     AN.loading = false;
     if (route().sec === 'traffic') pageAnalytics();
     else if (route().sec === 'today' && days === 7) render();
+    else if (route().sec === 'money' && route().sub === 'channels') render();
   }
   function pageAnalytics() {
     const d = AN.data[AN.days];
@@ -1310,8 +1326,10 @@
     const steps = [['Opened Submit', submitViews], ['Started the form', ev['intake-start'] || 0], ['Reached payment', ev['intake-pay-view'] || 0], ['Paid', ev['intake-paid'] || 0]];
     // sales in the same window, from the specimens table (real money, not tracking)
     const since = new Date(d.startAt).toISOString().slice(0, 10);
-    const paidRows = state.specimens.filter((x) => !isArchive(x) && x.accepted_on && x.accepted_on >= since && Number(x.paid) > 0);
-    const revenue = paidRows.reduce((a, x) => a + Number(x.paid || 0), 0);
+    const paidRows = salesSince(since);
+    const revenue = paidRows.reduce((a, x) => a + x.gross, 0);
+    const cvw = channelViews(d.days), reachRows = [{ x: 'Website visitors', y: s.visitors || 0 }, ...VIEW_CH.filter((k) => cvw[k]).map((k) => ({ x: CH_SHORT[k] + ' views', y: cvw[k] }))];
+    const reachTot = reachRows.reduce((a, r) => a + r.y, 0);
     const unpaidNew = state.specimens.filter((x) => x.stage === 'submitted' && (x.submitted_on || '') >= since).length;
     $('#view').innerHTML = `
       ${head('Website', 'Analytics', right)}
@@ -1330,9 +1348,12 @@
           <ol class="an-funnel">${steps.map(([l, n], i) => `<li><span class="k">${l}</span><span class="n">${n.toLocaleString()}</span>${i ? `<span class="p">${pct(n, steps[i - 1][1])}%</span>` : '<span class="p"></span>'}<span class="bar" style="width:${pct(n, steps[0][1] || 1)}%"></span></li>`).join('')}</ol>
           <p class="sub">Each % is the share who made it from the step above.</p></section>
         <section class="an-card"><h2 class="label">Sales · same ${d.days} days</h2>
-          <dl class="an-sales"><div><dt>Paid commissions</dt><dd>${paidRows.length}</dd></div><div><dt>Revenue</dt><dd>${money(revenue, true)}</dd></div>
+          <dl class="an-sales"><div><dt>Sales, all channels</dt><dd>${paidRows.length}</dd></div><div><dt>Revenue</dt><dd>${money(revenue, true)}</dd></div>
             <div><dt>Avg. order</dt><dd>${paidRows.length ? money(revenue / paidRows.length, true) : '—'}</dd></div><div><dt>Started, not paid</dt><dd>${unpaidNew}</dd></div></dl>
-          <p class="sub">From your orders, so it matches Stripe. Visitors to paid: ${s.visitors ? (Math.round((paidRows.length / s.visitors) * 1000) / 10) : 0}%.</p></section>
+          <p class="sub">Commissions from Stripe plus sales logged on Channels. Reach to sale: ${reachTot ? (Math.round((paidRows.length / reachTot) * 1000) / 10) : 0}%.</p></section>
+        <section class="an-card"><h2 class="label">Reach · every source</h2><p class="an-reach"><b>${reachTot.toLocaleString()}</b> <span class="sub" style="display:inline">people reached in ${d.days} days</span></p>
+          <ol class="an-list">${reachRows.map((r) => `<li><span class="k">${esc(r.x)}</span><span class="n">${r.y.toLocaleString()}</span><span class="bar" style="width:${pct(r.y, reachTot)}%"></span></li>`).join('')}</ol>
+          <p class="sub">${reachRows.length > 1 ? 'Channel views come from Channels (logged weekly or synced).' : 'Log Etsy, eBay and Marketplace views on <a href="#money/channels">Channels</a> and they add in here.'}</p></section>
         ${list('Top pages', d.pages || [])}
         ${list('Where visitors come from', d.sources || [], (x) => esc(x || 'Direct'), 'No referring sites yet: visits so far are direct.')}
         ${list('Channels', d.channels || [], (x) => esc(chan[x] || x))}
@@ -1346,6 +1367,334 @@
   function bindAn() {
     $$('[data-days]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); AN.days = Number(a.dataset.days); pageAnalytics(); }));
     const r = $('#an-retry'); if (r) r.addEventListener('click', () => { delete AN.data[AN.days]; AN.error = ''; pageAnalytics(); });
+  }
+
+  /* ==========================================================================
+     SELLING CHANNELS (Money → Channels): sales from everywhere, where each piece
+     is listed, listing kits, and channel views so traffic totals show every source.
+     Tables: sales, listings, channel_stats (migration 20261209). Paid commissions stay
+     on specimens and count as Website sales; they're never copied into `sales`.
+     ========================================================================== */
+  const CH = [
+    // key, label, short, default fees: % of (price + shipping), fixed per order, minimum
+    ['site', 'Website', 'Website', { pct: 2.9, fixed: 0.30 }],
+    ['etsy', 'Etsy', 'Etsy', { pct: 9.5, fixed: 0.45 }],
+    ['ebay', 'eBay', 'eBay', { pct: 13.6, fixed: 0.40 }],
+    ['fb', 'Facebook Marketplace', 'Marketplace', { pct: 10, fixed: 0, min: 0.80 }],
+    ['in_person', 'In person', 'In person', { pct: 0, fixed: 0 }],
+    ['other', 'Other', 'Other', { pct: 0, fixed: 0 }]
+  ];
+  const CH_LABEL = { ...Object.fromEntries(CH.map((c) => [c[0], c[1]])), untagged: 'Not tagged' };
+  const CH_SHORT = { ...Object.fromEntries(CH.map((c) => [c[0], c[2]])), untagged: 'Not tagged' };
+  const FEE_NOTE = { site: 'Stripe card fee', etsy: '6.5% transaction + 3% + 25¢ processing + 20¢ listing', ebay: '13.6% final value + 40¢ per order (most categories)',
+                     fb: 'Shipped orders only; local pickup is free', in_person: 'Cash, Venmo: nothing taken', other: '' };
+  const LISTABLE = ['site', 'etsy', 'ebay', 'fb'];
+  const VIEW_CH = ['etsy', 'ebay', 'fb'];
+  const chan = { days: 30 };
+  function feeRule(ch) { const d = (CH.find((c) => c[0] === ch) || CH[5])[3]; const o = (state.settings.channel_fees || {})[ch] || {}; return { ...d, ...o }; }
+  function feeFor(ch, price, ship, local) {
+    if (local || !Number(price)) return 0;
+    const r = feeRule(ch); let f = (Number(price) + Number(ship || 0)) * Number(r.pct || 0) / 100 + Number(r.fixed || 0);
+    if (r.min && f < r.min) f = Number(r.min);
+    return Math.round(f * 100) / 100;
+  }
+  /* list price on a channel that keeps the same take-home as the website price */
+  function priceFor(ch, target, ship = 0) { const r = feeRule(ch); const p = (target + Number(r.fixed || 0) + ship * Number(r.pct || 0) / 100) / (1 - Number(r.pct || 0) / 100); return Math.ceil(p / 5) * 5; }
+  const pieceName = (x) => (x.num ? 'Nº ' + x.num + ' · ' : '') + x.device;
+  /* every sale in one shape: the sales table + paid commissions + archive pieces marked sold before channels existed */
+  function allSales() {
+    const out = state.sales.map((s) => { const x = s.specimen_id ? byId(s.specimen_id) : null;
+      return { id: s.id, row: s, channel: s.channel, date: s.sold_on, name: x ? pieceName(x) : (s.item || 'Sale'), specimen: x, kind: 'sale',
+        gross: Number(s.price || 0) + Number(s.shipping_charged || 0), fees: Number(s.fees || 0), shipCost: Number(s.ship_cost || 0) }; });
+    const linked = new Set(state.sales.map((s) => s.specimen_id).filter(Boolean));
+    state.specimens.forEach((x) => {
+      if (!isArchive(x) && Number(x.paid) > 0 && x.accepted_on) out.push({ id: 'c-' + x.id, channel: 'site', date: x.accepted_on, name: pieceName(x), note: 'Commission', specimen: x, kind: 'commission',
+        gross: Number(x.paid), fees: feeFor('site', Number(x.paid), 0), shipCost: Number(x.ship_cost || 0) });
+      if (isArchive(x) && x.sale_status === 'sold' && !linked.has(x.id) && x.sold_price != null) out.push({ id: 'a-' + x.id, channel: 'untagged', date: x.sold_on || '', name: pieceName(x), specimen: x, kind: 'piece',
+        gross: Number(x.sold_price) + Number(x.ship_charged || 0), fees: econ(x).fees, shipCost: Number(x.ship_cost || 0) });
+    });
+    out.forEach((s) => { s.net = s.gross - s.fees - s.shipCost; });
+    return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+  const isoDaysAgo = (n) => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() - n + 1); return d.toISOString().slice(0, 10); };
+  const salesSince = (from) => allSales().filter((s) => s.date && s.date >= from);
+  /* views logged for each channel, prorated into the last `days` days */
+  function channelViews(days) {
+    const end = Date.parse(today() + 'T23:59:59'), start = end - days * 864e5, by = {};
+    state.channelStats.forEach((r) => {
+      const a = Date.parse(r.period_start + 'T00:00:00'), b = Date.parse(r.period_end + 'T23:59:59');
+      const ov = Math.max(0, Math.min(b, end) - Math.max(a, start)); if (!ov) return;
+      by[r.channel] = (by[r.channel] || 0) + Math.round(Number(r.views || 0) * ov / Math.max(1, b - a));
+    });
+    return by;
+  }
+  const listingsFor = (id) => state.listings.filter((l) => l.specimen_id === id);
+  /* a piece sold on one channel but still live on another: take it down so it can't sell twice */
+  const delistTodo = () => state.listings.filter((l) => l.status === 'active' && l.channel !== 'site' && (byId(l.specimen_id) || {}).sale_status === 'sold')
+    .map((l) => ({ l, x: byId(l.specimen_id) }));
+  async function setListing(l, patch) {
+    const { data, error } = await db.from('listings').update(patch).eq('id', l.id).select().single();
+    if (fail(error)) return;
+    Object.assign(l, data || patch); render();
+  }
+
+  /* ---------- quick sale: two taps and a price ---------- */
+  let lastChannel = (() => { try { return localStorage.getItem('lab.channel') || 'etsy'; } catch (e) { return 'etsy'; } })();
+  function openSale(pre = {}) {
+    const s = pre.row || {}, editing = !!s.id;
+    let ch = s.channel || pre.channel || lastChannel, feeTouched = editing;
+    const pieces = archive().filter((x) => x.sale_status !== 'sold' || x.id === s.specimen_id || x.id === pre.specimen_id)
+      .sort((a, b) => (a.sale_status === 'available' ? 0 : 1) - (b.sale_status === 'available' ? 0 : 1) || String(a.num || '').localeCompare(String(b.num || '')));
+    const sel = s.specimen_id || pre.specimen_id || (s.id && !s.specimen_id ? '__other' : (pieces.find((x) => x.sale_status === 'available') || pieces[0] || {}).id || '__other');
+    const v = (n) => (n == null ? '' : n);
+    $('#drawer-title').textContent = editing ? 'Edit sale' : 'Log a sale';
+    saveLabel(editing ? 'Save' : 'Log sale');
+    $('#drawer-delete').hidden = !editing;
+    $('#drawer-fields').innerHTML = `
+      <div class="field full"><span class="label">Sold on</span><div class="ch-pick" role="radiogroup" aria-label="Channel">${CH.map(([k, , sh]) => `<button type="button" role="radio" data-ch="${k}" aria-checked="${k === ch}">${sh}</button>`).join('')}</div></div>
+      <label class="field full"><span class="label">Piece</span><select id="sl-piece">${pieces.map((x) => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(pieceName(x))}${x.sale_status === 'available' ? '' : ' · ' + esc(SALE_LABEL[x.sale_status] || '')}</option>`).join('')}<option value="__other" ${sel === '__other' ? 'selected' : ''}>Something else…</option></select></label>
+      <label class="field full" id="sl-item-wrap" ${sel === '__other' ? '' : 'hidden'}><span class="label">What sold</span><input id="sl-item" value="${esc(s.item || '')}" placeholder="Spare parts lot, print, sticker…"></label>
+      <label class="field"><span class="label">Sold for</span><input id="sl-price" type="number" step="0.01" inputmode="decimal" required value="${v(s.price ?? pre.price)}"></label>
+      <label class="field"><span class="label">Shipping they paid</span><input id="sl-ship" type="number" step="0.01" inputmode="decimal" value="${v(s.shipping_charged) || ''}" placeholder="0"></label>
+      <label class="field"><span class="label">Fees <span class="sl-auto" id="sl-auto-note">auto</span></span><input id="sl-fees" type="number" step="0.01" inputmode="decimal" value="${v(s.fees)}"></label>
+      <label class="field"><span class="label">Your shipping cost</span><input id="sl-shipcost" type="number" step="0.01" inputmode="decimal" value="${v(s.ship_cost) || ''}" placeholder="0"></label>
+      <label class="field check full" id="sl-local-wrap"><input type="checkbox" id="sl-local"><span>Picked up in person (no fee)</span></label>
+      <label class="field"><span class="label">Date</span><input id="sl-date" type="date" value="${s.sold_on || today()}"></label>
+      <label class="field"><span class="label">Order Nº <span class="sub" style="display:inline;margin:0">optional</span></span><input id="sl-ref" value="${esc(s.order_ref || '')}"></label>
+      <label class="field full"><span class="label">Buyer <span class="sub" style="display:inline;margin:0">optional</span></span><input id="sl-buyer" value="${esc(s.buyer || '')}"></label>
+      <div class="sl-sum full" id="sl-sum" aria-live="polite"></div>`;
+    const num = (id) => Number($(id).value || 0);
+    const draw = () => {
+      $$('[data-ch]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.ch === ch)));
+      $('#sl-local-wrap').hidden = ch !== 'fb';
+      const pid = $('#sl-piece').value; $('#sl-item-wrap').hidden = pid !== '__other';
+      const local = ch === 'fb' && $('#sl-local').checked;
+      if (!feeTouched) $('#sl-fees').value = feeFor(ch, num('#sl-price'), num('#sl-ship'), local) || '';
+      $('#sl-auto-note').textContent = feeTouched ? 'edited · tap for auto' : 'auto';
+      const gross = num('#sl-price') + num('#sl-ship'), net = gross - num('#sl-fees') - num('#sl-shipcost');
+      const x = pid !== '__other' ? byId(pid) : null; let profit = '';
+      if (x && num('#sl-price')) { const e = econ(x); const made = e.device + e.materials + e.labor + e.overhead; profit = `<span>Profit after the piece’s costs <b class="${net - made < 0 ? 'neg' : ''}">${money(net - made, true)}</b></span>`; }
+      const others = x ? listingsFor(x.id).filter((l) => l.status === 'active' && l.channel !== ch && l.channel !== 'site') : [];
+      const rule = feeRule(ch), ruleTxt = local ? 'picked up: no fee' : rule.pct || rule.fixed ? `${CH_SHORT[ch]}: ${rule.pct}%${rule.fixed ? ' + ' + money(rule.fixed, true) : ''}` : 'no fee';
+      $('#sl-sum').innerHTML = `<span class="sl-keep">You keep <b>${money(net, true)}</b></span><span>Fees ${money(num('#sl-fees'), true)} · ${esc(ruleTxt)}</span>${profit}${others.length ? `<span class="sl-warn">Still listed on ${others.map((l) => CH_SHORT[l.channel]).join(', ')}: you’ll get a reminder to take ${others.length > 1 ? 'them' : 'it'} down.</span>` : ''}`;
+    };
+    $('#sl-piece').addEventListener('change', () => { const x = byId($('#sl-piece').value); if (x && !$('#sl-price').value) { const l = listingsFor(x.id).find((q) => q.channel === ch && q.price); $('#sl-price').value = l ? l.price : (x.list_price || ''); } draw(); });
+    $$('[data-ch]').forEach((b) => b.addEventListener('click', () => { ch = b.dataset.ch; draw(); }));
+    ['#sl-price', '#sl-ship', '#sl-shipcost'].forEach((id) => $(id).addEventListener('input', draw));
+    $('#sl-local').addEventListener('change', draw);
+    $('#sl-fees').addEventListener('input', () => { feeTouched = true; draw(); });
+    $('#sl-auto-note').addEventListener('click', () => { feeTouched = false; draw(); });
+    if (!s.id && !$('#sl-price').value) { const x = byId(sel); if (x) $('#sl-price').value = x.list_price || ''; }
+    draw();
+    current = {
+      onSubmit: async () => {
+        const pid = $('#sl-piece').value, specimen_id = pid === '__other' ? null : pid;
+        const row = { channel: ch, specimen_id, item: specimen_id ? null : ($('#sl-item').value.trim() || 'Sale'), sold_on: $('#sl-date').value || today(),
+          price: num('#sl-price'), shipping_charged: num('#sl-ship'), fees: num('#sl-fees'), ship_cost: num('#sl-shipcost'),
+          buyer: $('#sl-buyer').value.trim() || null, order_ref: $('#sl-ref').value.trim() || null };
+        const { data, error } = await (editing ? db.from('sales').update(row).eq('id', s.id).select().single() : db.from('sales').insert(row).select().single());
+        if (fail(error)) return false;
+        const i = state.sales.findIndex((r) => r.id === data.id); if (i >= 0) state.sales[i] = data; else state.sales.unshift(data);
+        lastChannel = ch; try { localStorage.setItem('lab.channel', ch); } catch (e) { /* private mode */ }
+        let others = [];
+        if (specimen_id) {
+          const x = byId(specimen_id);
+          const patch = { sale_status: 'sold', sold_price: row.price, sold_on: row.sold_on, ship_charged: row.shipping_charged, ship_cost: row.ship_cost, buyer: row.buyer || x.buyer || null };
+          const r = await db.from('specimens').update(patch).eq('id', specimen_id).select().single();
+          if (!r.error && r.data) Object.assign(x, r.data);
+          const here = listingsFor(specimen_id).find((l) => l.channel === ch && l.status === 'active');
+          if (here) { await db.from('listings').update({ status: 'sold' }).eq('id', here.id); here.status = 'sold'; }
+          others = listingsFor(specimen_id).filter((l) => l.status === 'active' && l.channel !== 'site');
+          const siteL = listingsFor(specimen_id).find((l) => l.channel === 'site' && l.status === 'active');
+          if (siteL) { await db.from('listings').update({ status: 'sold' }).eq('id', siteL.id); siteL.status = 'sold'; }
+        }
+        const net = row.price + row.shipping_charged - row.fees - row.ship_cost;
+        toast(`${editing ? 'Sale updated' : 'Sale logged'} · you keep ${money(net, true)}${others.length ? ` · take it down on ${others.map((l) => CH_SHORT[l.channel]).join(', ')}` : ''}`);
+        return true;
+      },
+      onDelete: editing ? async () => {
+        const { error } = await db.from('sales').delete().eq('id', s.id);
+        if (fail(error)) return false;
+        state.sales = state.sales.filter((r) => r.id !== s.id);
+        if (s.specimen_id && !state.sales.some((r) => r.specimen_id === s.specimen_id)) {
+          const x = byId(s.specimen_id);
+          if (x && x.sale_status === 'sold') { const r = await db.from('specimens').update({ sale_status: 'available', sold_price: null, sold_on: null }).eq('id', x.id).select().single(); if (!r.error && r.data) Object.assign(x, r.data); }
+          for (const l of listingsFor(s.specimen_id).filter((q) => q.status === 'sold')) { await db.from('listings').update({ status: 'active' }).eq('id', l.id); l.status = 'active'; }
+        }
+        toast('Sale removed.'); return true;
+      } : null
+    };
+    dr.classList.add('open'); dr.setAttribute('aria-hidden', 'false');
+    setTimeout(() => $('#sl-price').focus(), 60);
+  }
+
+  /* ---------- listing kit: copy-ready titles, descriptions, tags and pricing per channel ---------- */
+  const clip = (t, n) => { t = String(t).replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const c = t.slice(0, n + 1); const sp = c.lastIndexOf(' '); return (sp > n * 0.6 ? c.slice(0, sp) : t.slice(0, n)).replace(/[\s·,–-]+$/, ''); };
+  const LIMIT = { etsy: 140, ebay: 80, fb: 100, site: 120 };
+  function kitFor(x, ch) {
+    const words = (t) => new Set(String(t || '').toLowerCase().match(/[a-z0-9]{3,}/g) || []);
+    const mine = words(x.device);
+    const cand = (window.SPECIMENS || []).find((p) => p.num && p.num === x.num);
+    const pub = cand && [...words(cand.name + ' ' + cand.device)].some((w) => mine.has(w)) ? cand : {};   // only when it's really the same piece
+    const name = pub.name || x.device, device = pub.device || x.device, year = pub.issued || x.device_year || '';
+    const size = pub.size || '11 × 14 in · white wood', ed = pub.edition || x.edition || '1 of 1', parts = pub.parts || [];
+    const sz = (size.split('·')[0] || '').replace(/\s*in\b/, '').replace(/\s*×\s*/, 'x').trim() + ' in';
+    const n = x.num ? `Specimen Nº ${x.num}` : 'Techsidermy specimen';
+    const [dims, mat] = size.split('·').map((t) => t.trim());
+    const box = `${mat || 'white wood'} shadowbox (${dims})`;
+    const same = device.toLowerCase().replace(/[^a-z0-9]/g, '') === String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const devTxt = same ? '' : device;
+    const link = `https://techsidermy.store/${x.num ? 'specimen-' + x.num : 'archive'}?utm_source=${ch === 'fb' ? 'facebook' : ch}&utm_medium=listing&utm_campaign=${x.num || 'archive'}`;
+    const title = {
+      etsy: `${name} Framed Teardown Art · ${devTxt ? devTxt + ' ' : ''}Deconstructed in a ${sz} Shadowbox · ${n} · ${ed}`,
+      ebay: `Framed ${name} Teardown Shadowbox Art ${sz.replace(' in', '')}${devTxt ? ' Deconstructed ' + devTxt : ' Deconstructed'} ${year}`,
+      fb: `${name}: framed teardown art (${sz} shadowbox)`,
+      site: `${name} · ${n}`
+    }[ch];
+    const body = [
+      `${name}. ${n}, ${ed}.`, '',
+      pub.summary || `A ${device} taken apart by hand and mounted component by component in a ${box}.`, '',
+      'What you get',
+      `· The complete ${device}${year ? ` (${year})` : ''}, dissected and mounted at 1:1`,
+      `· ${parts.length ? parts.length + ' components' : 'Every major component'}, set over a printed blueprint plate`,
+      `· ${box[0].toUpperCase() + box.slice(1)}, ready to hang`,
+      `· Numbered and signed: ${n}, ${ed}`,
+      ...(parts.length ? ['', 'Components: ' + parts.join(', ') + '.'] : []),
+      '', 'Returns accepted within 7 days of delivery; buyer pays return shipping.',
+      ...(ch === 'fb' ? ['', 'More photos and the full story: ' + link] : []),
+      '', 'Made in Arizona by Techsidermy · Specimens of obsolete technology.'
+    ].join('\n');
+    const raw = [name, 'teardown art', 'framed electronics', 'shadowbox art', 'tech wall art', 'deconstructed art', 'exploded view art', 'retro tech gift', 'geek decor',
+      'vintage electronics', 'circuit board art', 'office wall art', 'engineer gift', 'gamer gift', 'nostalgia gift'];
+    const tags = [...new Set(raw.map((t) => String(t).toLowerCase().replace(/[^a-z0-9 ]/g, '').trim()).filter((t) => t && t.length <= 20))].slice(0, 13);
+    return { title: clip(title, LIMIT[ch] || 120), body, tags, link, images: (pub.images || []).map((i) => i.src) };
+  }
+  function openListing(x, ch) {
+    const l = listingsFor(x.id).find((q) => q.channel === ch);
+    const k = kitFor(x, ch);
+    const sitePrice = Number(x.list_price || 0), keep = sitePrice ? sitePrice - feeFor('site', sitePrice, 0) : 0;
+    const suggest = ch === 'site' ? sitePrice : (keep ? priceFor(ch, keep) : '');
+    $('#drawer-title').textContent = `${l && l.status === 'active' ? 'Listed on' : 'List on'} ${CH_LABEL[ch]} · ${x.num ? 'Nº ' + x.num : x.device}`;
+    $('#drawer-delete').hidden = true;
+    const copy = (id, label, val, extra = '') => `<div class="kit-row full"><div class="kit-h"><span class="label">${label}</span>${extra}<button type="button" class="lab-link kit-copy" data-copy="${id}">Copy</button></div>
+      <textarea id="${id}" rows="${val.split('\n').length > 2 ? 9 : 2}" readonly>${esc(val)}</textarea></div>`;
+    $('#drawer-fields').innerHTML = `
+      ${ch !== 'site' ? `<div class="kit-price full"><span class="label">Price</span>
+        ${keep ? `<p>Your site price ${money(sitePrice, true)} keeps you <b>${money(keep, true)}</b>. To keep the same on ${CH_SHORT[ch]}, list at <b>${money(suggest, true)}</b> <span class="sub" style="display:inline;margin:0">(fees about ${money(feeFor(ch, suggest, 0), true)})</span>.</p>` : '<p class="sub">Set a list price on the piece first and this suggests a matching price for each channel.</p>'}</div>` : ''}
+      ${copy('kit-title', 'Title', k.title, `<span class="kit-n">${k.title.length}/${LIMIT[ch] || 120}</span>`)}
+      ${copy('kit-body', 'Description', k.body)}
+      ${ch === 'etsy' ? copy('kit-tags', 'Tags (13)', k.tags.join(', ')) : ''}
+      ${ch === 'fb' ? copy('kit-link', 'Tracked link (shows as Facebook in Analytics)', k.link) : ''}
+      ${['etsy', 'ebay'].includes(ch) ? `<p class="sub full">${CH_SHORT[ch]} doesn’t allow links that send buyers off its site, so this one is tracked by its own views. Log them on Channels, or they’ll sync once the shop is connected.</p>` : ''}
+      ${k.images.length ? `<div class="kit-row full"><span class="label">Photos</span><div class="kit-imgs">${k.images.map((s) => `<a href="${esc(s)}" target="_blank" rel="noopener" download><img src="${esc(s)}" alt=""></a>`).join('')}</div><span class="sub">Tap a photo to open it full size and save it.</span></div>` : ''}
+      <label class="field"><span class="label">Listed at</span><input id="ls-price" type="number" step="0.01" inputmode="decimal" value="${esc(l ? l.price ?? '' : suggest)}"></label>
+      <label class="field"><span class="label">Listing link</span><input id="ls-url" type="url" placeholder="Paste once it’s live" value="${esc(l ? l.url || '' : '')}"></label>
+      ${l && l.status === 'active' ? `<div class="kit-acts full"><button type="button" class="btn btn--sm btn--ghost" id="ls-sold">Sold here →</button><button type="button" class="lab-link" id="ls-down">Taken down</button></div>` : ''}`;
+    saveLabel(l && l.status === 'active' ? 'Save' : 'Mark as listed');
+    $$('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      const t = $('#' + b.dataset.copy); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); }
+      b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+    }));
+    current = {
+      onSubmit: async () => {
+        const row = { specimen_id: x.id, channel: ch, price: $('#ls-price').value === '' ? null : Number($('#ls-price').value), url: $('#ls-url').value.trim() || null, status: 'active' };
+        const { data, error } = l ? await db.from('listings').update(row).eq('id', l.id).select().single()
+                                  : await db.from('listings').upsert({ ...row, listed_on: today() }, { onConflict: 'specimen_id,channel' }).select().single();
+        if (fail(error)) return false;
+        const i = state.listings.findIndex((q) => q.id === data.id); if (i >= 0) state.listings[i] = data; else state.listings.push(data);
+        if (x.sale_status === 'not_listed') { const r = await db.from('specimens').update({ sale_status: 'available', listed_on: x.listed_on || today() }).eq('id', x.id).select().single(); if (!r.error && r.data) Object.assign(x, r.data); }
+        toast(l ? 'Listing saved.' : `Marked as listed on ${CH_SHORT[ch]}.`); return true;
+      }
+    };
+    const sold = $('#ls-sold'); if (sold) sold.addEventListener('click', () => openSale({ specimen_id: x.id, channel: ch, price: l.price }));
+    const down = $('#ls-down'); if (down) down.addEventListener('click', async () => { await setListing(l, { status: 'removed' }); close(); });
+    dr.classList.add('open'); dr.setAttribute('aria-hidden', 'false');
+  }
+
+  /* ---------- the page ---------- */
+  function pageChannels() {
+    const days = chan.days, from = days === 365 ? new Date().getFullYear() + '-01-01' : isoDaysAgo(days);
+    const S = salesSince(from), V = channelViews(days === 365 ? Math.ceil((Date.now() - Date.parse(from)) / 864e5) : days);
+    const site = AN.data[days] && AN.data[days].stats; if (!site && [7, 30, 90].includes(days) && !AN.loading && !AN.error) setTimeout(() => loadAnalytics(days), 0);
+    const sum = (arr, k) => arr.reduce((a, s) => a + s[k], 0);
+    const gross = sum(S, 'gross'), fees = sum(S, 'fees'), net = sum(S, 'net');
+    const keys = [...CH.map((c) => c[0]), ...(S.some((s) => s.channel === 'untagged') ? ['untagged'] : [])];
+    const views = (k) => (k === 'site' ? (site ? site.visitors : null) : (V[k] ?? null));
+    const totalViews = (site ? site.visitors : 0) + VIEW_CH.reduce((a, k) => a + (V[k] || 0), 0);
+    const cards = keys.map((k) => {
+      const s = S.filter((x) => x.channel === k), vw = views(k), act = state.listings.filter((l) => l.channel === k && l.status === 'active').length;
+      if (!s.length && !act && !vw && !LISTABLE.includes(k)) return '';
+      return `<section class="ch-card"><div class="ch-card-h"><h2>${esc(CH_LABEL[k])}</h2>${act ? `<span class="tag">${act} listed</span>` : ''}</div>
+        <dl><div><dt>Sales</dt><dd>${s.length}</dd></div><div><dt>Revenue</dt><dd>${money(sum(s, 'gross'))}</dd></div>
+        <div><dt>Fees</dt><dd>${money(sum(s, 'fees'))}</dd></div><div><dt>You kept</dt><dd>${money(sum(s, 'net'))}</dd></div>
+        <div><dt>${k === 'site' ? 'Visitors' : 'Views'}</dt><dd>${vw == null ? '—' : vw.toLocaleString()}</dd></div><div><dt>Views → sale</dt><dd>${vw ? (Math.round((s.length / vw) * 1000) / 10) + '%' : '—'}</dd></div></dl></section>`;
+    }).join('');
+    const avail = archive().filter((x) => ['available', 'reserved', 'not_listed'].includes(x.sale_status));
+    const lastLog = (k) => state.channelStats.filter((r) => r.channel === k).sort((a, b) => b.period_end.localeCompare(a.period_end))[0];
+    const segs = [[30, '30 days'], [90, '90 days'], [365, 'This year']].map(([n, l]) => `<a href="#money/channels" data-cdays="${n}" role="tab" aria-selected="${n === days}">${l}</a>`).join('');
+    $('#view').innerHTML = `
+      ${head('Selling', 'Channels', `<div class="an-head"><div class="seg" role="tablist">${segs}</div><button class="btn btn--sm" type="button" id="ch-sale">+ Log a sale</button></div>`)}
+      ${state.channelsMissing ? '<p class="lab-error" style="display:block">Run the channels migration in Supabase (supabase/migrations/20261209000000_channels.sql) to start logging sales and listings.</p>' : ''}
+      <dl class="books an-kpis">
+        <div><dt class="label">Sales</dt><dd>${S.length}</dd></div>
+        <div><dt class="label">Revenue</dt><dd>${money(gross, true)}</dd></div>
+        <div><dt class="label">Fees</dt><dd>${money(fees, true)}</dd></div>
+        <div><dt class="label">You kept</dt><dd>${money(net, true)}</dd></div>
+      </dl>
+      <p class="sub an-note">Every channel together: commissions and shop sales on the website, plus anything logged from Etsy, eBay, Marketplace or in person. Reach this period: <b>${totalViews.toLocaleString()}</b> (website visitors + channel views).</p>
+      <div class="ch-grid">${cards}</div>
+
+      <section class="an-card ch-views"><div class="an-chart-head"><h2 class="label">Log channel views</h2><span class="sub" style="margin:0">Weekly is plenty. Etsy and eBay fill this in by themselves once connected.</span></div>
+        <form id="views-form" class="views-form">${VIEW_CH.map((k) => { const ll = lastLog(k); return `<div class="vf-row"><b>${CH_SHORT[k]}</b>
+          <label><span class="sub">Views, last 7 days</span><input type="number" min="0" inputmode="numeric" class="vf-in" data-views="${k}" placeholder="0"></label>
+          <label><span class="sub">${k === 'ebay' ? 'Watchers' : k === 'fb' ? 'Saves' : 'Favorites'}</span><input type="number" min="0" inputmode="numeric" class="vf-in" data-favs="${k}" placeholder="0"></label>
+          <span class="sub vf-last">${ll ? `Last: ${fmtDate(ll.period_end)} · ${Number(ll.views).toLocaleString()} views` : 'Nothing logged yet'}</span></div>`; }).join('')}
+          <button class="btn btn--sm" type="submit">Save views</button></form></section>
+
+      <section class="due-group"><h2 class="label">Where pieces are listed</h2>
+        ${avail.length ? `<div class="table-wrap"><table class="ledger ch-list"><thead><tr><th>Piece</th><th class="r">Site price</th>${LISTABLE.map((k) => `<th>${CH_SHORT[k]}</th>`).join('')}</tr></thead>
+          <tbody>${avail.map((x) => `<tr><td><b>${esc(pieceName(x))}</b><span class="sub">${esc(SALE_LABEL[x.sale_status])}</span></td><td class="r">${x.list_price ? money(x.list_price, true) : '—'}</td>
+            ${LISTABLE.map((k) => { const l = listingsFor(x.id).find((q) => q.channel === k); const on = l && l.status === 'active';
+              return `<td><button type="button" class="ch-chip ${on ? 'on' : ''}" data-list="${x.id}" data-lch="${k}">${on ? (l.price ? money(l.price) : 'Listed') : l && l.status === 'removed' ? 'Relist' : 'List it'}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`
+          : '<p class="empty">No pieces for sale yet. Add archive pieces under Money → Archive pricing.</p>'}
+        <p class="sub">“List it” opens a listing kit: a title, description and tags written for that channel, a price that keeps the same take-home after its fees, and the photos.</p></section>
+
+      <section class="due-group"><h2 class="label">Sales</h2>
+        ${S.length ? `<div class="table-wrap"><table class="ledger ch-sales"><thead><tr><th>Date</th><th>What</th><th>Channel</th><th class="r">Sold for</th><th class="r">Fees</th><th class="r">You kept</th></tr></thead>
+          <tbody>${S.map((s) => `<tr data-sale="${s.id}"><td>${s.date ? fmtDate(s.date) : '—'}</td><td><b>${esc(s.name)}</b>${s.note ? `<span class="sub">${esc(s.note)}</span>` : ''}</td>
+            <td><span class="tag ch-${s.channel}">${esc(CH_SHORT[s.channel])}</span></td><td class="r">${money(s.gross, true)}</td><td class="r">${money(s.fees, true)}</td><td class="r">${money(s.net, true)}</td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="empty">No sales in this period yet. Tap “+ Log a sale” the moment something sells anywhere.</p>'}</section>
+
+      <details class="drawer-sec cost-settings"><summary><span class="label">Channel fees</span><span class="sec-note">Used to fill in fees automatically and to suggest prices. Check them against each site now and then.</span></summary>
+        <form class="sec-body settings-form" id="fees-form"><div class="fields">${CH.filter((c) => c[0] !== 'other').map(([k, l]) => { const r = feeRule(k); return `<div class="field"><span class="label">${l}</span>
+          <div class="fee-pair"><input type="number" step="0.01" inputmode="decimal" data-fpct="${k}" value="${r.pct}" aria-label="${l} percent"><span>% +</span><input type="number" step="0.01" inputmode="decimal" data-ffix="${k}" value="${r.fixed}" aria-label="${l} per order"><span>per order</span></div>
+          <span class="sub">${esc(FEE_NOTE[k] || '')}</span></div>`; }).join('')}</div><button class="btn btn--sm" type="submit">Save fees</button></form></details>`;
+
+    $('#ch-sale').addEventListener('click', () => openSale());
+    $$('[data-cdays]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); chan.days = Number(a.dataset.cdays); pageChannels(); bindCommon(); }));
+    $$('[data-list]').forEach((b) => b.addEventListener('click', () => openListing(byId(b.dataset.list), b.dataset.lch)));
+    $$('[data-sale]').forEach((tr) => tr.addEventListener('click', () => {
+      const s = allSales().find((q) => q.id === tr.dataset.sale); if (!s) return;
+      if (s.kind === 'sale') openSale({ row: s.row });
+      else if (s.kind === 'commission') edit(s.specimen.id);
+      else openSale({ specimen_id: s.specimen.id, price: s.specimen.sold_price });   // tag an old sale with its channel
+    }));
+    $('#views-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rows = VIEW_CH.map((k) => ({ channel: k, views: Number($(`[data-views="${k}"]`).value || 0), favorites: Number($(`[data-favs="${k}"]`).value || 0) }))
+        .filter((r) => r.views || r.favorites).map((r) => ({ ...r, period_start: isoDaysAgo(7), period_end: today() }));
+      if (!rows.length) return toast('Enter at least one number.');
+      const { data, error } = await db.from('channel_stats').insert(rows).select();
+      if (fail(error)) return;
+      state.channelStats.push(...(Array.isArray(data) ? data : [data])); toast('Views saved.'); render();
+    });
+    $('#fees-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cf = {}; CH.forEach(([k]) => { const p = $(`[data-fpct="${k}"]`), f = $(`[data-ffix="${k}"]`); if (p) cf[k] = { ...feeRule(k), pct: Number(p.value || 0), fixed: Number(f.value || 0) }; });
+      const { data, error } = await db.from('lab_settings').update({ channel_fees: cf }).eq('id', 1).select().single();
+      if (fail(error)) return;
+      state.settings = data || { ...state.settings, channel_fees: cf }; toast('Fees saved.'); render();
+    });
   }
 
   /* ---------- PARTS ---------- */
@@ -1467,7 +1816,7 @@
     const x = byId(id) || { kind: 'commission', paid: 0, costs: 0, ...defaults };
     const title = id ? (x.num ? 'Nº ' + x.num + ' · ' : '') + x.device : (isArchive(x) ? 'Add a piece' : 'Log a submission');
     drawer(title, isArchive(x) ? ARCH_FIELDS : SPEC_FIELDS, x, 'specimens', id);
-    if (isArchive(x)) mountBreakdown(x);
+    if (isArchive(x)) { mountBreakdown(x); if (id) mountListings(x); }
     else if (id && x.customer_email) mountThread(x);
     if (id && !isArchive(x)) {
       const wrap = document.createElement('div'); wrap.className = 'full';
@@ -1504,6 +1853,15 @@
         nav();
       });
     }
+  }
+  function mountListings(x) {
+    const box = document.createElement('div'); box.className = 'full drw-list';
+    box.innerHTML = `<div class="drw-list-h"><span class="label">Where it’s listed</span><button type="button" class="lab-link" data-dsale>Log a sale</button></div>
+      <div class="drw-chips">${LISTABLE.map((k) => { const l = listingsFor(x.id).find((q) => q.channel === k); const on = l && l.status === 'active';
+        return `<button type="button" class="ch-chip ${on ? 'on' : ''}" data-dlist="${k}">${CH_SHORT[k]}${on ? ' ✓' : l && l.status === 'sold' ? ' · sold' : ''}</button>`; }).join('')}</div>`;
+    $('#drawer-fields').prepend(box);
+    $$('[data-dlist]', box).forEach((b) => b.addEventListener('click', () => openListing(x, b.dataset.dlist)));
+    $('[data-dsale]', box).addEventListener('click', () => openSale({ specimen_id: x.id }));
   }
   function mountBreakdown(rec) {
     const box = document.createElement('div');
@@ -1591,8 +1949,10 @@
 
   const dr = $('#drawer');
   let current = null;
+  const saveLabel = (t) => { const b = $('#drawer-form .drawer-actions button[type="submit"]'); if (b) b.textContent = t; };
   function drawer(title, fields, rec, table, id) {
     current = { table, id, fields };
+    saveLabel('Save');
     $('#drawer-title').textContent = title;
     $('#drawer-delete').hidden = !id;
     $('#drawer-fields').innerHTML = fields.map(([k, label, type, o = {}]) => {
@@ -1609,10 +1969,17 @@
   $('[data-close]', dr).addEventListener('click', close);
   dr.addEventListener('click', (e) => { if (e.target === dr) close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });
+  // "S" anywhere in the lab (not while typing) opens Log a sale
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 's' || e.metaKey || e.ctrlKey || e.altKey || current || TV || !state.loaded) return;
+    if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault(); openSale();
+  });
 
   $('#drawer-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!e.target.reportValidity()) return;
+    if (current && current.onSubmit) { if (await current.onSubmit()) close(); return; }
     const patch = {};
     current.fields.forEach(([k, , type]) => {
       const el = $('#f-' + k);
@@ -1625,6 +1992,7 @@
     if (await save(current.table, current.id, patch)) close();
   });
   twoTap($('#drawer-delete'), 'Tap again to delete', async () => {
+    if (current && current.onDelete) { if (await current.onDelete()) close(); return; }
     const { table, id } = current;
     const { error } = await db.from(table).delete().eq('id', id);
     if (fail(error)) return;
@@ -1670,6 +2038,9 @@
       parts: [['Teardown','Precision driver + bits',10,true],['Teardown','Spudgers + pry tools',20,false],['Teardown','Anti-static mat + wrist strap',30,false],['Plate','Plate print on 2mm styrene',50,false],['Mounting','Acrylic rod, 3mm',80,true],['Frame','11×14 shadowbox, 2.5" usable depth',140,false]].map(([section,item,sort,bought]) => ({ id: id(), section, item, sort, bought, per_piece: false })), lab_notes: [{ id: id(), kind: 'note', body: 'Ask a gallery about a spring wall.', done: false, created_at: add(-1) }],
       lab_settings: [{ id: 1, overhead_monthly: 120, pieces_per_month: 4, labor_rate: 0, fee_pct: 2.9, fee_fixed: 0.3 }],
       specimen_messages: [{ id: 'demo-m1', specimen_id: 'demo-1', author: 'client', body: 'Any chance the plate can say “Atomic Purple, 1999”?', seen: false, created_at: new Date(Date.now() - 12 * 60e3).toISOString() }],
+      sales: [{ id: 'demo-s1', specimen_id: null, item: 'Spare Game Boy shell (parts)', channel: 'ebay', sold_on: add(-6), price: 18, shipping_charged: 6, fees: 3.66, ship_cost: 5.2, created_at: add(-6) }],
+      listings: [{ id: 'demo-l1', specimen_id: 'demo-3', channel: 'etsy', price: 295, status: 'active', listed_on: add(-5), url: 'https://www.etsy.com/' }],
+      channel_stats: [{ id: 'demo-cs1', channel: 'etsy', period_start: add(-9), period_end: add(-3), views: 214, favorites: 9 }, { id: 'demo-cs2', channel: 'ebay', period_start: add(-9), period_end: add(-3), views: 96, favorites: 4 }, { id: 'demo-cs3', channel: 'fb', period_start: add(-9), period_end: add(-3), views: 61, favorites: 3 }],
       lab_inbox: [{ id: id(), kind: 'email', sender: 'jules@example.com', sender_name: 'Jules P.', subject: 'Could you frame a Palm Pilot?', preview: 'Hi! I have my dad’s old Palm V and wondered if…', seen: false, created_at: new Date(Date.now() - 40 * 60e3).toISOString() }],
       blog_posts: lineup.map(([title, device, status, keywords], i) => ({ id: id(), file_no: i + 1, title, device, status, keywords, publish_on: wk(i), slug: 'last-seen-' + device.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''), archive_num: i === 2 ? '0005' : null })),
       lab_tasks: [
@@ -1684,10 +2055,13 @@
       const q = { _rows: rows, _filters: [], _single: false, _op: 'select', _patch: null,
         select() { return q; }, order() { return q; }, limit() { return q; }, in(k, v) { q._filters.push((r) => v.includes(r[k])); return q; },
         eq(k, v) { q._filters.push((r) => r[k] === v); return q; }, single() { q._single = true; return q; },
-        insert(p) { q._op = 'insert'; q._patch = p; return q; }, update(p) { q._op = 'update'; q._patch = p; return q; }, delete() { q._op = 'delete'; return q; },
+        insert(p) { q._op = 'insert'; q._patch = p; return q; }, upsert(p) { q._op = 'upsert'; q._patch = p; return q; }, limit() { return q; }, update(p) { q._op = 'update'; q._patch = p; return q; }, delete() { q._op = 'delete'; return q; },
         then(res, rej) {
           let out;
-          if (q._op === 'insert') { const r = { id: id(), created_at: new Date().toISOString(), ...q._patch }; rows.unshift(r); out = r; }
+          if (q._op === 'insert' && Array.isArray(q._patch)) { out = q._patch.map((p) => { const r = { id: id(), created_at: new Date().toISOString(), ...p }; rows.unshift(r); return r; }); }
+          else if (q._op === 'insert') { const r = { id: id(), created_at: new Date().toISOString(), ...q._patch }; rows.unshift(r); out = r; }
+          else if (q._op === 'upsert') { const hit = rows.find((r) => (q._patch.id != null && r.id === q._patch.id) || (q._patch.specimen_id && r.specimen_id === q._patch.specimen_id && r.channel === q._patch.channel));
+            if (hit) { Object.assign(hit, q._patch); out = { ...hit }; } else { const r = { id: id(), created_at: new Date().toISOString(), ...q._patch }; rows.unshift(r); out = r; } }
           else {
             const hit = rows.filter((r) => q._filters.every((f) => f(r)));
             if (q._op === 'update') hit.forEach((r) => Object.assign(r, q._patch));
