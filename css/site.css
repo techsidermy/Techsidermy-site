@@ -1696,3 +1696,39 @@ input[type=text], input[type=email], input[type=tel], input[type=number], input[
 .site-head .wrap > .wordmark { margin-right: auto; }
 .pp-eta b, .co-eta b { white-space: nowrap; }
 .cart-btn { flex: none; align-self: center; }
+
+/* ==========================================================================
+   ROUNDED INSPECTION BRACKETS: every corner bracket curves to match the
+   rounded box it frames (offset brackets get radius + offset).
+   ========================================================================== */
+.br.tl { border-top-left-radius: var(--br-r, 6px); }
+.br.tr { border-top-right-radius: var(--br-r, 6px); }
+.br.bl { border-bottom-left-radius: var(--br-r, 6px); }
+.br.bnr, .br.br_ { border-bottom-right-radius: var(--br-r, 6px); }
+.brackets > .br { --br-r: var(--r); }
+.pp-stage .br { --br-r: 5px; }
+.co-thumb .br { --br-r: 11px; }
+.pp-buy::before, .pp-buy::after { width: 24px; height: 24px; }
+.pp-buy::before { border-top-left-radius: calc(var(--r) + 6px); }
+.pp-buy::after { border-bottom-right-radius: calc(var(--r) + 6px); }
+
+/* not for sale yet: the same buy card, greyed, with the release sign-up inside */
+.pp-buy--soon { background: #FAFBFB; }
+.pp-buy--soon .pb-tag i { background: var(--ink-3); }
+.pp-buy--soon .price-lg { color: var(--ink-3); }
+.pp-buy--soon .pp-price .price-lg { font-size: 42px; }
+.pp-buy--soon .pp-ship, .pp-buy--soon .pp-one { color: var(--ink-3); }
+.pp-buy--soon .pp-acts { padding-bottom: 20px; }
+.pp-buy--soon .pp-acts .btn, .pp-buy--soon .pp-cart-btn { cursor: not-allowed; background: #E6EAED; color: var(--ink-3); border: 1px solid #DDE2E6; box-shadow: none; animation: none; }
+.pp-buy--soon .pp-acts .btn::before { background: #C3CAD0; }
+.pb-notify { padding: 0 28px 22px; }
+.pb-notify .notify { display: grid; gap: 10px; margin: 0; }
+.pb-notify .notify .label { color: var(--ink-2); }
+.pb-notify .notify input[type=email] { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 0 12px; height: 44px; font-size: 14px; }
+.pb-notify .notify .btn { height: 44px; }
+.pp-buy--soon .pb-foot a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 620px) { .pb-notify { padding: 0 20px 18px; } .pp-buy--soon .pp-price .price-lg { font-size: 36px; } }
+.pb-notify .notify-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.pb-notify .notify input[type=email] { width: 100%; min-width: 0; }
+.pb-notify .notify .btn { width: auto; padding: 0 18px; font-size: 11.5px; }
+.pp-buy--soon .pb-foot .pp-trust { padding-left: 0; }

@@ -188,6 +188,17 @@ for (const s of specimens) {
           <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">Reservations open</span></div>
           <a class="btn" href="${esc(s.checkout || 'mailto:techsidermy@gmail.com?subject=' + encodeURIComponent('Reserve Specimen Nº ' + s.num))}"${s.checkout ? ' target="_blank" rel="noopener"' : ''}>Reserve Nº ${s.num}</a>
           <p class="pp-trust">One of one · ships framed, insured</p></div>`
+      : s.kind !== 'commission'
+      ? `<div class="pp-buy pp-buy--off pp-buy--soon" id="buy">
+          <div class="pb-top">
+            <span class="pb-tag"><i></i>Not for sale yet · Nº ${s.num}</span>
+            <div class="pp-price"><span class="price-lg">${s.price ? price(s.price) : 'Price at release'}</span>${s.price ? '<span class="pp-ship">expected at release</span>' : ''}</div>
+            <span class="pp-one">One of one. It’s released into the shop when it leaves the bench.</span>
+          </div>
+          <div class="pp-acts" aria-hidden="true"><button class="btn pp-buy-btn" type="button" disabled tabindex="-1">Not for sale yet</button><button class="pp-cart-btn" type="button" disabled tabindex="-1">${CART_ICON}</button></div>
+          <div class="pb-notify">${notify(s.num, 'Tell me when it’s released')}</div>
+          <div class="pb-foot"><p class="pp-trust">Or have your own device made into a specimen · <a href="submit.html#intake-start">Commission one from ${price(lowComm)} →</a></p></div>
+        </div>`
       : `<div class="pp-buy pp-buy--off" id="buy">
           <span class="status" data-s="${esc(s.status)}">${esc(s.statusLabel)}</span>
           <p class="mono-sm">${s.kind === 'commission' ? 'A private commission, made from a client’s own device. Not for sale, but yours can be next.' : 'Not for sale yet. It’s released into the shop when it leaves the bench.'}</p>
@@ -245,7 +256,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=49">
+<link rel="stylesheet" href="css/site.css?v=50">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -285,7 +296,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=27"></script>
+<script src="js/data.js?v=28"></script>
 <script src="js/site.js?v=33"></script>
 </body>
 </html>

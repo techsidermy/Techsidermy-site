@@ -23,10 +23,10 @@ window.SPECIMENS = [
     issued: '2010',
     origin: 'Arizona, USA',
     received: '10.15.2026',
-    status: 'available',
-    statusLabel: 'For sale',
+    status: 'forthcoming',
+    statusLabel: 'Not for sale yet',
     kind: 'edition',
-    price: 295,             // shipping fills in from the frame size (11 × 14 in → $28)
+    price: 295,             // shown greyed as the expected price; set status 'available' + statusLabel 'For sale' to sell it (shipping $28 from the frame size)
     size: '11 × 14 in · white wood',
     edition: '1 of 1',
     checkout: '',

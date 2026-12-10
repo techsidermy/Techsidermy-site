@@ -54,6 +54,7 @@ html.tv-dark, html.tv-dark body { background: #0C0F12; }
 .tv-ib li.fresh { animation: tv-fresh 1.2s steps(1) 6; }
 @keyframes tv-fresh { 50% { background: color-mix(in srgb, var(--acc) 12%, transparent); } }
 .br { position: absolute; width: 1.4em; height: 1.4em; border: 0 solid var(--ink-2); }
+.br.tl { border-top-left-radius: .45em; } .br.tr { border-top-right-radius: .45em; } .br.bl { border-bottom-left-radius: .45em; } .br.br_ { border-bottom-right-radius: .45em; }
 .br.tl { top: .8em; left: .8em; border-top-width: 1.5px; border-left-width: 1.5px; }
 .br.tr { top: .8em; right: .8em; border-top-width: 1.5px; border-right-width: 1.5px; }
 .br.bl { bottom: .8em; left: .8em; border-bottom-width: 1.5px; border-left-width: 1.5px; }
