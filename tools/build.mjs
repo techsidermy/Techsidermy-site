@@ -216,7 +216,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=41">
+<link rel="stylesheet" href="css/site.css?v=42">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -259,8 +259,8 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${bar}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=25"></script>
-<script src="js/site.js?v=27"></script>
+<script src="js/data.js?v=26"></script>
+<script src="js/site.js?v=28"></script>
 </body>
 </html>
 `;
@@ -300,43 +300,34 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
           <a class="slot rv${last ? ' slot--cta' : ''}" href="submit.html#intake-start" aria-label="Submit a specimen for drawer ${n}">
             <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº ${n}</span><span class="ghost-num" aria-hidden="true">${n}</span></div>
             <div class="body"><span class="status">Unassigned</span><span class="name">${last ? 'Your device' : 'Awaiting specimen'}</span><span class="meta">Submit a specimen →</span></div></a>`); }
-  const notify = `<form class="notify notify--inline" name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field">
-            <input type="hidden" name="form-name" value="release-notify"><input type="hidden" name="num" value="shop">
-            <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p>
-            <label class="sr" for="nt-shop">Email for the next release</label>
-            <div class="notify-row"><input id="nt-shop" type="email" name="email" required autocomplete="email" placeholder="Your email"><button class="btn btn--sm" type="submit">Notify me</button></div>
-            <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>`;
-  const row = (s) => `
-          <li><a class="arc-row" href="specimen-${s.num}.html">
-            <span class="arc-img">${s.images[0] ? `<img src="${esc(s.images[0].src)}" alt=""${dims(s.images[0].src)} loading="lazy" decoding="async">` : ''}</span>
-            <span class="arc-num">Nº ${s.num}</span>
-            <span class="arc-name">${esc(s.name)}<small>${esc([s.device, s.issued].filter(Boolean).join(' · '))}</small></span>
-            <span class="status" data-s="${esc(s.status)}">${esc(s.kind === 'commission' ? 'Commission' : s.statusLabel)}</span>
-            <span class="arc-go" aria-hidden="true">→</span></a></li>`;
+  const mini = (s) => `
+            <a class="card card--mini" href="specimen-${s.num}.html" data-num="${s.num}">
+              <div class="media">${media(s)}<span class="num">Nº ${s.num}</span></div>
+              <div class="body"><span class="status" data-s="${esc(s.status)}">${esc(s.kind === 'commission' ? 'Commission · private' : s.statusLabel)}</span>
+                <span class="name">${esc(s.name)}</span><span class="meta">${esc([s.device, s.issued].filter(Boolean).join(' · '))}</span></div>
+            </a>`;
   const firstOpen = String(maxN + 1).padStart(4, '0'), lastOpen = String(maxN + slotsN).padStart(4, '0');
+  const two = (n) => String(n).padStart(2, '0');
   const html = `
       <section class="shop-sec" aria-labelledby="sale-h">
-        <div class="shop-head"><h2 class="shop-h" id="sale-h">For sale now <span class="shop-n">${String(sale.length).padStart(2, '0')}</span></h2>
+        <div class="shop-head"><div><h2 class="shop-h" id="sale-h">For sale now</h2><span class="shop-n">${two(sale.length)} for sale</span></div>
           <p class="mono-sm">One of one, numbered, framed and ready to hang.</p></div>
         ${sale.length ? `<div class="grid grid--sale" id="sale-grid">${sale.map((s) => card(s, true)).join('')}
         </div>` : `<div class="grid grid--sale" id="sale-grid" hidden></div>
-        <div class="release-line" id="release-line">
-          <p><b>Nothing on the wall right now.</b> The next specimen is on the bench. Be first to know, or <a href="submit.html#intake-start"><u>commission your own</u></a>.</p>
-          ${notify}
-        </div>`}
+        <p class="release-line" id="release-line"><b>Nothing on the wall right now.</b> The next specimen is on the bench. Leave your email above to hear first, or <a href="submit.html#intake-start"><u>commission your own</u></a>.</p>`}
         <p class="trust-line">Ships framed and insured · Signature on delivery · ${RET.shopDays}-day returns · Cards, Apple Pay, Google Pay</p>
       </section>
-      <section class="shop-sec" aria-labelledby="arc-h">
-        <div class="shop-head"><h2 class="shop-h" id="arc-h">From the archive <span class="shop-n">${String(rest.length).padStart(2, '0')}</span></h2>
-          <p class="mono-sm">Commissions and pieces still on the bench. Not for sale.</p></div>
-        <ol class="arc-list">${rest.map(row).join('')}
-        </ol>
+      ${rest.length ? `<section class="shop-sec arc" aria-labelledby="arc-h">
+        <div class="shop-head"><div><h2 class="shop-h" id="arc-h">From the archive</h2><span class="shop-n">${two(specimens.length)} catalogued · not for sale</span></div>
+          <div class="arc-ctl"><button class="arc-arrow" type="button" data-arc="-1" aria-label="Previous">←</button><button class="arc-arrow" type="button" data-arc="1" aria-label="Next">→</button>
+            <button class="arc-all" type="button" aria-expanded="false" aria-controls="arc-rail">Explore all ${two(rest.length)} →</button></div></div>
+        <div class="arc-rail" id="arc-rail">${rest.map(mini).join('')}
+        </div>
         ${slotsN ? `<a class="drawers-open" href="submit.html#intake-start"><span class="label">Drawers Nº ${firstOpen}–${lastOpen} are open</span><span>Send in your device and it takes the next one →</span></a>` : ''}
-      </section>
+      </section>` : ''}
       `;
   if (archive.includes(START) && archive.includes(END)) {
     let out = archive.slice(0, archive.indexOf(START) + START.length) + html + archive.slice(archive.indexOf(END));
-    out = out.replace(/<span class="count" id="archive-count">[^<]*<\/span>/, `<span class="count" id="archive-count">${String(specimens.length).padStart(2, '0')} catalogued · ${String(sale.length).padStart(2, '0')} for sale</span>`);
     write('archive.html', out);
   }
 }

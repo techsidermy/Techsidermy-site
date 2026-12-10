@@ -314,6 +314,20 @@
     $$('a[href="archive.html"], a[href^="specimen-"]').forEach((a) => { if (!/preview/.test(a.getAttribute('href'))) a.setAttribute('href', a.getAttribute('href').replace(/(#.*)?$/, '?preview$1')); });
   }
 
+  /* shop: the not-for-sale archive slides sideways; "Explore all" opens it into a grid */
+  const rail = $('#arc-rail');
+  if (rail) {
+    const all = $('.arc-all');
+    const step = () => { const c = $('.card', rail); return c ? c.getBoundingClientRect().width + 16 : 280; };
+    $$('[data-arc]').forEach((b) => b.addEventListener('click', () => rail.scrollBy({ left: step() * Number(b.dataset.arc), behavior: 'smooth' })));
+    const arrows = () => { const g = rail.classList.contains('is-grid'); if (all) all.hidden = !g && rail.scrollWidth <= rail.clientWidth + 4; $$('[data-arc]').forEach((b) => { b.hidden = g || rail.scrollWidth <= rail.clientWidth + 4; b.disabled = Number(b.dataset.arc) < 0 ? rail.scrollLeft < 4 : rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4; }); };
+    rail.addEventListener('scroll', arrows, { passive: true }); addEventListener('resize', arrows); arrows();
+    if (all) {
+      const label = all.textContent;
+      all.addEventListener('click', () => { const on = rail.classList.toggle('is-grid'); all.setAttribute('aria-expanded', String(on)); all.textContent = on ? 'Show less ←' : label; arrows(); if (!on) rail.scrollLeft = 0; });
+    }
+  }
+
   // home: pieces for sale (the section stays hidden until something is available)
   const feat = $('#featured-grid');
   if (feat && window.SPECIMENS) {

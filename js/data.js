@@ -23,10 +23,10 @@ window.SPECIMENS = [
     issued: '2010',
     origin: 'Arizona, USA',
     received: '10.15.2026',
-    status: 'dissection',
-    statusLabel: 'In dissection',
+    status: 'available',
+    statusLabel: 'For sale',
     kind: 'edition',
-    price: null,            // ← set a price + status 'available' + checkout link when it's finished
+    price: 295,             // shipping fills in from the frame size (11 × 14 in → $28)
     size: '11 × 14 in · white wood',
     edition: '1 of 1',
     checkout: '',
