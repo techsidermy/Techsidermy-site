@@ -241,7 +241,7 @@
     variables: {
       fontFamily: '"IBM Plex Mono", Menlo, Consolas, monospace', fontSizeBase: '15px', fontWeightNormal: '400',
       colorPrimary: INK, colorText: INK, colorTextSecondary: INK2, colorTextPlaceholder: INK3, colorIcon: INK2,
-      colorBackground: '#FFFFFF', colorDanger: ACCENT, borderRadius: '0px', spacingUnit: '4px', gridRowSpacing: '20px', gridColumnSpacing: '22px'
+      colorBackground: '#FFFFFF', colorDanger: ACCENT, borderRadius: '4px', spacingUnit: '4px', gridRowSpacing: '20px', gridColumnSpacing: '22px'
     },
     rules: {
       '.Label': { fontSize: '10.5px', fontWeight: '400', letterSpacing: '0.2em', textTransform: 'uppercase', color: INK3, marginBottom: '8px' },
@@ -253,12 +253,35 @@
       '.Tab:hover': { borderColor: INK2 },
       '.Tab--selected, .Tab--selected:hover, .Tab--selected:focus': { backgroundColor: '#FFFFFF', border: `1px solid ${INK}`, boxShadow: `inset 0 -2px 0 ${ACCENT}`, color: INK },
       '.TabIcon--selected': { fill: INK }, '.TabLabel': { fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase' },
-      '.CheckboxInput': { borderRadius: '0px', border: `1.5px solid ${INK3}`, boxShadow: 'none' },
+      '.CheckboxInput': { borderRadius: '3px', border: `1.5px solid ${INK3}`, boxShadow: 'none' },
       '.CheckboxInput--checked': { backgroundColor: ACCENT, borderColor: INK },
       '.CheckboxLabel': { fontSize: '13px', color: INK2 }
     }
   };
   const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap' }];
+  // the shop checkout: soft grey panel, white step cards; Stripe's fields as light boxed inputs with a little rounding
+  const APPEARANCE_SHOP = {
+    theme: 'flat',
+    variables: {
+      fontFamily: '"IBM Plex Mono", Menlo, Consolas, monospace', fontSizeBase: '15px', fontWeightNormal: '400',
+      colorPrimary: INK, colorText: INK, colorTextSecondary: INK2, colorTextPlaceholder: INK3, colorIcon: INK2,
+      colorBackground: '#FFFFFF', colorDanger: ACCENT, borderRadius: '6px', spacingUnit: '4px', gridRowSpacing: '14px', gridColumnSpacing: '12px'
+    },
+    rules: {
+      '.Label': { fontSize: '10.5px', fontWeight: '400', letterSpacing: '0.18em', textTransform: 'uppercase', color: INK3, marginBottom: '6px' },
+      '.Input': { backgroundColor: '#F6F8F9', border: '1px solid #DCE1E4', boxShadow: 'none', padding: '11px 12px' },
+      '.Input:focus': { backgroundColor: '#FFFFFF', border: `1px solid ${INK}`, boxShadow: '0 0 0 3px rgba(15,18,21,.06)', outline: 'none' },
+      '.Input--invalid': { border: `1px solid ${ACCENT}`, boxShadow: 'none', color: INK },
+      '.Error': { fontSize: '11.5px', color: ACCENT, marginTop: '6px' },
+      '.Tab': { backgroundColor: '#F6F8F9', border: '1px solid #DCE1E4', boxShadow: 'none' },
+      '.Tab:hover': { borderColor: INK3 },
+      '.Tab--selected, .Tab--selected:hover, .Tab--selected:focus': { backgroundColor: '#FFFFFF', border: `1px solid ${INK}`, boxShadow: `inset 0 -2px 0 ${ACCENT}`, color: INK },
+      '.TabLabel': { fontSize: '11px', letterSpacing: '0.12em', textTransform: 'uppercase' },
+      '.CheckboxInput': { borderRadius: '3px', border: `1.5px solid ${INK3}`, boxShadow: 'none' },
+      '.CheckboxInput--checked': { backgroundColor: ACCENT, borderColor: ACCENT },
+      '.CheckboxLabel': { fontSize: '13px', color: INK2 }
+    }
+  };
   // the shop checkout drawer is dark: Stripe's fields styled to sit on it
   const D_BG = '#14181C', D_TX = '#E8ECEF', D_T2 = '#AAB3BA', D_T3 = '#6E7881', D_LN = '#343B42';
   const APPEARANCE_DARK = {
@@ -594,7 +617,7 @@
   }
   async function coMount(p, ship, r) {
     const Stripe = await within(loadStripe(), 8000);
-    const checkout = Stripe(r.publishableKey).initCheckout({ clientSecret: r.clientSecret, elementsOptions: { appearance: APPEARANCE_DARK, fonts: FONTS, loader: 'auto' } });
+    const checkout = Stripe(r.publishableKey).initCheckout({ clientSecret: r.clientSecret, elementsOptions: { appearance: APPEARANCE_SHOP, fonts: FONTS, loader: 'auto' } });
     const shipEl = checkout.createShippingAddressElement();
     const payEl = checkout.createPaymentElement({ layout: 'tabs' });
     shipEl.mount('#co-ship'); payEl.mount('#co-pay');

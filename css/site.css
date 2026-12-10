@@ -1475,3 +1475,68 @@ body.is-product .nr-tab { bottom: auto; }
 @media (max-width: 860px) { .parts-rail { margin-right: calc(-1 * var(--gut)); padding-right: var(--gut); } }
 @media (max-width: 420px) { .quad dd { font-size: 14px; } .quad > div { padding: 14px 14px 16px; } }
 .pp-info, .pp-facts, .pp-facts > section, .pp-parts { min-width: 0; } .pp-info { grid-template-columns: minmax(0, 1fr); } .pp-facts { grid-template-columns: minmax(0, 1fr); }
+
+/* ==========================================================================
+   SOFTER: a little rounding sitewide (pads, traces and the dot stay square)
+   ========================================================================== */
+:root { --r: 8px; --r-sm: 5px; }
+.btn, .btn--sm, .chip, .tag, .arc-arrow, .co-apply, .pv-badge, .card .one, .co-pay, .promo-row input, .co-in, .notify input[type=email],
+input[type=text], input[type=email], input[type=tel], input[type=number], input[type=url], select, textarea { border-radius: var(--r-sm); }
+.card, .slot, .exhibit, .record, .quad, .pp-stage, .parts-rail li, .co-sum, .trust-strip, .next-release, .drawers-open, .faq details,
+.price-break, .avail-note, .nr-panel, .tier, .pane, .step, .process .step-body, .hero-show, .file-lead, .files-side, .cu-box { border-radius: var(--r); }
+.card, .slot, .pp-stage, .record, .quad, .exhibit { overflow: hidden; }
+.pp-thumbs button, .arc-img, .co-thumb, .co-item img, .kit-imgs img { border-radius: var(--r-sm); overflow: hidden; }
+.pp-thumbs img { border-radius: 3px; }
+.nr-panel { border-radius: var(--r) 0 0 var(--r); }
+.nr-tab { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.pp-bar .btn, .co .close { border-radius: var(--r-sm); }
+.pp-quote { border-radius: 0; }
+.exhibit > div + div { border-radius: 0; }
+
+/* product page: components slide on phones, sit in a grid on wider screens */
+@media (min-width: 861px) {
+  .parts-rail { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); overflow: visible; scroll-snap-type: none; padding-bottom: 0; }
+  .parts-rail li { min-height: 74px; }
+  .pp-parts-h .label { display: none; }
+}
+
+/* ==========================================================================
+   CHECKOUT: soft grey panel with graph paper, white step cards
+   ========================================================================== */
+.co { background: #EEF1F3; color: var(--ink); border-left: 1px solid var(--rule);
+  background-image: linear-gradient(rgba(15,18,21,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(15,18,21,.045) 1px, transparent 1px);
+  background-size: 24px 24px; }
+.co-head { background: rgba(238,241,243,.94); border-bottom: 1px solid var(--rule); }
+.co .close { color: var(--ink); }
+.co .label { color: var(--ink-3); }
+.co-hero { padding: 16px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: 0 1px 2px rgba(15,18,21,.04), 0 12px 28px -22px rgba(15,18,21,.25); }
+.co-thumb { background: var(--paper); border: 1px solid var(--rule); }
+.co-what b { color: var(--ink); }
+.co-size { color: var(--ink-3); }
+.co-big { color: var(--ink); }
+.co-l { color: var(--ink-3); }
+.co-load i { background: linear-gradient(90deg, var(--accent) 0 30%, var(--rule) 30%); background-size: 200% 100%; }
+.co-trace { background: var(--trace); }
+.co-pad { background: #EEF1F3; border-color: var(--ink-3); }
+.co-sn { color: var(--ink-3); }
+.co-st { color: var(--ink); }
+.co-sb { padding: 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: 0 1px 2px rgba(15,18,21,.03); }
+.co .co-in { background: #F6F8F9; color: var(--ink); border: 1px solid var(--rule); padding: 11px 12px; }
+.co .co-in::placeholder { color: var(--ink-3); }
+.co .co-in:focus { background: #fff; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(15,18,21,.06); }
+.co .promo-open { color: var(--ink-2); }
+.co .promo-open::before { color: var(--ink-3); }
+.co .promo-row input { background: #F6F8F9; color: var(--ink); border: 1px solid var(--rule); padding: 10px 12px; }
+.co-apply { border-color: var(--rule); color: var(--ink); background: var(--panel); }
+.co-msg { color: var(--ink-2); }
+.co-sum { background: var(--panel); border-color: var(--rule); }
+.co-sum .pb-row { color: var(--ink-2); }
+.co-sum .pb-total { color: var(--ink); border-top-color: var(--rule); }
+.co-pay { background: var(--ink); color: #fff; }
+.co-pay:hover { background: #1E2328; }
+.co-err { color: var(--accent); }
+.co-trust { color: var(--ink-3); }
+.co-done h3 { color: var(--ink); }
+.co-done .mono-sm, .co-load .mono-sm { color: var(--ink-2); }
+.co-done .btn, .co-load .btn { background: var(--ink); color: #fff; border-color: var(--ink); }
+#co-scrim { background: rgba(243,245,246,.55); }
