@@ -173,16 +173,14 @@ for (const s of specimens) {
           <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ ${price(shipFor(s))} insured shipping</span></div>
           <span class="pp-one"><i></i>One of one. This is the only one that exists.</span>
           <button class="btn pp-buy-btn" type="button" data-buy="${s.num}">Buy Nº ${s.num}</button>
-          <ul class="pp-trust">
-            <li>Ships framed and ready to hang</li><li>Insured, signature on delivery</li>
-            <li>${RET.shopDays}-day returns</li><li>Secure checkout by Stripe</li></ul>
+          <p class="pp-trust">Ships framed · insured · ${RET.shopDays}-day returns · secure checkout</p>
           <p class="pp-live mono-sm" hidden></p>
         </div>`
     : forSale(s)
       ? `<div class="pp-buy" id="buy" data-num="${s.num}">
           <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">Reservations open</span></div>
           <a class="btn" href="${esc(s.checkout || 'mailto:techsidermy@gmail.com?subject=' + encodeURIComponent('Reserve Specimen Nº ' + s.num))}"${s.checkout ? ' target="_blank" rel="noopener"' : ''}>Reserve Nº ${s.num}</a>
-          <ul class="pp-trust"><li>One of one</li><li>Ships framed, insured</li></ul></div>`
+          <p class="pp-trust">One of one · ships framed, insured</p></div>`
       : `<div class="pp-buy pp-buy--off" id="buy">
           <span class="status" data-s="${esc(s.status)}">${esc(s.statusLabel)}</span>
           <p class="mono-sm">${s.kind === 'commission' ? 'A private commission, made from a client’s own device. Not for sale, but yours can be next.' : 'Not for sale yet. It’s released into the shop when it leaves the bench.'}</p>
@@ -218,7 +216,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=40">
+<link rel="stylesheet" href="css/site.css?v=41">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -253,7 +251,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
           <h2 class="h2 mt-1">Make yours<br>a specimen<span class="dot">.</span></h2></div>
         <div style="display:grid; gap:20px; align-content:center">
           <p class="lede">Send in the phone, Game Boy, iPod or camera you can’t throw away. It comes back dissected, mounted at 1:1 and framed. From ${price(lowComm)}.</p>
-          <div style="display:flex; flex-wrap:wrap; gap:12px"><a class="btn" href="submit.html#intake-start">Start a commission</a><a class="btn btn--ghost" href="archive.html">Back to the shop</a></div>
+          <div class="pp-next-acts"><a class="btn" href="submit.html#intake-start">Start a commission</a><a class="btn btn--ghost" href="archive.html">Back to shop</a></div>
         </div>
       </div>
     </div>
@@ -262,7 +260,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=25"></script>
-<script src="js/site.js?v=26"></script>
+<script src="js/site.js?v=27"></script>
 </body>
 </html>
 `;
@@ -302,36 +300,38 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
           <a class="slot rv${last ? ' slot--cta' : ''}" href="submit.html#intake-start" aria-label="Submit a specimen for drawer ${n}">
             <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº ${n}</span><span class="ghost-num" aria-hidden="true">${n}</span></div>
             <div class="body"><span class="status">Unassigned</span><span class="name">${last ? 'Your device' : 'Awaiting specimen'}</span><span class="meta">Submit a specimen →</span></div></a>`); }
-  const notify = `<form class="notify" name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+  const notify = `<form class="notify notify--inline" name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field">
             <input type="hidden" name="form-name" value="release-notify"><input type="hidden" name="num" value="shop">
             <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p>
-            <label class="label" for="nt-shop">First look at the next release</label>
-            <div class="notify-row"><input id="nt-shop" type="email" name="email" required autocomplete="email" placeholder="you@email.com"><button class="btn btn--sm" type="submit">Notify me</button></div>
+            <label class="sr" for="nt-shop">Email for the next release</label>
+            <div class="notify-row"><input id="nt-shop" type="email" name="email" required autocomplete="email" placeholder="Your email"><button class="btn btn--sm" type="submit">Notify me</button></div>
             <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>`;
+  const row = (s) => `
+          <li><a class="arc-row" href="specimen-${s.num}.html">
+            <span class="arc-img">${s.images[0] ? `<img src="${esc(s.images[0].src)}" alt=""${dims(s.images[0].src)} loading="lazy" decoding="async">` : ''}</span>
+            <span class="arc-num">Nº ${s.num}</span>
+            <span class="arc-name">${esc(s.name)}<small>${esc([s.device, s.issued].filter(Boolean).join(' · '))}</small></span>
+            <span class="status" data-s="${esc(s.status)}">${esc(s.kind === 'commission' ? 'Commission' : s.statusLabel)}</span>
+            <span class="arc-go" aria-hidden="true">→</span></a></li>`;
+  const firstOpen = String(maxN + 1).padStart(4, '0'), lastOpen = String(maxN + slotsN).padStart(4, '0');
   const html = `
       <section class="shop-sec" aria-labelledby="sale-h">
         <div class="shop-head"><h2 class="shop-h" id="sale-h">For sale now <span class="shop-n">${String(sale.length).padStart(2, '0')}</span></h2>
-          <p class="mono-sm">One of one, numbered, framed and ready to hang. Ships insured from Arizona.</p></div>
-        ${sale.length ? `<div class="grid grid--sale">${sale.map((s) => card(s, true)).join('')}
-        </div>` : `<div class="next-release rv">
-          <div><span class="label label--accent">Nothing on the wall this moment</span>
-            <h3 class="h3 mt-1">The next specimen is on the bench.</h3>
-            <p class="mono-sm mt-1">Pieces are released one at a time, and the list hears first. Or skip the wait and have your own device made into a specimen.</p>
-            <a class="btn btn--ghost mt-2" href="submit.html#intake-start">Commission your own · from ${price(lowComm)}</a></div>
+          <p class="mono-sm">One of one, numbered, framed and ready to hang.</p></div>
+        ${sale.length ? `<div class="grid grid--sale" id="sale-grid">${sale.map((s) => card(s, true)).join('')}
+        </div>` : `<div class="grid grid--sale" id="sale-grid" hidden></div>
+        <div class="release-line" id="release-line">
+          <p><b>Nothing on the wall right now.</b> The next specimen is on the bench. Be first to know, or <a href="submit.html#intake-start"><u>commission your own</u></a>.</p>
           ${notify}
         </div>`}
-        <ul class="trust-strip">
-          <li><b>Ships framed</b><span>Behind glass, ready to hang</span></li>
-          <li><b>Insured</b><span>Double-boxed, signed for</span></li>
-          <li><b>${RET.shopDays}-day returns</b><span>On every shop piece</span></li>
-          <li><b>Secure checkout</b><span>Cards, Apple Pay, Google Pay</span></li>
-        </ul>
+        <p class="trust-line">Ships framed and insured · Signature on delivery · ${RET.shopDays}-day returns · Cards, Apple Pay, Google Pay</p>
       </section>
       <section class="shop-sec" aria-labelledby="arc-h">
         <div class="shop-head"><h2 class="shop-h" id="arc-h">From the archive <span class="shop-n">${String(rest.length).padStart(2, '0')}</span></h2>
-          <p class="mono-sm">Commissions and pieces still on the bench. Not for sale, but every drawer below can hold your device.</p></div>
-        <div class="grid">${rest.map((s) => card(s, false)).join('')}${reserved.join('')}${slots.join('')}
-        </div>
+          <p class="mono-sm">Commissions and pieces still on the bench. Not for sale.</p></div>
+        <ol class="arc-list">${rest.map(row).join('')}
+        </ol>
+        ${slotsN ? `<a class="drawers-open" href="submit.html#intake-start"><span class="label">Drawers Nº ${firstOpen}–${lastOpen} are open</span><span>Send in your device and it takes the next one →</span></a>` : ''}
       </section>
       `;
   if (archive.includes(START) && archive.includes(END)) {

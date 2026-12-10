@@ -23,7 +23,7 @@
 <!-- /seo -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=40">
+<link rel="stylesheet" href="css/site.css?v=41">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -47,61 +47,37 @@
       <!-- shop:start -->
       <section class="shop-sec" aria-labelledby="sale-h">
         <div class="shop-head"><h2 class="shop-h" id="sale-h">For sale now <span class="shop-n">00</span></h2>
-          <p class="mono-sm">One of one, numbered, framed and ready to hang. Ships insured from Arizona.</p></div>
-        <div class="next-release rv">
-          <div><span class="label label--accent">Nothing on the wall this moment</span>
-            <h3 class="h3 mt-1">The next specimen is on the bench.</h3>
-            <p class="mono-sm mt-1">Pieces are released one at a time, and the list hears first. Or skip the wait and have your own device made into a specimen.</p>
-            <a class="btn btn--ghost mt-2" href="submit.html#intake-start">Commission your own · from $175</a></div>
-          <form class="notify" name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+          <p class="mono-sm">One of one, numbered, framed and ready to hang.</p></div>
+        <div class="grid grid--sale" id="sale-grid" hidden></div>
+        <div class="release-line" id="release-line">
+          <p><b>Nothing on the wall right now.</b> The next specimen is on the bench. Be first to know, or <a href="submit.html#intake-start"><u>commission your own</u></a>.</p>
+          <form class="notify notify--inline" name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field">
             <input type="hidden" name="form-name" value="release-notify"><input type="hidden" name="num" value="shop">
             <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p>
-            <label class="label" for="nt-shop">First look at the next release</label>
-            <div class="notify-row"><input id="nt-shop" type="email" name="email" required autocomplete="email" placeholder="you@email.com"><button class="btn btn--sm" type="submit">Notify me</button></div>
+            <label class="sr" for="nt-shop">Email for the next release</label>
+            <div class="notify-row"><input id="nt-shop" type="email" name="email" required autocomplete="email" placeholder="Your email"><button class="btn btn--sm" type="submit">Notify me</button></div>
             <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>
         </div>
-        <ul class="trust-strip">
-          <li><b>Ships framed</b><span>Behind glass, ready to hang</span></li>
-          <li><b>Insured</b><span>Double-boxed, signed for</span></li>
-          <li><b>7-day returns</b><span>On every shop piece</span></li>
-          <li><b>Secure checkout</b><span>Cards, Apple Pay, Google Pay</span></li>
-        </ul>
+        <p class="trust-line">Ships framed and insured · Signature on delivery · 7-day returns · Cards, Apple Pay, Google Pay</p>
       </section>
       <section class="shop-sec" aria-labelledby="arc-h">
         <div class="shop-head"><h2 class="shop-h" id="arc-h">From the archive <span class="shop-n">02</span></h2>
-          <p class="mono-sm">Commissions and pieces still on the bench. Not for sale, but every drawer below can hold your device.</p></div>
-        <div class="grid">
-          <a class="card rv" href="specimen-0002.html" data-num="0002">
-            <div class="media"><img src="assets/img/0002-blueprint.webp" alt="Specimen 0002 blueprint: every component outlined at 1:1" width="1400" height="1782" loading="lazy" decoding="async" class=""><span class="num">Nº 0002</span><span class="ghost-num" aria-hidden="true">0002</span></div>
-            <div class="body">
-              <div class="row"><span class="status" data-s="dissection">In dissection</span><span class="meta">Lab specimen</span></div>
-              <div class="row"><span class="name">PEN E-PL1</span><span class="price"></span></div>
-              <div class="meta">Olympus PEN E-PL1 · M.Zuiko 14–42mm · 2010</div>
-              <span class="card-cta">View specimen →</span>
-            </div>
-          </a>
-          <a class="card rv" href="specimen-0001.html" data-num="0001">
-            <div class="media"><img src="assets/img/0001-blueprint.webp" alt="Specimen 0001 blueprint: every component outlined at 1:1" width="1400" height="1782" loading="lazy" decoding="async" class=""><span class="num">Nº 0001</span><span class="ghost-num" aria-hidden="true">0001</span></div>
-            <div class="body">
-              <div class="row"><span class="status" data-s="dissection">In dissection</span><span class="meta">Commission</span></div>
-              <div class="row"><span class="name">iPhone SE</span><span class="price">Private</span></div>
-              <div class="meta">iPhone SE · 2nd generation · 2020</div>
-              <span class="card-cta">View specimen →</span>
-            </div>
-          </a>
-          <a class="slot rv" href="submit.html#intake-start" aria-label="Submit a specimen for drawer 0003">
-            <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº 0003</span><span class="ghost-num" aria-hidden="true">0003</span></div>
-            <div class="body"><span class="status">Unassigned</span><span class="name">Awaiting specimen</span><span class="meta">Submit a specimen →</span></div></a>
-          <a class="slot rv" href="submit.html#intake-start" aria-label="Submit a specimen for drawer 0004">
-            <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº 0004</span><span class="ghost-num" aria-hidden="true">0004</span></div>
-            <div class="body"><span class="status">Unassigned</span><span class="name">Awaiting specimen</span><span class="meta">Submit a specimen →</span></div></a>
-          <a class="slot rv" href="submit.html#intake-start" aria-label="Submit a specimen for drawer 0005">
-            <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº 0005</span><span class="ghost-num" aria-hidden="true">0005</span></div>
-            <div class="body"><span class="status">Unassigned</span><span class="name">Awaiting specimen</span><span class="meta">Submit a specimen →</span></div></a>
-          <a class="slot rv slot--cta" href="submit.html#intake-start" aria-label="Submit a specimen for drawer 0006">
-            <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº 0006</span><span class="ghost-num" aria-hidden="true">0006</span></div>
-            <div class="body"><span class="status">Unassigned</span><span class="name">Your device</span><span class="meta">Submit a specimen →</span></div></a>
-        </div>
+          <p class="mono-sm">Commissions and pieces still on the bench. Not for sale.</p></div>
+        <ol class="arc-list">
+          <li><a class="arc-row" href="specimen-0002.html">
+            <span class="arc-img"><img src="assets/img/0002-blueprint.webp" alt="" width="1400" height="1782" loading="lazy" decoding="async"></span>
+            <span class="arc-num">Nº 0002</span>
+            <span class="arc-name">PEN E-PL1<small>Olympus PEN E-PL1 · M.Zuiko 14–42mm · 2010</small></span>
+            <span class="status" data-s="dissection">In dissection</span>
+            <span class="arc-go" aria-hidden="true">→</span></a></li>
+          <li><a class="arc-row" href="specimen-0001.html">
+            <span class="arc-img"><img src="assets/img/0001-blueprint.webp" alt="" width="1400" height="1782" loading="lazy" decoding="async"></span>
+            <span class="arc-num">Nº 0001</span>
+            <span class="arc-name">iPhone SE<small>iPhone SE · 2nd generation · 2020</small></span>
+            <span class="status" data-s="dissection">Commission</span>
+            <span class="arc-go" aria-hidden="true">→</span></a></li>
+        </ol>
+        <a class="drawers-open" href="submit.html#intake-start"><span class="label">Drawers Nº 0003–0006 are open</span><span>Send in your device and it takes the next one →</span></a>
       </section>
       <!-- shop:end -->
       <div class="exhibit mt-4 rv">
@@ -135,6 +111,6 @@
 
 <footer data-site-foot></footer>
 <script src="js/data.js?v=25"></script>
-<script src="js/site.js?v=26"></script>
+<script src="js/site.js?v=27"></script>
 </body>
 </html>

@@ -18,8 +18,11 @@
        shop-view          reached the Shop: /archive, a specimen page, or a specimen opened anywhere
        piece-view         looked at a specimen (num)          → buy-click → a sale (recorded by the Stripe webhook / the lab) */
   const UMAMI_ID = (window.ANALYTICS || {}).umami;
+  // ?preview on the shop or a product page: shows every piece as if for sale, checkout included, nothing charged or tracked
+  const PREVIEW = new URLSearchParams(location.search).has('preview');
   const queued = [];   // events fired before the script finishes loading
   const track = (name, data) => {
+    if (PREVIEW) return;
     try { if (window.umami) window.umami.track(name, data); else if (UMAMI_ID && queued.length < 30) queued.push([name, data]); } catch (e) { /* never break the page */ }
   };
   window.tsdTrack = track;
@@ -273,6 +276,44 @@
     return t ? Number(t.ship) : Math.max(0, ...tiers.map((x) => Number(x.ship) || 0));
   };
 
+  /* ---------- preview mode (?preview): the for-sale design on pieces that aren't for sale yet ---------- */
+  const previewPrice = (p) => {
+    if (p.price) return Number(p.price);
+    const tiers = Object.values((window.COMMISSION || {}).tiers || {});
+    const dim = String(p.size || '').split('·')[0].replace(/\s+/g, '');
+    const t = tiers.find((x) => String(x.frame).replace(/\s+/g, '') === dim);
+    return t ? Number(t.regular || t.price) : 295;
+  };
+  if (PREVIEW) {
+    const ret = (window.RETURNS || {}).shopDays || 7;
+    const off = $('.pp-buy--off');
+    const num = (location.pathname.match(/specimen-(\d+)/) || [])[1];
+    const sp = num && (window.SPECIMENS || []).find((x) => x.num === num);
+    if (off && sp) {
+      const pr = previewPrice(sp);
+      off.outerHTML = `<div class="pp-buy" id="buy" data-num="${sp.num}">
+          <span class="pv-badge">Preview · nothing is charged</span>
+          <div class="pp-price"><span class="price-lg">${money(pr)}</span><span class="pp-ship">+ ${money(shipOf(sp))} insured shipping</span></div>
+          <span class="pp-one"><i></i>One of one. This is the only one that exists.</span>
+          <button class="btn pp-buy-btn" type="button" data-buy="${sp.num}">Buy Nº ${sp.num}</button>
+          <p class="pp-trust">Ships framed · insured · ${ret}-day returns · secure checkout</p>
+          <p class="pp-live mono-sm" hidden></p></div>`;
+      document.body.insertAdjacentHTML('beforeend', `<div class="pp-bar" id="pp-bar" aria-hidden="true"><span><b>Nº ${sp.num}</b> ${esc(sp.name)}</span><span class="pp-bar-p">${money(pr)}</span><button class="btn btn--sm" type="button" data-buy="${sp.num}" tabindex="-1">Buy</button></div>`);
+    }
+    const sg = $('#sale-grid');
+    if (sg && sg.hidden) {
+      const list = (window.SPECIMENS || []).filter((x) => !x.hidden && /^\d+$/.test(x.num) && x.images.length);
+      sg.innerHTML = list.map((x) => `<a class="card card--sale rv" href="specimen-${x.num}.html?preview" data-num="${x.num}">
+        <div class="media"><img src="${x.images[0].src}" alt="${esc(x.images[0].alt)}" class="${x.images[0].full ? 'full' : ''}"><span class="num">Nº ${x.num}</span><span class="ghost-num" aria-hidden="true">${x.num}</span><span class="one">1 of 1</span></div>
+        <div class="body"><div class="row"><span class="status" data-s="available">For sale · preview</span><span class="meta">${esc(x.series)}</span></div>
+          <div class="row"><span class="name">${esc(x.name)}</span><span class="price">${money(previewPrice(x))}</span></div>
+          <div class="meta">${esc([x.device, x.issued].filter(Boolean).join(' · '))}</div><span class="card-cta">View and buy →</span></div></a>`).join('');
+      sg.hidden = false; const rl = $('#release-line'); if (rl) rl.hidden = true; observeReveals();
+      const n = $('#sale-h .shop-n'); if (n) n.textContent = String(list.length).padStart(2, '0');
+    }
+    $$('a[href="archive.html"], a[href^="specimen-"]').forEach((a) => { if (!/preview/.test(a.getAttribute('href'))) a.setAttribute('href', a.getAttribute('href').replace(/(#.*)?$/, '?preview$1')); });
+  }
+
   // home: pieces for sale (the section stays hidden until something is available)
   const feat = $('#featured-grid');
   if (feat && window.SPECIMENS) {
@@ -318,7 +359,7 @@
     msg.hidden = false; $('#pp-bar') && $('#pp-bar').classList.add('off');
   }
   function checkLive(again) {
-    if (!liveNums.length || !/techsidermy\.store$|netlify\.app$/.test(location.hostname)) return;
+    if (PREVIEW || !liveNums.length || !/techsidermy\.store$|netlify\.app$/.test(location.hostname)) return;
     fetch(`${SHOP_FN}?nums=${liveNums.join(',')}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j || !j.status) return;
       Object.assign(live, j.status);
@@ -377,7 +418,8 @@
     if (co && co.from) co.from.focus({ preventScroll: true });
   }
   function coOpen(num, from) {
-    const p = pieceOf(num); if (!p) return;
+    const p0 = pieceOf(num); if (!p0) return;
+    const p = PREVIEW ? { ...p0, price: previewPrice(p0) } : p0;
     coShell();
     const ship = shipOf(p), img = p.images[0];
     co = { num, from, busy: false };
@@ -407,7 +449,21 @@
     document.body.style.overflow = 'hidden';
     setTimeout(() => { if (from && window.innerWidth > 860) wire(from, el.getBoundingClientRect().left, 34); $('#co-close').focus(); }, 460);
     track('shop-checkout-open', { num });
+    if (PREVIEW) return coPreview(p, ship);
     coStart(p, ship).catch((e) => coFail(e));
+  }
+  /* preview: the same drawer with stand-in fields (Stripe's real ones only load for a real piece); Pay shows the confirmation */
+  function coPreview(p, ship) {
+    $('#co-load').hidden = true;
+    $('#co-ship').innerHTML = `<div class="co-fake"><input class="co-in" placeholder="Full name"><input class="co-in" placeholder="Address"><div class="co-fake-row"><input class="co-in" placeholder="City"><input class="co-in" placeholder="State · ZIP"></div></div>`;
+    $('#co-pay').innerHTML = `<div class="co-fake"><input class="co-in" placeholder="Card number   1234 1234 1234 1234"><div class="co-fake-row"><input class="co-in" placeholder="MM / YY"><input class="co-in" placeholder="CVC"></div><span class="mono-sm" style="font-size:12px;margin:0">Stripe’s secure card, Apple Pay and Google Pay fields appear here on a real piece.</span></div>`;
+    const f = $('#co-form'); f.hidden = false; f.insertAdjacentHTML('afterbegin', '<span class="pv-badge">Preview · nothing is charged</span>');
+    const go = $('#co-go'); go.disabled = false;
+    $('#co-promo-open').onclick = () => { const r = $('#co-promo-row'); r.hidden = !r.hidden; };
+    f.onsubmit = (e) => {
+      e.preventDefault(); co.busy = true; go.disabled = true; go.textContent = 'Processing…';
+      setTimeout(() => { co.busy = false; coDone(p, money(p.price + ship), $('#co-email').value.trim()); }, 1100);
+    };
   }
   const holdKey = (num) => 'tsd-hold-' + num;
   async function coStart(p, ship) {
