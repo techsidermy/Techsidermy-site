@@ -5,6 +5,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const page = document.body.dataset.page;
+  const money = (n) => '$' + Number(n).toLocaleString('en-US');
 
   /* ---------- analytics: Umami (cookieless; loads after the page, ~2 KB) ----------
      Events (Umami → Events / Funnels):
@@ -144,91 +145,6 @@
     setTimeout(() => svg.remove(), 1400);
   }
 
-  /* ---------- ARCHIVE ---------- */
-  const money = (n) => '$' + n.toLocaleString('en-US');
-  function cardHTML(s, i) {
-    const img = s.images[0];
-    const media = img
-      ? `<img src="${img.src}" alt="${img.alt}" loading="lazy" class="${img.full ? 'full' : ''}">`
-      : `<div class="schematic"><span class="label">Awaiting specimen</span></div>`;
-    const price = s.price ? money(s.price) : (s.kind === 'commission' ? 'Private' : '');
-    return `
-      <button class="card rv" data-i="${i}" aria-haspopup="dialog">
-        <div class="media">${media}<span class="num">Nº ${s.num}</span><span class="ghost-num" aria-hidden="true">${s.num}</span></div>
-        <div class="body">
-          <div class="row"><span class="status" data-s="${s.status}">${s.statusLabel}</span><span class="meta">${s.series}</span></div>
-          <div class="row"><span class="name">${s.name}</span><span class="price">${price}</span></div>
-          <div class="meta">${s.device}${s.issued ? ' · ' + s.issued : ''}</div>
-        </div>
-      </button>`;
-  }
-
-  const visible = () => (window.SPECIMENS || []).map((sp, i) => [sp, i]).filter(([sp]) => !sp.hidden);
-  function slotsHTML(count) {
-    const nums = visible().map(([sp]) => parseInt(sp.num, 10)).filter((n) => !isNaN(n));
-    let n = (nums.length ? Math.max(...nums) : 0) + 1;
-    let out = '';
-    for (let k = 0; k < count; k++, n++) {
-      const num = String(n).padStart(4, '0');
-      const last = k === count - 1;
-      out += `<a class="slot rv${last ? ' slot--cta' : ''}" href="submit.html#intake-start" aria-label="Submit a specimen for drawer ${num}">
-          <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº ${num}</span><span class="ghost-num" aria-hidden="true">${num}</span></div>
-          <div class="body"><span class="status">Unassigned</span><span class="name">${last ? 'Your device' : 'Awaiting specimen'}</span><span class="meta">Submit a specimen →</span></div></a>`;
-    }
-    return out;
-  }
-
-  const reservedHTML = (num) => `<div class="slot slot--reserved rv" aria-label="Drawer ${num}, reserved">
-      <div class="media"><span class="num">Nº ${num}</span><span class="ghost-num" aria-hidden="true">${num}</span></div>
-      <div class="body"><span class="status" data-s="transit">Reserved</span><span class="name">On the bench</span><span class="meta">Specimen assigned</span></div></div>`;
-
-  const grid = $('#archive-grid');
-  if (grid && window.SPECIMENS) {
-    const forSale = (sp) => !!sp.price && (sp.status === 'available' || sp.status === 'reserve');
-    const toggle = $('#avail-toggle');
-    const note = $('#avail-note');
-    const render = () => {
-      const first = toggle && toggle.getAttribute('aria-pressed') === 'true';
-      let list = visible().sort((a, b) => parseInt(a[0].num, 10) - parseInt(b[0].num, 10));
-      if (first) list = list.filter(([sp]) => forSale(sp)).concat(list.filter(([sp]) => !forSale(sp)));
-      const slots = window.ARCHIVE_SLOTS || 0;
-      // numbers already assigned to specimens still in the queue show as reserved drawers
-      const have = new Set(list.map(([sp]) => parseInt(sp.num, 10)));
-      const maxN = Math.max(0, ...have);
-      const cells = list.map(([sp, i]) => [parseInt(sp.num, 10), cardHTML(sp, i)]);
-      for (let k = 1; k < maxN; k++) if (!have.has(k)) cells.push([k, reservedHTML(String(k).padStart(4, '0'))]);
-      if (!first) cells.sort((a, b) => a[0] - b[0]);
-      grid.innerHTML = cells.map((c) => c[1]).join('') + slotsHTML(slots);
-      const n = list.filter(([sp]) => forSale(sp)).length;
-      if (note) note.hidden = !(first && n === 0);
-      const cnt = $('#archive-count');
-      if (cnt) cnt.textContent = `${String(list.length).padStart(2, '0')} catalogued · ${String(n).padStart(2, '0')} for sale`;
-      observeReveals();
-    };
-    if (toggle) toggle.addEventListener('click', () => {
-      toggle.setAttribute('aria-pressed', toggle.getAttribute('aria-pressed') !== 'true');
-      render();
-    });
-    if (toggle && location.hash === '#available') toggle.setAttribute('aria-pressed', 'true');
-    render();
-    grid.addEventListener('click', (e) => {
-      const card = e.target.closest('.card');
-      if (card) openSpecimen(+card.dataset.i, card);
-    });
-  }
-
-  // home: pieces for sale (the section stays hidden until something is available)
-  const feat = $('#featured-grid');
-  if (feat && window.SPECIMENS) {
-    const list = visible().filter(([sp]) => sp.status === 'available' && sp.images.length).slice(0, 3);
-    if (list.length) {
-      feat.innerHTML = list.map(([sp, i]) => cardHTML(sp, i)).join('');
-      $('#home-shop').hidden = false;
-      observeReveals();
-      feat.addEventListener('click', (e) => { const card = e.target.closest('.card'); if (card) openSpecimen(+card.dataset.i, card); });
-    }
-  }
-
   // the next Files and their dates, written as a sentence (data in js/data.js)
   function comingUp() {
     const U = (window.UPCOMING || []).slice(0, 3);
@@ -270,99 +186,6 @@
   // home: number the sections that are showing, in order
   if ($('#study')) $$('main .sec-num').filter((el) => !el.closest('[hidden]')).forEach((el, i) => { el.textContent = '§ ' + String(i + 1).padStart(2, '0'); });
 
-  /* ---------- specimen dialog ---------- */
-  let lastFocus = null;
-  function ensureDialog() {
-    if ($('#spec-dialog')) return;
-    document.body.insertAdjacentHTML('beforeend', `
-      <div class="scrim" id="scrim"></div>
-      <aside class="dialog" id="spec-dialog" role="dialog" aria-modal="true" aria-labelledby="d-title">
-        <div class="d-head"><span class="label label--accent" id="d-num"></span><button class="close" id="d-close">Close</button></div>
-        <div class="d-body">
-          <div class="d-media"><div class="stage" id="d-stage"></div><span class="label" id="d-groups"></span><div class="thumbs" id="d-thumbs"></div></div>
-          <div class="d-info" id="d-info"></div>
-        </div>
-      </aside>`);
-    $('#d-close').addEventListener('click', closeSpecimen);
-    $('#scrim').addEventListener('click', closeSpecimen);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSpecimen(); });
-  }
-  function setStage(img, cap) {
-    $('#d-stage').innerHTML = (img
-      ? `<img src="${img.src}" alt="${img.alt || ''}" class="${img.full ? 'full' : ''}">`
-      : `<div class="schematic"><span class="label">Awaiting specimen</span></div>`)
-      + (cap ? `<div class="stage-cap"><span class="label label--accent">${cap.n} · ${cap.name}</span><span class="mono-sm">${cap.spec} · ${cap.note}</span></div>` : '');
-  }
-  function openSpecimen(i, fromEl) {
-    ensureDialog();
-    const s = window.SPECIMENS[i];
-    lastFocus = fromEl;
-    shopSeen(s.num);
-    $('#d-num').textContent = `Specimen Nº ${s.num} · ${s.series}`;
-    setStage(s.images[0]);
-    $('#d-thumbs').innerHTML = s.images.length > 1 ? s.images.map((im, k) =>
-      `<button aria-current="${k === 0}" data-k="${k}" title="${im.alt || ''}"><img src="${im.src}" alt=""></button>`).join('') : '';
-    const groups = [...new Set(s.images.map((im) => im.group).filter(Boolean))];
-    $('#d-groups').textContent = groups.length ? groups.join(' · ') : '';
-    $$('#d-thumbs button').forEach((b) => b.addEventListener('click', () => {
-      $$('#d-thumbs button, .comp').forEach((x) => x.setAttribute('aria-current', x === b));
-      setStage(s.images[+b.dataset.k]);
-    }));
-    const rows = [['Device', s.device], ['Issued', s.issued], ['Origin', s.origin], ['Received', s.received], ['Format', s.size], ['Edition', s.edition]]
-      .filter(([, v]) => v);
-    let buy = '';
-    if (s.price && (s.status === 'available' || s.status === 'reserve')) {
-      const href = s.checkout || 'mailto:techsidermy@gmail.com?subject=' + encodeURIComponent('Specimen Nº ' + s.num);
-      buy = `<div class="buy"><span class="label">${s.status === 'reserve' ? 'Reserve this specimen' : 'For sale · ships framed'}</span>
-        <span class="price-lg">${money(s.price)}</span>
-        <a class="btn" href="${href}" ${s.checkout ? 'target="_blank" rel="noopener"' : ''}>${s.status === 'reserve' ? 'Reserve' : 'Buy'} Nº ${s.num}</a>
-        <span class="mono-sm">Ships framed and ready to hang. Insured, signature required.</span></div>`;
-    } else if (s.kind === 'commission') {
-      buy = `<div class="buy"><span class="label">Private commission · not for sale</span>
-        <a class="btn btn--ghost" href="submit.html">Submit your own specimen</a></div>`;
-    } else {
-      buy = `<div class="buy"><span class="label">Forthcoming</span><span class="mono-sm">Follow <a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener"><u>@techsidermy.lab</u></a> for the release.</span></div>`;
-    }
-    $('#d-info').innerHTML = `
-      <div><span class="status" data-s="${s.status}">${s.statusLabel}</span>
-        <h2 class="h2 mt-1" id="d-title">${s.name}</h2>
-        <p class="mono-sm mt-1">${s.summary}</p></div>
-      <div class="record"><header><span class="label">Specimen record</span><span class="label label--accent">Nº ${s.num}</span></header>
-        <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
-      ${s.note ? `<div><span class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}</span><p class="note mt-1">“${s.note}”</p></div>` : ''}
-      ${s.components ? `<div><div class="row-between"><span class="label">Components · ${s.components.length}</span><span class="label">Tap to inspect</span></div>
-        <div class="comp-grid mt-1">${s.components.map((c, k) => `<button class="comp" data-c="${k}" aria-current="false">
-          <img src="${c.img}" alt="${c.name}" loading="lazy"><span class="cn">${c.n}</span><span class="ct">${c.name}</span><span class="cs">${c.spec}</span></button>`).join('')}</div></div>`
-      : (s.parts.length ? `<div><span class="label">Components · ${s.parts.length}</span>
-        <ul class="parts mt-1">${s.parts.map((p, k) => `<li><b>${String(k + 1).padStart(2, '0')}</b>${p}</li>`).join('')}</ul></div>` : '')}
-      ${buy}
-      ${/^\d+$/.test(s.num) ? `<a class="mono-sm permalink" href="specimen-${s.num}.html"><u>Open the full specimen page</u> →</a>` : ''}`;
-    $$('.comp', $('#d-info')).forEach((b) => b.addEventListener('click', () => {
-      const c = s.components[+b.dataset.c];
-      $$('#d-thumbs button, .comp').forEach((x) => x.setAttribute('aria-current', x === b));
-      setStage({ src: c.img, alt: c.name, full: true }, c);
-      if (window.innerWidth <= 860) $('#d-stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }));
-    $('#scrim').classList.add('on');
-    const dlg = $('#spec-dialog');
-    dlg.classList.add('on');
-    document.body.style.overflow = 'hidden';
-    dlg.scrollTop = 0;
-    setTimeout(() => {
-      const left = dlg.getBoundingClientRect().left;
-      if (fromEl && window.innerWidth > 860) wire(fromEl, left, 34);
-      $('#d-close').focus();
-    }, 460);
-  }
-  function closeSpecimen() {
-    const dlg = $('#spec-dialog');
-    if (!dlg || !dlg.classList.contains('on')) return;
-    dlg.classList.remove('on');
-    $('#scrim').classList.remove('on');
-    document.body.style.overflow = '';
-    if (lastFocus) lastFocus.focus({ preventScroll: true });
-  }
-
   /* ---------- SUBMIT: process board (each step opens downward) ---------- */
   const steps = $$('.step');
   if (steps.length) {
@@ -395,6 +218,290 @@
   }
 
   /* ---------- SUBMIT: multi-step intake form ---------- */
+  /* ---------- Stripe: shared by the commission form and the shop checkout ---------- */
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const STRIPE_JS = 'https://js.stripe.com/clover/stripe.js';   // pinned to match the server's API version
+  let stripeLoad = null;
+  function loadStripe() {
+    if (window.Stripe) return Promise.resolve(window.Stripe);
+    return stripeLoad || (stripeLoad = new Promise((res, rej) => {
+      const sc = document.createElement('script'); sc.src = STRIPE_JS; sc.async = true;
+      sc.onload = () => (window.Stripe ? res(window.Stripe) : rej(new Error('Stripe.js missing')));
+      sc.onerror = () => { stripeLoad = null; rej(new Error('Stripe.js blocked')); };
+      document.head.appendChild(sc);
+    }));
+  }
+  const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  const INK = '#0F1215', INK2 = '#47505A', INK3 = '#7E8790', TRACE = '#C2C9CE', PAPER = '#F3F5F6', ACCENT = '#E4531B';
+  const APPEARANCE = {
+    theme: 'flat',
+    variables: {
+      fontFamily: '"IBM Plex Mono", Menlo, Consolas, monospace', fontSizeBase: '15px', fontWeightNormal: '400',
+      colorPrimary: INK, colorText: INK, colorTextSecondary: INK2, colorTextPlaceholder: INK3, colorIcon: INK2,
+      colorBackground: '#FFFFFF', colorDanger: ACCENT, borderRadius: '0px', spacingUnit: '4px', gridRowSpacing: '20px', gridColumnSpacing: '22px'
+    },
+    rules: {
+      '.Label': { fontSize: '10.5px', fontWeight: '400', letterSpacing: '0.2em', textTransform: 'uppercase', color: INK3, marginBottom: '8px' },
+      '.Input': { backgroundColor: PAPER, border: '0', borderBottom: `1px solid ${TRACE}`, boxShadow: 'none', padding: '12px 2px', transition: 'border-color .2s, background-color .2s' },
+      '.Input:focus': { backgroundColor: '#FFFFFF', borderBottom: `1px solid ${INK}`, boxShadow: `inset 0 -1px 0 ${INK}`, outline: 'none' },
+      '.Input--invalid': { borderBottom: `1px solid ${ACCENT}`, boxShadow: `inset 0 -1px 0 ${ACCENT}`, color: INK },
+      '.Error': { fontSize: '11.5px', color: INK, marginTop: '6px' },
+      '.Tab': { backgroundColor: PAPER, border: `1px solid ${TRACE}`, boxShadow: 'none' },
+      '.Tab:hover': { borderColor: INK2 },
+      '.Tab--selected, .Tab--selected:hover, .Tab--selected:focus': { backgroundColor: '#FFFFFF', border: `1px solid ${INK}`, boxShadow: `inset 0 -2px 0 ${ACCENT}`, color: INK },
+      '.TabIcon--selected': { fill: INK }, '.TabLabel': { fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase' },
+      '.CheckboxInput': { borderRadius: '0px', border: `1.5px solid ${INK3}`, boxShadow: 'none' },
+      '.CheckboxInput--checked': { backgroundColor: ACCENT, borderColor: INK },
+      '.CheckboxLabel': { fontSize: '13px', color: INK2 }
+    }
+  };
+  const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap' }];
+
+
+  /* ==========================================================================
+     SHOP: the Shop page, product pages (specimen-<num>.html) and the checkout drawer.
+     Pages are built by tools/build.mjs; this adds live availability, the gallery,
+     release sign-ups and the in-page Stripe checkout (netlify/functions/shop.js).
+     ========================================================================== */
+  const SHOP_FN = '/.netlify/functions/shop';
+  const pieceOf = (num) => (window.SPECIMENS || []).find((p) => p.num === num);
+  const shipOf = (p) => {
+    if (p.ship != null && p.ship !== '') return Number(p.ship);
+    const tiers = Object.values((window.COMMISSION || {}).tiers || {});
+    const dim = String(p.size || '').split('·')[0].replace(/\s+/g, '');
+    const t = tiers.find((x) => String(x.frame).replace(/\s+/g, '') === dim);
+    return t ? Number(t.ship) : Math.max(0, ...tiers.map((x) => Number(x.ship) || 0));
+  };
+
+  // home: pieces for sale (the section stays hidden until something is available)
+  const feat = $('#featured-grid');
+  if (feat && window.SPECIMENS) {
+    const list = window.SPECIMENS.filter((sp) => !sp.hidden && sp.status === 'available' && sp.price && sp.images.length).slice(0, 3);
+    if (list.length) {
+      feat.innerHTML = list.map((sp) => `<a class="card card--sale rv" href="specimen-${sp.num}.html" data-num="${sp.num}">
+        <div class="media"><img src="${sp.images[0].src}" alt="${esc(sp.images[0].alt)}" loading="lazy" class="${sp.images[0].full ? 'full' : ''}"><span class="num">Nº ${sp.num}</span><span class="ghost-num" aria-hidden="true">${sp.num}</span><span class="one">1 of 1</span></div>
+        <div class="body"><div class="row"><span class="status" data-s="available">For sale</span><span class="meta">${esc(sp.series)}</span></div>
+          <div class="row"><span class="name">${esc(sp.name)}</span><span class="price">${money(sp.price)}</span></div>
+          <div class="meta">${esc([sp.device, sp.issued].filter(Boolean).join(' · '))}</div><span class="card-cta">View and buy →</span></div></a>`).join('');
+      $('#home-shop').hidden = false;
+      observeReveals();
+    }
+  }
+
+  /* live availability: a piece sold or mid-checkout shows it everywhere at once, before js/data.js is updated */
+  const saleCards = $$('.card--sale[data-num]');
+  const buyBox = $('.pp-buy[data-num]');
+  const liveNums = [...new Set([...saleCards.map((c) => c.dataset.num), ...(buyBox && $('[data-buy]', buyBox) ? [buyBox.dataset.num] : [])])];
+  const live = {};
+  function applyLive() {
+    saleCards.forEach((c) => {
+      const st = live[c.dataset.num]; if (!st || st === 'available') return;
+      c.classList.add(st === 'sold' ? 'is-sold' : 'is-held');
+      const tag = $('.status', c); if (tag) { tag.dataset.s = st === 'sold' ? 'dissection' : 'reserve'; tag.textContent = st === 'sold' ? 'Sold' : 'In someone’s cart'; }
+      const cta = $('.card-cta', c); if (cta) cta.textContent = st === 'sold' ? 'Sold · view specimen →' : 'View specimen →';
+    });
+    if (buyBox && live[buyBox.dataset.num] && live[buyBox.dataset.num] !== 'available' && !buyBox.classList.contains('is-mine')) markBox(live[buyBox.dataset.num]);
+  }
+  function markBox(st) {
+    const btns = $$('[data-buy]');
+    const msg = $('.pp-live', buyBox);
+    if (st === 'sold') {
+      buyBox.classList.add('is-sold');
+      btns.forEach((b) => { b.disabled = true; b.textContent = 'Sold'; });
+      msg.innerHTML = `This specimen has found its home. <a href="archive.html"><u>See what’s for sale</u></a> or <a href="submit.html#intake-start"><u>commission your own</u></a>.`;
+    } else if (st === 'held') {
+      buyBox.classList.add('is-held');
+      msg.textContent = 'Someone is checking out this piece right now. If they don’t finish, it’s back within 30 minutes.';
+      btns.forEach((b) => { b.disabled = true; b.textContent = 'In someone’s cart'; });
+      setTimeout(() => checkLive(true), 5 * 60e3);
+    }
+    msg.hidden = false; $('#pp-bar') && $('#pp-bar').classList.add('off');
+  }
+  function checkLive(again) {
+    if (!liveNums.length || !/techsidermy\.store$|netlify\.app$/.test(location.hostname)) return;
+    fetch(`${SHOP_FN}?nums=${liveNums.join(',')}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || !j.status) return;
+      Object.assign(live, j.status);
+      if (again && buyBox && live[buyBox.dataset.num] === 'available') { buyBox.classList.remove('is-held'); $$('[data-buy]').forEach((b) => { b.disabled = false; b.textContent = b.closest('.pp-bar') ? 'Buy' : `Buy Nº ${buyBox.dataset.num}`; }); $('.pp-live', buyBox).hidden = true; }
+      applyLive();
+    }).catch(() => { /* no live data: the page still sells; the server checks again at checkout */ });
+  }
+  checkLive();
+
+  /* product page gallery: thumbs swap the main image */
+  const stage = $('#pp-main');
+  $$('.pp-thumbs button').forEach((b) => b.addEventListener('click', () => {
+    $$('.pp-thumbs button').forEach((x) => x.setAttribute('aria-current', String(x === b)));
+    stage.src = b.dataset.src; stage.alt = b.dataset.alt; stage.classList.toggle('full', !!b.dataset.full);
+    stage.removeAttribute('width'); stage.removeAttribute('height');
+    const cap = $('#pp-cap'); if (cap) cap.textContent = b.dataset.alt;
+  }));
+
+  /* product page: a compact buy bar slides up once the buy box scrolls out of view */
+  const bar = $('#pp-bar');
+  if (bar && buyBox && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => { const show = !e.isIntersecting && e.boundingClientRect.top < 0; bar.classList.toggle('on', show); bar.setAttribute('aria-hidden', String(!show)); $('button', bar).tabIndex = show ? 0 : -1; })
+      .observe(buyBox);
+  }
+
+  /* release sign-ups (Netlify form "release-notify"; it pings the lab inbox) */
+  $$('form.notify').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = $('button', f); b.disabled = true; b.textContent = 'Saving…';
+    try {
+      const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)).toString() });
+      if (!r.ok) throw new Error(r.status);
+      $('.notify-row', f).hidden = true; $('.notify-ok', f).hidden = false;
+      track('notify-signup', { num: f.elements.num ? f.elements.num.value : '' });
+    } catch (x) { b.disabled = false; b.textContent = 'Try again'; }
+  }));
+
+  /* ---------- the checkout drawer: slides in from the right, wired to the Buy button ---------- */
+  let co = null;
+  function coShell() {
+    if ($('#co')) return;
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="scrim" id="co-scrim"></div>
+      <aside class="co" id="co" role="dialog" aria-modal="true" aria-labelledby="co-title" aria-hidden="true">
+        <div class="co-head"><span class="label label--accent" id="co-title">Checkout</span><button class="close" type="button" id="co-close">Close</button></div>
+        <div class="co-body" id="co-body"></div>
+      </aside>`);
+    $('#co-close').addEventListener('click', coClose);
+    $('#co-scrim').addEventListener('click', coClose);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#co').classList.contains('on')) coClose(); });
+  }
+  function coClose() {
+    const el = $('#co'); if (!el || !el.classList.contains('on')) return;
+    if (co && co.busy) return;
+    el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); $('#co-scrim').classList.remove('on'); document.body.style.overflow = '';
+    if (co && co.from) co.from.focus({ preventScroll: true });
+  }
+  function coOpen(num, from) {
+    const p = pieceOf(num); if (!p) return;
+    coShell();
+    const ship = shipOf(p), img = p.images[0];
+    co = { num, from, busy: false };
+    $('#co-title').textContent = `Checkout · Nº ${num}`;
+    $('#co-body').innerHTML = `
+      <div class="co-item">${img ? `<img src="${img.src}" alt="">` : '<span></span>'}
+        <div><b>${esc(p.name)}</b><span class="mono-sm">Specimen Nº ${num} · one of one</span><span class="mono-sm">${esc(String(p.size || '').split('·')[0].trim())}, framed</span></div></div>
+      <div class="co-sum" id="co-sum">
+        <div class="pb-row"><span>Specimen</span><span>${money(p.price)}</span></div>
+        <div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
+        <div class="pb-row pb-total"><span>Total</span><span id="co-total">${money(p.price + ship)}</span></div></div>
+      <div class="co-load" id="co-load"><span class="label">Opening secure checkout…</span><i></i></div>
+      <form class="co-form" id="co-form" hidden novalidate>
+        <label class="co-l" for="co-email">Email for your receipt and tracking</label>
+        <input class="co-in" id="co-email" type="email" autocomplete="email" required placeholder="you@email.com">
+        <span class="co-l">Ship to</span><div id="co-ship"></div>
+        <span class="co-l">Payment</span><div id="co-pay"></div>
+        <button type="button" class="promo-open" id="co-promo-open" aria-expanded="false">Have a promo code?</button>
+        <div class="promo-row" id="co-promo-row" hidden><input id="co-promo" class="co-in" placeholder="Code" autocomplete="off"><button type="button" class="btn btn--sm btn--ghost" id="co-promo-apply">Apply</button></div>
+        <p class="co-msg mono-sm" id="co-promo-msg"></p>
+        <button type="submit" class="btn co-pay" id="co-go" disabled>Pay ${money(p.price + ship)}</button>
+        <p class="co-err" id="co-err" role="alert"></p>
+        <ul class="co-trust"><li>Secured by Stripe. Card details never touch our server.</li><li>Ships framed, insured, signature on delivery.</li><li>${(window.RETURNS || {}).shopDays || 7}-day returns.</li></ul>
+      </form>`;
+    $('#co-scrim').classList.add('on');
+    const el = $('#co'); el.classList.add('on'); el.setAttribute('aria-hidden', 'false'); el.scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => { if (from && window.innerWidth > 860) wire(from, el.getBoundingClientRect().left, 34); $('#co-close').focus(); }, 460);
+    track('shop-checkout-open', { num });
+    coStart(p, ship).catch((e) => coFail(e));
+  }
+  const holdKey = (num) => 'tsd-hold-' + num;
+  async function coStart(p, ship) {
+    let hold = ''; try { hold = sessionStorage.getItem(holdKey(p.num)) || ''; } catch (e) { /* */ }
+    const call = (ui) => fetch(SHOP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ num: p.num, ui, hold }) }).then((r) => r.json());
+    let r = await call('custom');
+    if (r.sold || r.held) { coClose(); live[p.num] = r.sold ? 'sold' : 'held'; markBox(live[p.num]); return; }
+    if (r.offline || r.error) throw new Error(r.error || 'offline');
+    try { sessionStorage.setItem(holdKey(p.num), r.session || ''); } catch (e) { /* */ }
+    if (r.url) { location.href = r.url; return; }
+    try { await coMount(p, ship, r); }
+    catch (e) {
+      console.warn('in-page checkout unavailable, using Stripe’s page', e);
+      hold = r.session || hold; r = await call('hosted');
+      if (r.url) { location.href = r.url; return; }
+      throw e;
+    }
+  }
+  async function coMount(p, ship, r) {
+    const Stripe = await within(loadStripe(), 8000);
+    const checkout = Stripe(r.publishableKey).initCheckout({ clientSecret: r.clientSecret, elementsOptions: { appearance: APPEARANCE, fonts: FONTS, loader: 'auto' } });
+    const shipEl = checkout.createShippingAddressElement();
+    const payEl = checkout.createPaymentElement({ layout: 'tabs' });
+    shipEl.mount('#co-ship'); payEl.mount('#co-pay');
+    const res = await within(checkout.loadActions(), 15000);
+    if (!res || res.type !== 'success') throw new Error((res && res.error && res.error.message) || 'Checkout did not load');
+    const actions = res.actions, go = $('#co-go'), err = $('#co-err');
+    let total = money(p.price + ship);
+    const render = (sess) => {
+      if (!sess || !sess.total) return;
+      total = (sess.total.total && sess.total.total.amount) || total;
+      const disc = sess.total.discount && Number(sess.total.discount.minorUnitsAmount) > 0 ? sess.total.discount.amount : '';
+      $('#co-sum').innerHTML = `<div class="pb-row"><span>Specimen</span><span>${money(p.price)}</span></div>
+        <div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
+        ${disc ? `<div class="pb-row pb-disc"><span>Promo code</span><span>−${esc(String(disc).replace(/^-/, ''))}</span></div>` : ''}
+        <div class="pb-row pb-total"><span>Total</span><span>${esc(total)}</span></div>`;
+      if (!co.busy) go.textContent = `Pay ${total}`;
+    };
+    render(actions.getSession());
+    if (typeof checkout.on === 'function') checkout.on('change', render);
+    $('#co-load').hidden = true; $('#co-form').hidden = false; go.disabled = false;
+    track('shop-pay-view', { num: p.num });
+    const pOpen = $('#co-promo-open'), pRow = $('#co-promo-row'), pIn = $('#co-promo'), pMsg = $('#co-promo-msg');
+    pOpen.onclick = () => { pRow.hidden = !pRow.hidden; pOpen.setAttribute('aria-expanded', String(!pRow.hidden)); if (!pRow.hidden) pIn.focus(); };
+    $('#co-promo-apply').onclick = async () => {
+      const code = pIn.value.trim(); if (!code) return pIn.focus();
+      pMsg.textContent = 'Checking…';
+      let x; try { x = await actions.applyPromotionCode(code); } catch (e2) { x = { type: 'error', error: e2 }; }
+      if (x && (x.type === 'error' || x.error)) { pMsg.textContent = (x.error && x.error.message) || 'That code isn’t valid.'; return; }
+      pMsg.textContent = 'Code applied.'; pRow.hidden = true; track('promo-applied', { where: 'shop' }); render((x && x.session) || actions.getSession());
+    };
+    $('#co-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = $('#co-email').value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter an email for your receipt and tracking.'; $('#co-email').focus(); return; }
+      co.busy = true; go.disabled = true; go.textContent = 'Processing…'; err.textContent = '';
+      let out;
+      try {
+        if (typeof actions.updateEmail === 'function') { const u = await actions.updateEmail(email); if (u && u.type === 'error') throw u.error; }
+        out = await actions.confirm({ redirect: 'if_required', ...(typeof actions.updateEmail === 'function' ? {} : { email }) });
+      } catch (x) { out = { type: 'error', error: x }; }
+      co.busy = false;
+      if (out && (out.type === 'error' || out.error)) {
+        err.textContent = (out.error && out.error.message) || 'Payment didn’t go through. Check the details and try again.';
+        go.disabled = false; go.textContent = `Pay ${total}`; return;
+      }
+      coDone(p, total, email);
+    };
+  }
+  function coDone(p, total, email) {
+    try { sessionStorage.removeItem(holdKey(p.num)); } catch (e) { /* */ }
+    track('shop-paid', { num: p.num, revenue: Number(String(total).replace(/[^0-9.]/g, '')) || undefined, currency: 'USD' });
+    $('#co-title').textContent = 'Order confirmed';
+    $('#co-body').innerHTML = `<div class="co-done"><span class="label label--accent">Specimen Nº ${p.num} · paid</span>
+      <h3 class="h2">It’s yours<span class="dot">.</span></h3>
+      <p class="mono-sm">Thank you. ${email ? `A receipt is on its way to ${esc(email)}.` : 'A receipt is on its way.'} We pack it double-boxed and insured, and you’ll get tracking the day it ships.</p>
+      <button class="btn" type="button" id="co-ok">Done</button></div>`;
+    $('#co-ok').onclick = coClose;
+    if (buyBox) { buyBox.classList.add('is-mine'); markBox('sold'); $('.pp-live', buyBox).textContent = 'It’s yours. Thank you. Tracking arrives by email the day it ships.'; }
+  }
+  function coFail(e) {
+    console.warn(e);
+    const l = $('#co-load'); if (!l) return;
+    l.innerHTML = `<span class="label">Checkout couldn’t open</span><p class="mono-sm">Nothing was charged. Try again in a moment, or email <a href="mailto:techsidermy@gmail.com?subject=${encodeURIComponent('Buying Specimen Nº ' + (co && co.num))}"><u>techsidermy@gmail.com</u></a> and we’ll send a secure link.</p>
+      <button class="btn btn--sm" type="button" id="co-retry">Try again</button>`;
+    $('#co-retry').onclick = () => coOpen(co.num, co.from);
+  }
+  $$('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (once('buy')) track('buy-click', { label: 'Buy', page: location.pathname }); coOpen(b.dataset.buy, b); }));
+  // back from Stripe's hosted page
+  if (buyBox && new URLSearchParams(location.search).get('paid')) {
+    const p = pieceOf(buyBox.dataset.num);
+    if (p) { buyBox.classList.add('is-mine'); markBox('sold'); $('.pp-live', buyBox).textContent = 'It’s yours. Thank you. A receipt is on its way, and tracking arrives the day it ships.'; track('shop-paid', { num: p.num, via: 'hosted' }); }
+  }
+
   const form = $('#intake');
   if (form) {
     const panes = $$('.panel-step', form);
@@ -520,43 +627,7 @@
     /* ---------- step 05: Stripe's secure fields, styled to match the site ----------
        Stripe.js is loaded only on the review step. If it can't load (blocked, offline,
        no publishable key) the client goes to Stripe's hosted page instead. */
-    const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const STRIPE_JS = 'https://js.stripe.com/clover/stripe.js';   // pinned to match the server's API version
-    let stripeLoad = null, mounted = [];
-    function loadStripe() {
-      if (window.Stripe) return Promise.resolve(window.Stripe);
-      return stripeLoad || (stripeLoad = new Promise((res, rej) => {
-        const sc = document.createElement('script'); sc.src = STRIPE_JS; sc.async = true;
-        sc.onload = () => (window.Stripe ? res(window.Stripe) : rej(new Error('Stripe.js missing')));
-        sc.onerror = () => { stripeLoad = null; rej(new Error('Stripe.js blocked')); };
-        document.head.appendChild(sc);
-      }));
-    }
-    const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
-    const INK = '#0F1215', INK2 = '#47505A', INK3 = '#7E8790', TRACE = '#C2C9CE', PAPER = '#F3F5F6', ACCENT = '#E4531B';
-    const APPEARANCE = {
-      theme: 'flat',
-      variables: {
-        fontFamily: '"IBM Plex Mono", Menlo, Consolas, monospace', fontSizeBase: '15px', fontWeightNormal: '400',
-        colorPrimary: INK, colorText: INK, colorTextSecondary: INK2, colorTextPlaceholder: INK3, colorIcon: INK2,
-        colorBackground: '#FFFFFF', colorDanger: ACCENT, borderRadius: '0px', spacingUnit: '4px', gridRowSpacing: '20px', gridColumnSpacing: '22px'
-      },
-      rules: {
-        '.Label': { fontSize: '10.5px', fontWeight: '400', letterSpacing: '0.2em', textTransform: 'uppercase', color: INK3, marginBottom: '8px' },
-        '.Input': { backgroundColor: PAPER, border: '0', borderBottom: `1px solid ${TRACE}`, boxShadow: 'none', padding: '12px 2px', transition: 'border-color .2s, background-color .2s' },
-        '.Input:focus': { backgroundColor: '#FFFFFF', borderBottom: `1px solid ${INK}`, boxShadow: `inset 0 -1px 0 ${INK}`, outline: 'none' },
-        '.Input--invalid': { borderBottom: `1px solid ${ACCENT}`, boxShadow: `inset 0 -1px 0 ${ACCENT}`, color: INK },
-        '.Error': { fontSize: '11.5px', color: INK, marginTop: '6px' },
-        '.Tab': { backgroundColor: PAPER, border: `1px solid ${TRACE}`, boxShadow: 'none' },
-        '.Tab:hover': { borderColor: INK2 },
-        '.Tab--selected, .Tab--selected:hover, .Tab--selected:focus': { backgroundColor: '#FFFFFF', border: `1px solid ${INK}`, boxShadow: `inset 0 -2px 0 ${ACCENT}`, color: INK },
-        '.TabIcon--selected': { fill: INK }, '.TabLabel': { fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase' },
-        '.CheckboxInput': { borderRadius: '0px', border: `1.5px solid ${INK3}`, boxShadow: 'none' },
-        '.CheckboxInput--checked': { backgroundColor: ACCENT, borderColor: INK },
-        '.CheckboxLabel': { fontSize: '13px', color: INK2 }
-      }
-    };
-    const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap' }];
+    let mounted = [];
 
     function showPayStep() {
       form.style.display = 'none'; payStep.hidden = false;

@@ -4,8 +4,12 @@
    itself from this list.
 
    status:   available | reserve | dissection | transit | private | forthcoming
-   checkout: paste a Stripe Payment Link (https://buy.stripe.com/...) for
-             pieces that are for sale. Leave '' for anything not for sale.
+   TO SELL A PIECE: set status 'available' and a price. That's it: the Shop lists it
+             first and its page gets a Buy button with the built-in checkout.
+   ship:     insured shipping for a shop piece (optional; blank = the commission
+             rate for the same frame size, e.g. 11 × 14 in → $28).
+   checkout: only for 'reserve' pieces: a Stripe Payment Link for the deposit.
+             Leave '' otherwise.
    images:   first image is the card cover. Add `full: true` for photos that
              should fill the frame (wall shots, plates) instead of cut-outs.
    ========================================================================== */

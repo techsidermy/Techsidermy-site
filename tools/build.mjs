@@ -29,8 +29,19 @@ const all = ctx.window.SPECIMENS || [];
   const tiers = Object.fromEntries(Object.entries(C.tiers || {}).map(([k, t]) => [k, { frame: t.frame, price: t.price, ship: t.ship || 0 }]));
   write('netlify/lib/pricing.json', JSON.stringify({ tiers, deviceGraceDays: C.deviceGraceDays || 14 }, null, 2) + '\n');
 }
-// Shop Payment Links → specimen, so the Stripe webhook can record a shop sale (netlify/functions/stripe-webhook.js)
-write('netlify/lib/shop.json', JSON.stringify(all.filter((s) => s.checkout && s.num).map((s) => ({ num: s.num, name: s.name, price: s.price || null, ship: s.ship ?? null, checkout: s.checkout })), null, 2) + '\n');
+// insured shipping for a shop piece: its own `ship`, else the commission rate for the same frame size, else the largest rate
+function shipFor(s) {
+  if (s.ship != null && s.ship !== '') return Number(s.ship);
+  const tiers = Object.values((ctx.window.COMMISSION || {}).tiers || {});
+  const dim = String(s.size || '').split('·')[0].replace(/\s+/g, '');
+  const t = tiers.find((t) => String(t.frame).replace(/\s+/g, '') === dim);
+  return t ? Number(t.ship) : Math.max(0, ...tiers.map((t) => Number(t.ship) || 0));
+}
+// the shop catalogue for the server: what's for sale, at what price (netlify/functions/shop.js + stripe-webhook.js).
+// Stripe only ever charges these numbers, never what a browser sends.
+write('netlify/lib/shop.json', JSON.stringify(all.filter((s) => !s.hidden && /^\d+$/.test(s.num) && s.price).map((s) => ({
+  num: s.num, name: s.name, device: s.device, status: s.status, price: Number(s.price), ship: shipFor(s), size: s.size || '',
+  image: s.images && s.images[0] ? s.images[0].src : null, checkout: s.checkout || '' })), null, 2) + '\n');
 const specimens = all.filter((s) => !s.hidden && /^\d+$/.test(s.num))
   .sort((a, b) => parseInt(a.num, 10) - parseInt(b.num, 10));
 const forSale = (s) => !!s.price && (s.status === 'available' || s.status === 'reserve');
@@ -144,18 +155,48 @@ for (const s of specimens) {
       offers: { '@type': 'Offer', price: String(s.price), priceCurrency: 'USD', url, seller: { '@id': BASE + '/#org' },
         availability: s.status === 'available' ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder',
         itemCondition: 'https://schema.org/NewCondition',
-        ...(s.ship != null ? { shippingDetails: shipping(s.ship) } : {}),
+        shippingDetails: shipping(shipFor(s)),
         hasMerchantReturnPolicy: s.kind === 'commission' ? commissionReturns : shopReturns }
     });
   }
 
-  const buy = forSale(s)
-    ? `<div class="buy"><span class="label">${s.status === 'reserve' ? 'Reserve this specimen' : 'For sale · ships framed'}</span>
-        <span class="price-lg">$${Number(s.price).toLocaleString('en-US')}</span>
-        <a class="btn" href="${esc(s.checkout || 'mailto:techsidermy@gmail.com?subject=' + encodeURIComponent('Specimen Nº ' + s.num))}"${s.checkout ? ' target="_blank" rel="noopener"' : ''}>${s.status === 'reserve' ? 'Reserve' : 'Buy'} Nº ${s.num}</a>
-        <span class="mono-sm">Ships framed and ready to hang. Insured, signature required.</span></div>`
-    : `<div class="buy"><span class="label">${s.kind === 'commission' ? 'Private commission · not for sale' : 'Not currently available'}</span>
-        <a class="btn btn--ghost" href="submit.html">Commission your own specimen</a></div>`;
+  const price = (n) => '$' + Number(n).toLocaleString('en-US');
+  const notify = (num, label) => `<form class="notify" name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+          <input type="hidden" name="form-name" value="release-notify"><input type="hidden" name="num" value="${esc(num)}">
+          <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p>
+          <label class="label" for="nt-${esc(num)}">${label}</label>
+          <div class="notify-row"><input id="nt-${esc(num)}" type="email" name="email" required autocomplete="email" placeholder="you@email.com"><button class="btn btn--sm" type="submit">Notify me</button></div>
+          <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>`;
+  const lowComm = Math.min(...Object.values(COMM.tiers || { x: { price: 175 } }).map((t) => t.price));
+  const buy = s.status === 'available' && s.price
+    ? `<div class="pp-buy" id="buy" data-num="${s.num}">
+          <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ ${price(shipFor(s))} insured shipping</span></div>
+          <span class="pp-one"><i></i>One of one. This is the only one that exists.</span>
+          <button class="btn pp-buy-btn" type="button" data-buy="${s.num}">Buy Nº ${s.num}</button>
+          <ul class="pp-trust">
+            <li>Ships framed and ready to hang</li><li>Insured, signature on delivery</li>
+            <li>${RET.shopDays}-day returns</li><li>Secure checkout by Stripe</li></ul>
+          <p class="pp-live mono-sm" hidden></p>
+        </div>`
+    : forSale(s)
+      ? `<div class="pp-buy" id="buy" data-num="${s.num}">
+          <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">Reservations open</span></div>
+          <a class="btn" href="${esc(s.checkout || 'mailto:techsidermy@gmail.com?subject=' + encodeURIComponent('Reserve Specimen Nº ' + s.num))}"${s.checkout ? ' target="_blank" rel="noopener"' : ''}>Reserve Nº ${s.num}</a>
+          <ul class="pp-trust"><li>One of one</li><li>Ships framed, insured</li></ul></div>`
+      : `<div class="pp-buy pp-buy--off" id="buy">
+          <span class="status" data-s="${esc(s.status)}">${esc(s.statusLabel)}</span>
+          <p class="mono-sm">${s.kind === 'commission' ? 'A private commission, made from a client’s own device. Not for sale, but yours can be next.' : 'Not for sale yet. It’s released into the shop when it leaves the bench.'}</p>
+          <a class="btn" href="submit.html#intake-start">Commission your own · from ${price(lowComm)}</a>
+          ${notify(s.num, s.kind === 'commission' ? 'Hear about pieces for sale' : 'Tell me when it’s released')}
+        </div>`;
+  const bar = s.status === 'available' && s.price
+    ? `<div class="pp-bar" id="pp-bar" aria-hidden="true"><span><b>Nº ${s.num}</b> ${esc(s.name)}</span><span class="pp-bar-p">${price(s.price)}</span><button class="btn btn--sm" type="button" data-buy="${s.num}" tabindex="-1">Buy</button></div>` : '';
+  const gallery = s.images.length ? `<div class="pp-gallery">
+          <figure class="pp-stage"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br br_"></span>
+            <img id="pp-main" src="${esc(s.images[0].src)}" alt="${esc(s.images[0].alt)}"${dims(s.images[0].src)} fetchpriority="high" class="${s.images[0].full ? 'full' : ''}">
+            <figcaption class="mono-sm" id="pp-cap">${esc(s.images[0].alt)}</figcaption></figure>
+          ${s.images.length > 1 ? `<div class="pp-thumbs">${s.images.map((im, k) => `<button type="button" data-src="${esc(im.src)}" data-alt="${esc(im.alt)}" data-full="${im.full ? 1 : ''}" aria-current="${k === 0}" aria-label="View: ${esc(im.alt)}"><img src="${esc(im.src)}" alt=""${dims(im.src)} loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}
+        </div>` : `<div class="pp-gallery"><figure class="pp-stage pp-stage--empty"><span class="label">Awaiting photographs</span></figure></div>`;
 
   const page = `<!doctype html>
 <html lang="en">
@@ -177,63 +218,127 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=39">
+<link rel="stylesheet" href="css/site.css?v=40">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
-<body data-page="archive">
+<body data-page="archive" class="is-product">
 <header data-site-head></header>
 <main>
-  <section class="hero" style="padding-bottom:32px">
+  <section class="pp">
     <div class="wrap">
       <nav class="mono-sm crumbs" aria-label="Breadcrumb"><a href="archive.html"><u>Shop</u></a> · Nº ${s.num}</nav>
-      <span class="label label--accent mt-2">Specimen Nº ${s.num} · ${esc(s.series)}</span>
-      <div class="row-between">
-        <h1 class="display">${esc(s.name)}<span class="dot">.</span></h1>
-        <p class="lede" style="max-width:44ch">${esc(s.summary)}</p>
+      <div class="pp-grid">
+        ${gallery}
+        <div class="pp-info">
+          <span class="label label--accent">Specimen Nº ${s.num} · ${esc(s.series)}</span>
+          <h1 class="pp-title">${esc(s.name)}<span class="dot">.</span></h1>
+          <p class="pp-device">${esc(what)}</p>
+          ${buy}
+          <p class="pp-summary">${esc(s.summary)}</p>
+          <div class="record"><header><span class="label">Specimen record</span><span class="label label--accent">Nº ${s.num}</span></header>
+            <dl>${record.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+          ${s.note ? `<div><span class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}</span><p class="note mt-1">“${esc(s.note)}”</p></div>` : ''}
+          ${s.parts.length ? `<div><span class="label">Components · ${s.parts.length}</span>
+            <ul class="parts mt-1">${s.parts.map((p, k) => `<li><b>${String(k + 1).padStart(2, '0')}</b>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+        </div>
       </div>
     </div>
   </section>
-  <section style="padding-bottom:120px">
-    <div class="wrap spec-page">
-      <div class="spec-figs">
-        ${s.images.map((im, k) => `<figure><img src="${esc(im.src)}" alt="${esc(im.alt)}"${dims(im.src)}${k ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'} class="${im.full ? 'full' : ''}"><figcaption class="mono-sm">${esc(im.alt)}</figcaption></figure>`).join('\n        ')}
-      </div>
-      <div class="spec-info">
-        <div><span class="status" data-s="${esc(s.status)}">${esc(s.statusLabel)}</span></div>
-        <div class="record"><header><span class="label">Specimen record</span><span class="label label--accent">Nº ${s.num}</span></header>
-          <dl>${record.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
-        ${s.note ? `<div><span class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}</span><p class="note mt-1">“${esc(s.note)}”</p></div>` : ''}
-        ${s.parts.length ? `<div><span class="label">Components · ${s.parts.length}</span>
-          <ul class="parts mt-1">${s.parts.map((p, k) => `<li><b>${String(k + 1).padStart(2, '0')}</b>${esc(p)}</li>`).join('')}</ul></div>` : ''}
-        ${buy}
+  <section class="pp-next">
+    <div class="wrap">
+      <div class="exhibit">
+        <div><span class="label label--accent">Have a device worth keeping?</span>
+          <h2 class="h2 mt-1">Make yours<br>a specimen<span class="dot">.</span></h2></div>
+        <div style="display:grid; gap:20px; align-content:center">
+          <p class="lede">Send in the phone, Game Boy, iPod or camera you can’t throw away. It comes back dissected, mounted at 1:1 and framed. From ${price(lowComm)}.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:12px"><a class="btn" href="submit.html#intake-start">Start a commission</a><a class="btn btn--ghost" href="archive.html">Back to the shop</a></div>
+        </div>
       </div>
     </div>
   </section>
+  ${bar}
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=25"></script>
-<script src="js/site.js?v=25"></script>
+<script src="js/site.js?v=26"></script>
 </body>
 </html>
 `;
   write(`specimen-${s.num}.html`, page);
 }
 
-/* ---------- catalogue index on the Archive (plain links crawlers can follow) ---------- */
-const archive = read('archive.html');
-const START = '<!-- catalogue:start -->', END = '<!-- catalogue:end -->';
-if (archive.includes(START) && archive.includes(END)) {
-  const list = specimens.length ? `
-      <section class="catalogue mt-4" aria-labelledby="cat-h">
-        <h2 class="label" id="cat-h">Catalogue index</h2>
-        <ol>${specimens.map((s) => `
-          <li><a href="specimen-${s.num}.html"><span class="c-num">Nº ${s.num}</span><span class="c-name">${esc(s.name)}</span><span class="c-meta">${esc([s.device, s.issued].filter(Boolean).join(' · '))}</span><span class="c-stat">${esc(s.statusLabel)}</span></a></li>`).join('')}
-        </ol>
+/* ---------- the Shop page: for-sale pieces first, then the rest of the Archive (static HTML: crawlable, fast) ---------- */
+{
+  const archive = read('archive.html');
+  const START = '<!-- shop:start -->', END = '<!-- shop:end -->';
+  const price = (n) => '$' + Number(n).toLocaleString('en-US');
+  const lowComm = Math.min(...Object.values(COMM.tiers || { x: { price: 175 } }).map((t) => t.price));
+  const sale = specimens.filter(forSale).sort((a, b) => (a.status === 'available' ? 0 : 1) - (b.status === 'available' ? 0 : 1));
+  const rank = { dissection: 0, transit: 1, forthcoming: 3 };
+  const rest = specimens.filter((s) => !forSale(s)).sort((a, b) => (a.kind === 'commission') - (b.kind === 'commission') || (rank[a.status] ?? 2) - (rank[b.status] ?? 2) || parseInt(a.num, 10) - parseInt(b.num, 10));
+  const media = (s) => s.images[0]
+    ? `<img src="${esc(s.images[0].src)}" alt="${esc(s.images[0].alt)}"${dims(s.images[0].src)} loading="lazy" decoding="async" class="${s.images[0].full ? 'full' : ''}">`
+    : '<div class="schematic"><span class="label">Awaiting specimen</span></div>';
+  const card = (s, on) => `
+          <a class="card${on ? ' card--sale' : ''} rv" href="specimen-${s.num}.html" data-num="${s.num}">
+            <div class="media">${media(s)}<span class="num">Nº ${s.num}</span><span class="ghost-num" aria-hidden="true">${s.num}</span>${on ? '<span class="one">1 of 1</span>' : ''}</div>
+            <div class="body">
+              <div class="row"><span class="status" data-s="${esc(s.status)}">${on ? (s.status === 'reserve' ? 'Reservations open' : 'For sale') : esc(s.statusLabel)}</span><span class="meta">${esc(s.series)}</span></div>
+              <div class="row"><span class="name">${esc(s.name)}</span><span class="price">${on ? price(s.price) : (s.kind === 'commission' ? 'Private' : '')}</span></div>
+              <div class="meta">${esc([s.device, s.issued].filter(Boolean).join(' · '))}</div>
+              <span class="card-cta">${on ? (s.status === 'reserve' ? 'View and reserve →' : 'View and buy →') : 'View specimen →'}</span>
+            </div>
+          </a>`;
+  const nums = specimens.map((s) => parseInt(s.num, 10));
+  const maxN = nums.length ? Math.max(...nums) : 0;
+  const reserved = [];
+  for (let k = 1; k < maxN; k++) if (!nums.includes(k)) { const n = String(k).padStart(4, '0'); reserved.push(`
+          <div class="slot slot--reserved rv" aria-label="Drawer ${n}, reserved"><div class="media"><span class="num">Nº ${n}</span><span class="ghost-num" aria-hidden="true">${n}</span></div>
+            <div class="body"><span class="status" data-s="transit">Reserved</span><span class="name">On the bench</span><span class="meta">Specimen assigned</span></div></div>`); }
+  const slotsN = ctx.window.ARCHIVE_SLOTS || 0, slots = [];
+  for (let k = 0; k < slotsN; k++) { const n = String(maxN + 1 + k).padStart(4, '0'), last = k === slotsN - 1; slots.push(`
+          <a class="slot rv${last ? ' slot--cta' : ''}" href="submit.html#intake-start" aria-label="Submit a specimen for drawer ${n}">
+            <div class="media"><span class="cta">Submit a specimen</span><span class="num">Nº ${n}</span><span class="ghost-num" aria-hidden="true">${n}</span></div>
+            <div class="body"><span class="status">Unassigned</span><span class="name">${last ? 'Your device' : 'Awaiting specimen'}</span><span class="meta">Submit a specimen →</span></div></a>`); }
+  const notify = `<form class="notify" name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+            <input type="hidden" name="form-name" value="release-notify"><input type="hidden" name="num" value="shop">
+            <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p>
+            <label class="label" for="nt-shop">First look at the next release</label>
+            <div class="notify-row"><input id="nt-shop" type="email" name="email" required autocomplete="email" placeholder="you@email.com"><button class="btn btn--sm" type="submit">Notify me</button></div>
+            <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>`;
+  const html = `
+      <section class="shop-sec" aria-labelledby="sale-h">
+        <div class="shop-head"><h2 class="shop-h" id="sale-h">For sale now <span class="shop-n">${String(sale.length).padStart(2, '0')}</span></h2>
+          <p class="mono-sm">One of one, numbered, framed and ready to hang. Ships insured from Arizona.</p></div>
+        ${sale.length ? `<div class="grid grid--sale">${sale.map((s) => card(s, true)).join('')}
+        </div>` : `<div class="next-release rv">
+          <div><span class="label label--accent">Nothing on the wall this moment</span>
+            <h3 class="h3 mt-1">The next specimen is on the bench.</h3>
+            <p class="mono-sm mt-1">Pieces are released one at a time, and the list hears first. Or skip the wait and have your own device made into a specimen.</p>
+            <a class="btn btn--ghost mt-2" href="submit.html#intake-start">Commission your own · from ${price(lowComm)}</a></div>
+          ${notify}
+        </div>`}
+        <ul class="trust-strip">
+          <li><b>Ships framed</b><span>Behind glass, ready to hang</span></li>
+          <li><b>Insured</b><span>Double-boxed, signed for</span></li>
+          <li><b>${RET.shopDays}-day returns</b><span>On every shop piece</span></li>
+          <li><b>Secure checkout</b><span>Cards, Apple Pay, Google Pay</span></li>
+        </ul>
       </section>
-      ` : '';
-  write('archive.html', archive.slice(0, archive.indexOf(START) + START.length) + list + archive.slice(archive.indexOf(END)));
+      <section class="shop-sec" aria-labelledby="arc-h">
+        <div class="shop-head"><h2 class="shop-h" id="arc-h">From the archive <span class="shop-n">${String(rest.length).padStart(2, '0')}</span></h2>
+          <p class="mono-sm">Commissions and pieces still on the bench. Not for sale, but every drawer below can hold your device.</p></div>
+        <div class="grid">${rest.map((s) => card(s, false)).join('')}${reserved.join('')}${slots.join('')}
+        </div>
+      </section>
+      `;
+  if (archive.includes(START) && archive.includes(END)) {
+    let out = archive.slice(0, archive.indexOf(START) + START.length) + html + archive.slice(archive.indexOf(END));
+    out = out.replace(/<span class="count" id="archive-count">[^<]*<\/span>/, `<span class="count" id="archive-count">${String(specimens.length).padStart(2, '0')} catalogued · ${String(sale.length).padStart(2, '0')} for sale</span>`);
+    write('archive.html', out);
+  }
 }
 
 /* ---------- Archive: CollectionPage lists every specimen ---------- */
@@ -241,7 +346,8 @@ updateLd('archive.html', (g) => {
   const page = g.find((n) => n['@type'] === 'CollectionPage');
   if (!page) return;
   page.description = 'Shop one-of-one framed teardown art: obsolete devices dissected by hand, mounted at 1:1 in white shadowboxes and numbered.';
-  page.mainEntity = { '@type': 'ItemList', numberOfItems: specimens.length, itemListElement: specimens.map((s, i) => ({
+  const ordered = [...specimens.filter(forSale), ...specimens.filter((s) => !forSale(s))];
+  page.mainEntity = { '@type': 'ItemList', numberOfItems: ordered.length, itemListElement: ordered.map((s, i) => ({
     '@type': 'ListItem', position: i + 1, url: `${BASE}/specimen-${s.num}`, name: `${s.name} · Specimen Nº ${s.num}` })) };
 });
 
