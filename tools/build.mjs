@@ -192,7 +192,7 @@ for (const s of specimens) {
       ? `<div class="pp-buy pp-buy--off pp-buy--soon" id="buy">
           <div class="pb-top">
             <span class="pb-tag"><i></i>Not for sale yet · Nº ${s.num}</span>
-            <div class="pp-price"><span class="price-lg">${s.price ? price(s.price) : 'Price at release'}</span>${s.price ? '<span class="pp-ship">expected at release</span>' : ''}</div>
+            <div class="pp-price"><span class="price-lg">${s.price ? price(s.price) : 'Price at release'}</span>${s.price ? '<span class="pp-ship">+ shipping</span>' : ''}</div>
             <span class="pp-one">One of one. It’s released into the shop when it leaves the bench.</span>
           </div>
           <div class="pp-acts" aria-hidden="true"><button class="btn pp-buy-btn" type="button" disabled tabindex="-1">Not for sale yet</button><button class="pp-cart-btn" type="button" disabled tabindex="-1">${CART_ICON}</button></div>
@@ -296,7 +296,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=28"></script>
+<script src="js/data.js?v=29"></script>
 <script src="js/site.js?v=33"></script>
 </body>
 </html>

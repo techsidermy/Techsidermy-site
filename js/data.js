@@ -26,7 +26,7 @@ window.SPECIMENS = [
     status: 'forthcoming',
     statusLabel: 'Not for sale yet',
     kind: 'edition',
-    price: 295,             // shown greyed as the expected price; set status 'available' + statusLabel 'For sale' to sell it (shipping $28 from the frame size)
+    price: 249,             // shown greyed as the expected price; set status 'available' + statusLabel 'For sale' to sell it (shipping $28 from the frame size)
     size: '11 × 14 in · white wood',
     edition: '1 of 1',
     checkout: '',
