@@ -11,14 +11,21 @@
        intake-start       moved past step 1 (once per visit)    intake-step   a form step was reached (step: 2–5)
        intake-pay-view    the payment fields loaded            intake-paid   payment confirmed (revenue)
        intake-hosted      fell back to Stripe's hosted page    promo-applied a promo code worked
-       cta-commission     clicked through to Submit            cta-shop      clicked through to the Archive
-       buy-click          Buy / Reserve on a specimen          outbound      Instagram / email link */
+       cta-commission     clicked through to Submit            cta-shop      clicked through to the Shop (once per visit)
+       buy-click          Buy / Reserve (once per visit)       outbound      Instagram / email link
+     Shop funnel (once per visit each, so counts ≈ people):
+       shop-view          reached the Shop: /archive, a specimen page, or a specimen opened anywhere
+       piece-view         looked at a specimen (num)          → buy-click → a sale (recorded by the Stripe webhook / the lab) */
   const UMAMI_ID = (window.ANALYTICS || {}).umami;
   const queued = [];   // events fired before the script finishes loading
   const track = (name, data) => {
     try { if (window.umami) window.umami.track(name, data); else if (UMAMI_ID && queued.length < 30) queued.push([name, data]); } catch (e) { /* never break the page */ }
   };
   window.tsdTrack = track;
+  // once per visit (tab session), so funnel steps count people rather than repeat clicks
+  const once = (k) => { try { if (sessionStorage.getItem('tsd-once-' + k)) return false; sessionStorage.setItem('tsd-once-' + k, '1'); } catch (e) { /* private mode: count it */ } return true; };
+  const shopSeen = (num) => { if (once('shop')) track('shop-view', { page: location.pathname }); if (num && once('piece')) track('piece-view', { num }); };
+  window.tsdShopSeen = shopSeen;
   if (UMAMI_ID && location.hostname === 'techsidermy.store') {
     const sc = document.createElement('script');
     sc.defer = true; sc.src = 'https://cloud.umami.is/script.js';
@@ -30,11 +37,15 @@
     const a = e.target.closest('a, button');
     if (!a) return;
     const href = a.getAttribute('href') || '', label = (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-    if (a.closest('.buy') && a.classList.contains('btn') && !/submit/.test(href)) track('buy-click', { label, page: location.pathname });
+    if (a.closest('.buy') && a.classList.contains('btn') && !/submit/.test(href)) { if (once('buy')) track('buy-click', { label, page: location.pathname }); }
     else if (/(^|\/)submit(\.html)?(#|$)/.test(href)) track('cta-commission', { label, from: location.pathname });
-    else if (/(^|\/)archive(\.html)?(#|$)/.test(href)) track('cta-shop', { label, from: location.pathname });
+    else if (/(^|\/)archive(\.html)?(#|$)/.test(href)) { if (once('shop-click')) track('cta-shop', { label, from: location.pathname }); }
     else if (/^mailto:|instagram\.com/.test(href)) track('outbound', { to: href.startsWith('mailto:') ? 'email' : 'instagram', from: location.pathname });
   }, { capture: true });
+  { // landing on the Shop or on a specimen's own page counts as reaching the shop
+    const m = location.pathname.match(/specimen-(\d+)/);
+    if (m) shopSeen(m[1]); else if (/^\/archive(\.html)?$/.test(location.pathname)) shopSeen();
+  }
 
   /* ---------- shared header + footer ---------- */
   /* Blog stays out of the live menu until it launches; it still shows on blog pages themselves */
@@ -286,6 +297,7 @@
     ensureDialog();
     const s = window.SPECIMENS[i];
     lastFocus = fromEl;
+    shopSeen(s.num);
     $('#d-num').textContent = `Specimen Nº ${s.num} · ${s.series}`;
     setStage(s.images[0]);
     $('#d-thumbs').innerHTML = s.images.length > 1 ? s.images.map((im, k) =>

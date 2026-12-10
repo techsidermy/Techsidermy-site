@@ -29,6 +29,8 @@ const all = ctx.window.SPECIMENS || [];
   const tiers = Object.fromEntries(Object.entries(C.tiers || {}).map(([k, t]) => [k, { frame: t.frame, price: t.price, ship: t.ship || 0 }]));
   write('netlify/lib/pricing.json', JSON.stringify({ tiers, deviceGraceDays: C.deviceGraceDays || 14 }, null, 2) + '\n');
 }
+// Shop Payment Links → specimen, so the Stripe webhook can record a shop sale (netlify/functions/stripe-webhook.js)
+write('netlify/lib/shop.json', JSON.stringify(all.filter((s) => s.checkout && s.num).map((s) => ({ num: s.num, name: s.name, price: s.price || null, ship: s.ship ?? null, checkout: s.checkout })), null, 2) + '\n');
 const specimens = all.filter((s) => !s.hidden && /^\d+$/.test(s.num))
   .sort((a, b) => parseInt(a.num, 10) - parseInt(b.num, 10));
 const forSale = (s) => !!s.price && (s.status === 'available' || s.status === 'reserve');

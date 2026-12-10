@@ -33,8 +33,39 @@ exports.handler = async (event) => {
   return M.json(200, { ignored: ev.type });
 };
 
+/* A Shop purchase through a Stripe Payment Link (js/data.js `checkout`): no specimen id on the session.
+   Record it as a Website sale, mark the piece sold, and tell the lab. Never throws for unknown links
+   (a throw makes Stripe retry for days); unmatched purchases are still logged as a sale to tag later. */
+async function shopSale(o) {
+  const dupe = await M.svc(`sales?order_ref=eq.${encodeURIComponent(o.payment_intent || o.id)}&select=id`);
+  if (dupe && dupe.length) return { duplicate: true };
+  let num = null, name = null;
+  try {
+    const shop = require('../lib/shop.json');
+    const pl = o.payment_link ? await S.api(`payment_links/${o.payment_link}`) : null;
+    const hit = pl && shop.find((s) => s.checkout && s.checkout.split('?')[0] === pl.url);
+    if (hit) { num = hit.num; name = hit.name; }
+  } catch (e) { /* no map or Stripe hiccup: still record the sale */ }
+  const [x] = num ? await M.svc(`specimens?num=eq.${encodeURIComponent(num)}&select=*`) : [];
+  const total = o.amount_total / 100, ship = ((o.total_details && o.total_details.amount_shipping) || 0) / 100;
+  const fee = Math.round((total * 0.029 + 0.30) * 100) / 100;
+  const buyer = (o.customer_details && (o.customer_details.name || o.customer_details.email)) || null;
+  const sd = (o.collected_information && o.collected_information.shipping_details) || o.shipping_details;
+  await M.svc('sales', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
+    specimen_id: x ? x.id : null, item: x ? null : (name ? `Nº ${num} · ${name}` : 'Shop purchase (tag the piece)'), channel: 'site',
+    sold_on: new Date().toISOString().slice(0, 10), price: Math.round((total - ship) * 100) / 100, shipping_charged: ship, fees: fee,
+    buyer, order_ref: o.payment_intent || o.id, note: fmtAddr(sd) || null, source: 'stripe' }) });
+  if (x) await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ sale_status: 'sold', sold_price: Math.round((total - ship) * 100) / 100, sold_on: new Date().toISOString().slice(0, 10), ship_charged: ship, buyer }) });
+  const lab = await M.send({ to: M.LAB_TO(), subject: `Sold: ${x ? x.device : name || 'a shop piece'} · ${M.money(total)}`,
+    html: M.layout({ preheader: 'Shop sale on the website', eyebrow: 'Sold on the website', title: x ? x.device : (name || 'Shop purchase'),
+      body: M.facts([['Specimen', num ? 'Nº ' + num : 'Not matched: tag it on Channels'], ['Buyer', buyer], ['Email', o.customer_details && o.customer_details.email], ['Paid', M.money(total)], ['Ship to', fmtAddr(sd)]]) }),
+    text: M.plain(`Sold on the website: ${x ? x.device : name || 'shop piece'} for ${M.money(total)}.`, fmtAddr(sd) || '') }).catch((e) => ({ error: String(e.message || e) }));
+  return { shop: true, num, lab };
+}
+
 async function paid(o) {
   const id = (o.metadata && o.metadata.specimen_id) || o.client_reference_id;
+  if (!id) return shopSale(o);
   const kind = (o.metadata && o.metadata.kind) || 'commission';
   const [x] = await M.svc(`specimens?id=eq.${encodeURIComponent(id)}&select=*`);
   if (!x) throw new Error(`no specimen ${id}`);

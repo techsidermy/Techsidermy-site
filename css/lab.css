@@ -994,3 +994,9 @@ body.authed .client-note, body.authed .kb-note { font-size: 14px; }
 }
 .vf-in { font: 400 14px/1.2 var(--f-mono); padding: 10px 12px; background: var(--hover); border: 0; border-bottom: 1px solid var(--rule); color: var(--ink); width: 100%; }
 .vf-in:focus { outline: none; border-bottom-color: var(--ink); background: #fff; }
+
+/* shop funnel: full width above the grid, funnel left, key numbers right */
+.an-shop { margin-bottom: 14px; }
+.an-shop-in { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.an-shop .an-funnel li:nth-child(2) .k { font-weight: 600; color: var(--ink); }
+@media (max-width: 760px) { .an-shop-in { grid-template-columns: 1fr; gap: 14px; } }

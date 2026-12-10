@@ -432,7 +432,7 @@
     const S7 = salesSince(isoDaysAgo(7)), S7rev = S7.reduce((a, x) => a + x.gross, 0);
     const tiles = [
       ['#traffic', 'Reach · 7d', s ? (s.visitors + cvT).toLocaleString() : (AN.error ? '—' : '…'), s ? (cvT ? `<span class="pl-d">site ${s.visitors.toLocaleString()} · channels ${cvT.toLocaleString()}</span>` : chg(s.visitors, c.visitors)) : ''],
-      ['#traffic', 'Reached payment', d ? String(ev['intake-pay-view'] || 0) : (AN.error ? '—' : '…'), d ? `<span class="pl-d">${ev['intake-start'] || 0} started</span>` : ''],
+      ['#traffic', 'Shop visits · 7d', d ? String(shopFunnel(d).reached) : (AN.error ? '—' : '…'), d ? `<span class="pl-d">${ev['cta-shop'] || 0} clicked in · ${ev['buy-click'] || 0} tapped Buy</span>` : ''],
       ['#traffic', 'Visit → paid', s ? conv : (AN.error ? '—' : '…'), ''],
       ['#money/channels', 'Sales · 7d', String(S7.length), `<span class="pl-d">${money(S7rev)}${S7.some((x) => x.channel !== 'site') ? ' · ' + [...new Set(S7.map((x) => CH_SHORT[x.channel]))].join(', ') : ''}</span>`],
       ['#money', 'Awaiting payment', money(b.outstanding), ''],
@@ -1265,8 +1265,24 @@
   const EVENT_LABEL = {
     'intake-start': 'Started the form', 'intake-step': 'Form steps completed', 'intake-pay-view': 'Reached payment', 'intake-paid': 'Paid',
     'intake-hosted': 'Used Stripe’s backup page', 'promo-applied': 'Promo code applied',
-    'cta-commission': 'Clicked to commission', 'cta-shop': 'Clicked to the shop', 'buy-click': 'Clicked Buy', 'outbound': 'Instagram / email clicks'
+    'cta-commission': 'Clicked to commission', 'cta-shop': 'Clicked to the shop', 'buy-click': 'Clicked Buy', 'outbound': 'Instagram / email clicks',
+    'shop-view': 'Reached the shop', 'piece-view': 'Looked at a piece'
   };
+  /* Shop funnel: website visitors → reached the shop → looked at a piece → tapped Buy → bought.
+     shop-view / piece-view / buy-click / cta-shop fire once per visit (js/site.js), so they count people.
+     Before those events existed, page views of the Shop and specimen pages stand in. */
+  function shopFunnel(d) {
+    const ev = Object.fromEntries((d.events || []).map((e) => [e.x, e.y]));
+    const pages = d.pages || [];
+    const pv = (re) => pages.filter((p) => re.test(p.x || '')).reduce((a, p) => a + p.y, 0);
+    const reached = ev['shop-view'] || (pv(/^\/archive(\.html)?$/) + pv(/specimen-\d+/));
+    const pieces = ev['piece-view'] || pv(/specimen-\d+/);
+    const clicked = ev['cta-shop'] || 0;
+    const since = new Date(d.startAt).toISOString().slice(0, 10);
+    const bought = salesSince(since).filter((x) => x.specimen && isArchive(x.specimen) && ['site', 'untagged'].includes(x.channel));
+    return { visitors: (d.stats || {}).visitors || 0, reached, pieces, clicked, straight: Math.max(0, reached - clicked), buy: ev['buy-click'] || 0, bought,
+      estimated: !ev['shop-view'] };
+  }
   const fmtDur = (sec) => { sec = Math.round(sec || 0); return sec >= 60 ? `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s` : `${sec}s`; };
   const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0);
   async function loadAnalytics(days) {
@@ -1281,7 +1297,7 @@
           sources: [{ x: 'google.com', y: 180 }, { x: 'instagram.com', y: 90 }, { x: 'chatgpt.com', y: 22 }, { x: 'bing.com', y: 14 }],
           channels: [{ x: 'organicSearch', y: 200 }, { x: 'direct', y: 120 }, { x: 'organicSocial', y: 90 }],
           devices: [{ x: 'mobile', y: 260 }, { x: 'laptop', y: 120 }, { x: 'desktop', y: 30 }], countries: [{ x: 'US', y: 380 }, { x: 'CA', y: 14 }],
-          events: [{ x: 'intake-start', y: 48 }, { x: 'intake-step', y: 140 }, { x: 'intake-pay-view', y: 22 }, { x: 'intake-paid', y: 9 }, { x: 'cta-commission', y: 120 }, { x: 'cta-shop', y: 75 }] };
+          events: [{ x: 'intake-start', y: 48 }, { x: 'intake-step', y: 140 }, { x: 'intake-pay-view', y: 22 }, { x: 'intake-paid', y: 9 }, { x: 'cta-commission', y: 120 }, { x: 'cta-shop', y: 75 }, { x: 'shop-view', y: 164 }, { x: 'piece-view', y: 97 }, { x: 'buy-click', y: 14 }] };
       } else {
         const { data } = await db.auth.getSession();
         const r = await fetch(`/.netlify/functions/lab-analytics?days=${days}`, { headers: { Authorization: `Bearer ${data.session && data.session.access_token}` } });
@@ -1343,8 +1359,15 @@
       <section class="an-card an-chart"><div class="an-chart-head"><h2 class="label">Traffic, last ${d.days} days</h2><span class="an-key"><i class="v"></i>Views <i class="u"></i>Visitors</span></div>
         <div class="an-bars" style="--n:${d.days}">${bars}</div>
         <div class="an-ticks"><span>${tick(daysArr[0])}</span><span>${tick(daysArr[Math.floor(daysArr.length / 2)])}</span><span>${tick(daysArr[daysArr.length - 1])}</span></div></section>
+      ${(() => { const f = shopFunnel(d); const st = [['Visited the site', f.visitors], ['Reached the shop', f.reached], ['Looked at a piece', f.pieces], ['Tapped Buy', f.buy], ['Bought', f.bought.length]];
+        const rev = f.bought.reduce((a, x) => a + x.gross, 0);
+        return `<section class="an-card an-shop"><div class="an-chart-head"><h2 class="label">Shop funnel</h2><span class="sub" style="margin:0">${f.estimated ? 'Estimated from page views until the new shop tracking has data' : 'Counted once per visit'}</span></div>
+          <div class="an-shop-in"><ol class="an-funnel">${st.map(([l, n], i) => `<li><span class="k">${l}</span><span class="n">${n.toLocaleString()}</span>${i ? `<span class="p">${pct(n, st[i - 1][1])}%</span>` : '<span class="p"></span>'}<span class="bar" style="width:${pct(n, st[0][1] || 1)}%"></span></li>`).join('')}</ol>
+          <dl class="an-sales"><div><dt>Clicked to the shop</dt><dd>${f.clicked.toLocaleString()}</dd></div><div><dt>Came straight in</dt><dd>${f.straight.toLocaleString()}</dd></div>
+            <div><dt>Shop → bought</dt><dd>${f.reached ? (Math.round((f.bought.length / f.reached) * 1000) / 10) + '%' : '—'}</dd></div><div><dt>Shop revenue</dt><dd>${money(rev, true)}</dd></div></dl></div>
+          <p class="sub">“Came straight in” = landed on the shop or a specimen page from search, a link or a bookmark. Each % is the share who made it from the step above. Bought counts website shop sales.</p></section>`; })()}
       <div class="an-grid">
-        <section class="an-card"><h2 class="label">Checkout funnel</h2>
+        <section class="an-card"><h2 class="label">Commission funnel</h2>
           <ol class="an-funnel">${steps.map(([l, n], i) => `<li><span class="k">${l}</span><span class="n">${n.toLocaleString()}</span>${i ? `<span class="p">${pct(n, steps[i - 1][1])}%</span>` : '<span class="p"></span>'}<span class="bar" style="width:${pct(n, steps[0][1] || 1)}%"></span></li>`).join('')}</ol>
           <p class="sub">Each % is the share who made it from the step above.</p></section>
         <section class="an-card"><h2 class="label">Sales · same ${d.days} days</h2>
