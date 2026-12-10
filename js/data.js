@@ -33,6 +33,13 @@ window.SPECIMENS = [
     note: 'When you’re rich you don’t take photos, you just see it again.',
     summary: 'Acquired in Arizona. A mirrorless camera and its kit zoom, fourteen components, mounted at 1:1.',
     parts: ['Front cover', 'Rear cover', 'Main board', 'LCD', 'Sensor · IS', 'M.Zuiko 14–42', 'Lens mount', 'Body mount', 'Lens cap', 'Top deck', 'Shutter unit', 'Battery', 'Flash', 'Screws'],
+    // one line of technical intel per part, same order as parts (shown when a buyer opens Components)
+    partNotes: ['Front shell with the grip, the self-timer lamp and the lens-release button.', 'Back shell that holds the control dial, buttons and the screen window.',
+      'Carries the TruePic V processor that turns sensor data into JPEG and RAW files.', '2.7-inch fixed screen, 230,000 dots.',
+      '12.3-megapixel Live MOS sensor on a sensor-shift stage that moves to cancel hand shake.', 'Collapsible kit zoom, 14–42mm f/3.5–5.6: about 28–84mm in full-frame terms.',
+      'The lens’s rear bayonet and its 11 electrical contacts for focus and aperture.', 'The body’s Micro Four Thirds mount, where the lens locks in and talks to the camera.',
+      'Front cap for the 14–42.', 'Top plate with the shutter button, power switch and hot shoe.', 'Focal-plane shutter, top speed 1/2000 s.',
+      'BLS-1 lithium-ion pack, 7.2 V.', 'The small built-in flash.', 'Every screw from the teardown, kept and mounted.'],
     images: [
       { src: 'assets/img/0002-blueprint.webp', alt: 'Specimen 0002 blueprint: every component outlined at 1:1' },
       { src: 'assets/img/0002-device.webp', alt: 'The PEN E-PL1 body as received' },
@@ -57,6 +64,11 @@ window.SPECIMENS = [
     note: 'Blow on it. Try again.',
     summary: 'A complete home console system (deck, controller and game) dissected to the last screw and preserved at 1:1 on a single plate. The first specimen in Series 01.',
     parts: ['Top shell', 'Base shell', 'Main board · RP2A03 / RP2C02', '72-pin tray', 'Power · RF', 'Cartridge door', 'Controller ports', 'Cartridge shell', 'Game board · PRG / CHR', 'Controller', 'Controller board · 4021', 'Screws · 24'],
+    partNotes: ['Upper half of the gray case, with the ridged vents.', 'Lower half of the case: the floor everything is screwed to.',
+      'RP2A03 CPU (a 6502 core with built-in sound) and RP2C02 picture processor.', 'The front-loading cartridge connector. Worn pins are why everyone blew on the games.',
+      'Power regulator and RF modulator that put the picture on channel 3 or 4.', 'Spring-loaded flap over the cartridge slot.', 'Two 7-pin ports for the controllers.',
+      'The game cartridge’s plastic shell.', 'Program ROM (the game code) and character ROM (the graphics).', 'NES-004 pad: D-pad, A, B, Select and Start.',
+      'A 4021 shift register reads all eight buttons and sends them down one wire.', 'All 24 screws from the teardown.'],
     images: [
       { src: 'assets/img/0004-wall.jpg', alt: 'Series 01 Home Console specimen hanging above a sofa', full: true },
       { src: 'assets/img/0004-plate.webp', alt: 'Series 01 plate layout with all console parts', full: true }
@@ -80,6 +92,10 @@ window.SPECIMENS = [
     note: 'Some things are better off left behind.',
     summary: 'Received from a private client in Kansas. Twelve components, mounted at 1:1.',
     parts: ['Display', 'Housing', 'Logic board', 'Battery', 'Taptic engine', 'Loudspeaker', 'Rear camera', 'Front camera', 'Touch ID', 'Lightning flex', 'SIM tray', 'Screws'],
+    partNotes: ['4.7-inch Retina HD LCD, 1334 × 750.', 'Glass back over an aluminum frame, rated IP67.', 'A13 Bionic chip, the same processor as the iPhone 11.',
+      '1,821 mAh lithium-ion cell.', 'Linear vibration motor; it also makes the solid-state Home button feel like a click.', 'Bottom speaker; plays in stereo with the earpiece.',
+      '12-megapixel wide camera, f/1.8, with optical image stabilization.', '7-megapixel FaceTime HD camera, f/2.2.', 'Fingerprint sensor under the sapphire-covered Home button.',
+      'Lightning port and the bottom microphones on one flex cable.', 'Nano-SIM tray (the phone also supports eSIM).', 'Pentalobe screws at the base and the small internal screws.'],
     images: [
       { src: 'assets/img/0001-blueprint.webp', alt: 'Specimen 0001 blueprint: every component outlined at 1:1' },
       { src: 'assets/img/0001-plate.webp', alt: 'Specimen 0001 plate with mounted iPhone components' },

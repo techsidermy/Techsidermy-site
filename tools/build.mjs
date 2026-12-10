@@ -172,8 +172,9 @@ for (const s of specimens) {
     ? `<div class="pp-buy" id="buy" data-num="${s.num}">
           <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ ${price(shipFor(s))} insured shipping</span></div>
           <span class="pp-one"><i></i>One of one. This is the only one that exists.</span>
-          <button class="btn pp-buy-btn" type="button" data-buy="${s.num}">Buy Nº ${s.num}</button>
-          <p class="pp-trust">Ships framed · insured · ${RET.shopDays}-day returns · secure checkout</p>
+          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${s.num}">Buy now</button><button class="btn btn--ghost pp-cart-btn" type="button" data-cart="${s.num}">Add to cart</button></div>
+          <p class="pp-eta" data-eta>Ships within 5 days · insured, signature on delivery</p>
+          <p class="pp-trust">${RET.shopDays}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p>
           <p class="pp-live mono-sm" hidden></p>
         </div>`
     : forSale(s)
@@ -190,15 +191,24 @@ for (const s of specimens) {
   /* buyers read the device first, then the frame: two 2 × 2 grids, the note as a quote, the parts as a slider */
   const [dimTxt, ...frameBits] = String(s.size || '').split('·').map((t) => t.trim()).filter(Boolean);
   const cell = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
-  const deviceQuad = [cell('Device', s.device), cell('Released', s.issued), cell('Origin', s.origin), cell('Components', s.parts.length ? `${s.parts.length} parts, all mounted` : '')].join('');
+  const partsCell = s.parts.length ? `<div class="quad-btn"><dt>Components</dt><dd><button type="button" class="parts-open" aria-controls="cp" aria-expanded="false">${s.parts.length} parts, all mounted <span>See each part →</span></button></dd></div>` : '';
+  const deviceQuad = [cell('Device', s.device), cell('Released', s.issued), cell('Origin', s.origin), partsCell].join('');
+  const partsPanel = s.parts.length ? `<aside class="cp" id="cp" aria-hidden="true" aria-labelledby="cp-h">
+    <div class="cp-head"><span class="label label--accent" id="cp-h">Components · ${s.parts.length} · Nº ${s.num}</span><button class="close" type="button" data-cp-close>Close</button></div>
+    <ol class="cp-list">${s.parts.map((p, k) => `<li><b>${String(k + 1).padStart(2, '0')}</b><div><span class="cp-n">${esc(p)}</span>${(s.partNotes || [])[k] ? `<p>${esc(s.partNotes[k])}</p>` : ''}</div></li>`).join('')}</ol>
+    <p class="cp-foot mono-sm">Every part is mounted at 1:1 on clear standoffs, in the order it came out.</p>
+  </aside><div class="scrim" id="cp-scrim"></div>` : '';
   const frameQuad = [cell('Size', dimTxt), cell('Frame', frameBits.length ? frameBits.map((b) => b[0].toUpperCase() + b.slice(1)).join(', ') + ' shadowbox' : 'Shadowbox'),
     cell('Mounted', 'At 1:1 on clear standoffs over a printed plate'), cell('Edition', s.edition ? `${s.edition} · Nº ${s.num}` : `Nº ${s.num}`)].join('');
   const facts = `<div class="pp-facts">
             <section aria-labelledby="f-dev"><h2 class="pp-h" id="f-dev">The device</h2><dl class="quad">${deviceQuad}</dl></section>
             <section aria-labelledby="f-frm"><h2 class="pp-h" id="f-frm">The frame</h2><dl class="quad">${frameQuad}</dl></section>
             ${s.note ? `<figure class="pp-quote"><blockquote class="note">“${esc(s.note)}”</blockquote><figcaption class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}${s.received ? ' · received ' + esc(s.received) : ''}</figcaption></figure>` : ''}
-            ${s.parts.length ? `<section class="pp-parts" aria-labelledby="f-parts"><div class="pp-parts-h"><h2 class="pp-h" id="f-parts">Components · ${s.parts.length}</h2><span class="label">Swipe →</span></div>
-              <ol class="parts-rail">${s.parts.map((p, k) => `<li><b>${String(k + 1).padStart(2, '0')}</b><span>${esc(p)}</span></li>`).join('')}</ol></section>` : ''}
+            ${forSale(s) ? `<section class="pp-qa" aria-labelledby="f-qa"><h2 class="pp-h" id="f-qa">Good to know</h2>
+              <details><summary>When will it arrive?</summary><p>It ships within 5 days, double-boxed and insured, with a signature on delivery. Most US orders arrive 2–6 days after that. You get tracking by email the day it ships.</p></details>
+              <details><summary>Can I return it?</summary><p>Yes, within ${RET.shopDays} days of delivery. Email us with the specimen number; you cover return shipping.</p></details>
+              <details><summary>Does it come framed?</summary><p>Yes. It arrives framed behind glass, numbered on the plate and ready to hang.</p></details>
+            </section>` : ''}
           </div>`;
   const bar = s.status === 'available' && s.price
     ? `<div class="pp-bar" id="pp-bar" aria-hidden="true"><span><b>Nº ${s.num}</b> ${esc(s.name)}</span><span class="pp-bar-p">${price(s.price)}</span><button class="btn btn--sm" type="button" data-buy="${s.num}" tabindex="-1">Buy</button></div>` : '';
@@ -229,7 +239,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=47">
+<link rel="stylesheet" href="css/site.css?v=48">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -266,10 +276,11 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
     </div>
   </section>
   ${bar}
+  ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=26"></script>
-<script src="js/site.js?v=31"></script>
+<script src="js/data.js?v=27"></script>
+<script src="js/site.js?v=32"></script>
 </body>
 </html>
 `;

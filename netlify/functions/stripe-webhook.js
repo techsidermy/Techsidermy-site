@@ -39,48 +39,59 @@ exports.handler = async (event) => {
    Never throws for an unknown link: a throw makes Stripe retry for days. */
 async function shopSale(o) {
   const ref = o.payment_intent || o.id;
-  const dupe = await M.svc(`sales?order_ref=eq.${encodeURIComponent(ref)}&select=id`).catch(() => []);
+  const dupe = await M.svc(`sales?order_ref=like.${encodeURIComponent(ref)}*&select=id`).catch(() => []);
   if (dupe && dupe.length) return { duplicate: true };
   let shop = []; try { shop = require('../lib/shop.json'); } catch (e) { /* no catalogue */ }
-  let piece = o.metadata && o.metadata.num ? shop.find((p) => p.num === o.metadata.num) || { num: o.metadata.num } : null;
-  if (!piece && o.payment_link) {
-    try { const pl = await S.api(`payment_links/${o.payment_link}`); piece = shop.find((p) => p.checkout && p.checkout.split('?')[0] === pl.url) || null; } catch (e) { /* still record it */ }
+  const m = o.metadata || {};
+  let nums = String(m.nums || m.num || '').split(',').map((n) => n.trim()).filter(Boolean);
+  if (!nums.length && o.payment_link) {
+    try { const pl = await S.api(`payment_links/${o.payment_link}`); const hit = shop.find((p) => p.checkout && p.checkout.split('?')[0] === pl.url); if (hit) nums = [hit.num]; } catch (e) { /* still record it */ }
   }
-  const num = piece ? piece.num : null;
-  const [x] = num ? await M.svc(`specimens?num=eq.${encodeURIComponent(num)}&select=*`).catch(() => []) : [];
   const total = o.amount_total / 100;
-  const ship = piece && piece.ship != null ? Number(piece.ship) : ((o.total_details && o.total_details.amount_shipping) || 0) / 100;
-  const itemPrice = Math.round((total - ship) * 100) / 100;
-  const fee = Math.round((total * 0.029 + 0.30) * 100) / 100;
   const cd = o.customer_details || {};
   const buyer = cd.name || cd.email || null;
   const sd = (o.collected_information && o.collected_information.shipping_details) || o.shipping_details;
   const today = new Date().toISOString().slice(0, 10);
-  const label = piece && piece.name ? `Nº ${num} · ${piece.name}` : (x ? x.device : 'a shop piece');
-  await M.svc('sales', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
-    specimen_id: x ? x.id : null, item: x ? null : (num ? label : 'Shop purchase (tag the piece)'), channel: 'site',
-    sold_on: today, price: itemPrice, shipping_charged: ship, fees: fee, buyer, order_ref: ref,
-    note: [cd.email, fmtAddr(sd), cd.phone].filter(Boolean).join(' · ') || null, source: 'stripe' }) }).catch((e) => console.error('sale row', e));
-  if (x) await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ sale_status: 'sold', sold_price: itemPrice, sold_on: today, ship_charged: ship, buyer }) }).catch(() => null);
+  const pieces = nums.map((n) => shop.find((p) => p.num === n) || { num: n });
+  const known = pieces.reduce((a, p) => a + Number(p.price || 0) + Number(p.ship || 0), 0);
+  const scale = known > 0 ? total / known : 1;   // a promo code lowers every line in proportion
+  const lines = [];
+  if (!pieces.length) pieces.push({ num: null });
+  for (const piece of pieces) {
+    const [x] = piece.num ? await M.svc(`specimens?num=eq.${encodeURIComponent(piece.num)}&select=*`).catch(() => []) : [];
+    const ship = pieces.length === 1 && piece.ship == null ? ((o.total_details && o.total_details.amount_shipping) || 0) / 100 : Math.round(Number(piece.ship || 0) * scale * 100) / 100;
+    const itemPrice = pieces.length === 1 ? Math.round((total - ship) * 100) / 100 : Math.round(Number(piece.price || 0) * scale * 100) / 100;
+    const fee = Math.round(((itemPrice + ship) * 0.029 + 0.30 / pieces.length) * 100) / 100;
+    const label = piece.name ? `Nº ${piece.num} · ${piece.name}` : (x ? x.device : 'a shop piece');
+    lines.push({ label, num: piece.num, itemPrice, ship });
+    await M.svc('sales', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
+      specimen_id: x ? x.id : null, item: x ? null : (piece.num ? label : 'Shop purchase (tag the piece)'), channel: 'site',
+      sold_on: today, price: itemPrice, shipping_charged: ship, fees: fee, buyer, order_ref: `${ref}:${piece.num || 'x'}`,
+      note: [cd.email, fmtAddr(sd), cd.phone].filter(Boolean).join(' · ') || null, source: 'stripe' }) }).catch((e) => console.error('sale row', e));
+    if (x) await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ sale_status: 'sold', sold_price: itemPrice, sold_on: today, ship_charged: ship, buyer }) }).catch(() => null);
+  }
   await M.svc(`shop_orders?session_id=eq.${encodeURIComponent(o.id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ status: 'paid', paid_at: new Date().toISOString(), email: cd.email || null, amount: total }) }).catch(() => null);
+    body: JSON.stringify({ status: 'paid', paid_at: new Date().toISOString(), email: cd.email || null }) }).catch(() => null);
   const first = (cd.name || '').split(/\s+/)[0] || 'there';
+  const many = lines.length > 1;
+  const title = many ? `${lines.length} specimens` : (pieces[0].name || 'Your specimen');
+  const shipSum = lines.reduce((a, l) => a + l.ship, 0);
   const out = {};
-  if (cd.email) out.buyer = await M.send({ to: cd.email, subject: `It’s yours: Specimen Nº ${num || ''} ${piece && piece.name ? '· ' + piece.name : ''}`.trim(),
-    html: M.layout({ preheader: 'Order confirmed. Here’s what happens next.', eyebrow: 'Order confirmed', title: piece && piece.name ? piece.name : 'Your specimen',
-      body: M.p(`Hi ${M.esc(first)}, thank you. Specimen Nº ${M.esc(num || '')} is yours, and it’s the only one there is.`)
-        + M.facts([['Specimen', num ? 'Nº ' + num : ''], ['Piece', M.money(itemPrice)], ['Insured shipping', ship ? M.money(ship) : ''], ['Paid', M.money(total)], ['Ships to', fmtAddr(sd)]])
+  if (cd.email) out.buyer = await M.send({ to: cd.email, subject: `${many ? 'They’re' : 'It’s'} yours: ${lines.map((l) => l.label).join(', ')}`,
+    html: M.layout({ preheader: 'Order confirmed. Here’s what happens next.', eyebrow: 'Order confirmed', title,
+      body: M.p(`Hi ${M.esc(first)}, thank you. ${many ? 'These specimens are yours, and each is the only one there is.' : `Specimen Nº ${M.esc(lines[0].num || '')} is yours, and it’s the only one there is.`}`)
+        + M.facts([...lines.map((l) => [l.label, M.money(l.itemPrice)]), ['Insured shipping', shipSum ? M.money(shipSum) : ''], ['Paid', M.money(total)], ['Ships to', fmtAddr(sd)]])
         + M.p('<b style="color:#0F1215">What happens next</b>')
-        + M.p('We pack it double-boxed and corner-protected, insured, with a signature required on delivery. You’ll get the tracking number by email the day it ships.')
-        + M.p(`Returns are accepted within 7 days of delivery (you cover return shipping). Questions? Just reply to this email.`),
-      cta: num ? { label: 'View your specimen', href: `${M.SITE}/specimen-${num}` } : null }),
-    text: M.plain(`Hi ${first}, thank you. Specimen Nº ${num || ''} is yours.`, `Paid: ${M.money(total)}`, 'You’ll get tracking by email the day it ships. Returns within 7 days of delivery.') }).catch((e) => ({ error: String(e.message || e) }));
-  out.lab = await M.send({ to: M.LAB_TO(), subject: `Sold: ${label} · ${M.money(total)}`,
-    html: M.layout({ preheader: 'Shop sale on the website', eyebrow: 'Sold on the website', title: label,
-      body: M.facts([['Specimen', num ? 'Nº ' + num : 'Not matched: tag it on Channels'], ['Buyer', cd.name], ['Email', cd.email], ['Phone', cd.phone], ['Paid', M.money(total)], ['Ship to', fmtAddr(sd)]])
+        + M.p('We pack it double-boxed and corner-protected, insured, with a signature required on delivery. It ships within 5 days, and you’ll get the tracking number by email the day it does.')
+        + M.p('Returns are accepted within 7 days of delivery (you cover return shipping). Questions? Just reply to this email.'),
+      cta: lines[0].num ? { label: many ? 'Visit the shop' : 'View your specimen', href: many ? `${M.SITE}/archive` : `${M.SITE}/specimen-${lines[0].num}` } : null }),
+    text: M.plain(`Hi ${first}, thank you. ${lines.map((l) => l.label).join(', ')}: yours.`, `Paid: ${M.money(total)}`, 'It ships within 5 days; tracking by email the day it does. Returns within 7 days of delivery.') }).catch((e) => ({ error: String(e.message || e) }));
+  out.lab = await M.send({ to: M.LAB_TO(), subject: `Sold: ${lines.map((l) => l.label).join(', ')} · ${M.money(total)}`,
+    html: M.layout({ preheader: 'Shop sale on the website', eyebrow: 'Sold on the website', title,
+      body: M.facts([...lines.map((l) => [l.label, M.money(l.itemPrice)]), ['Buyer', cd.name], ['Email', cd.email], ['Phone', cd.phone], ['Paid', M.money(total)], ['Ship to', fmtAddr(sd)]])
         + M.p('It shows as Sold on the site already. Set its status to sold in js/data.js when you next update the shop.') }),
-    text: M.plain(`Sold on the website: ${label} for ${M.money(total)}.`, fmtAddr(sd) || '') }).catch((e) => ({ error: String(e.message || e) }));
-  return { shop: true, num, ...out };
+    text: M.plain(`Sold on the website: ${lines.map((l) => l.label).join(', ')} for ${M.money(total)}.`, fmtAddr(sd) || '') }).catch((e) => ({ error: String(e.message || e) }));
+  return { shop: true, nums, ...out };
 }
 
 async function paid(o) {
@@ -180,9 +191,9 @@ async function refunded(charge) {
   if (!x) {
     // a shop sale: a full refund puts the piece back on sale on the site; the lab keeps the sale row to adjust
     const meta = (charge.metadata && charge.metadata.kind) ? charge.metadata : ((await S.api(`payment_intents/${pi}`).catch(() => null)) || {}).metadata || {};
-    if (charge.refunded && meta.kind === 'shop' && meta.num) {
-      await M.svc(`shop_orders?num=eq.${encodeURIComponent(meta.num)}&status=eq.paid`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'refunded' }) }).catch(() => null);
-      return { shop: 'refunded', num: meta.num };
+    if (charge.refunded && meta.kind === 'shop' && (meta.nums || meta.num)) {
+      for (const n of String(meta.nums || meta.num).split(',').filter(Boolean)) await M.svc(`shop_orders?num=eq.${encodeURIComponent(n)}&status=eq.paid`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'refunded' }) }).catch(() => null);
+      return { shop: 'refunded', nums: meta.nums || meta.num };
     }
     return { skipped: 'no specimen for ' + pi };
   }

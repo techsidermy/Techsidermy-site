@@ -1,7 +1,7 @@
 /* Shop checkout for one-of-one pieces (js/data.js: status 'available' + price).
    GET  ?nums=0004,0005            → { status: { '0004': 'available' | 'held' | 'sold' } }   live, for the shop + product pages
    POST { release: <session id> }  → frees a hold when the buyer closes checkout without paying
-   POST { num, ui: 'custom', hold } → { clientSecret, publishableKey, total, ship } for the in-page checkout drawer
+   POST { nums: [...], ui: 'custom', hold } (or num) → { clientSecret, publishableKey, total, ship } for the in-page checkout drawer
                                       { url } for Stripe's hosted page (ui: 'hosted', or no publishable key)
                                       { held: true } someone else is mid-checkout · { sold: true } · { offline: true }
    Prices come from netlify/lib/shop.json (written by the build from js/data.js), never from the browser.
@@ -43,38 +43,44 @@ exports.handler = async (event) => {
     }
     return M.json(200, { released: true });
   }
-  const piece = SHOP.find((p) => p.num === d.num);
-  if (!piece || piece.status !== 'available') return M.json(404, { error: 'not for sale' });
+  // one piece (num) or a cart (nums): every piece must be for sale and free
+  const nums = [...new Set([].concat(d.nums || d.num || []).map(String).filter((n) => NUM.test(n)))].slice(0, 10);
+  const pieces = nums.map((n) => SHOP.find((p) => p.num === n)).filter((p) => p && p.status === 'available');
+  if (!nums.length || pieces.length !== nums.length) return M.json(404, { error: 'not for sale', nums });
   if (!S.ready()) return M.json(200, { offline: true });
 
-  const rows = await orders([piece.num]);
+  const rows = await orders(nums);
   // the same browser reopening checkout releases its own earlier hold instead of blocking itself
-  const own = (rows || []).find((r) => r.status === 'pending' && d.hold && r.session_id === d.hold);
-  if (own) {
-    await S.api(`checkout/sessions/${own.session_id}/expire`, {}).catch(() => null);
-    await M.svc(`shop_orders?session_id=eq.${encodeURIComponent(own.session_id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'expired' }) }).catch(() => null);
+  const own = d.hold ? (rows || []).filter((r) => r.status === 'pending' && r.session_id === d.hold) : [];
+  if (own.length) {
+    await S.api(`checkout/sessions/${d.hold}/expire`, {}).catch(() => null);
+    await M.svc(`shop_orders?session_id=eq.${encodeURIComponent(d.hold)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'expired' }) }).catch(() => null);
   }
-  const st = statusOf(piece.num, (rows || []).filter((r) => r !== own), piece);
-  if (st === 'sold') return M.json(200, { sold: true });
-  if (st === 'held') return M.json(200, { held: true });
+  const others = (rows || []).filter((r) => !own.includes(r));
+  const sold = nums.filter((n) => statusOf(n, others, SHOP.find((p) => p.num === n)) === 'sold');
+  const held = nums.filter((n) => statusOf(n, others, SHOP.find((p) => p.num === n)) === 'held');
+  if (sold.length) return M.json(200, { sold });
+  if (held.length) return M.json(200, { held });
 
   const embedded = d.ui === 'custom' && S.publishable();
-  const meta = { kind: 'shop', num: piece.num };
+  const label = pieces.length > 1 ? `${pieces.length} specimens` : `Specimen Nº ${pieces[0].num}`;
+  const meta = { kind: 'shop', num: pieces[0].num, nums: nums.join(',') };
   const expires = Math.floor(Date.now() / 1000) + HOLD_MIN * 60 + 30;
-  const back = `${M.SITE}/specimen-${piece.num}`;
+  const back = `${M.SITE}/specimen-${pieces[0].num}`;
+  const shipTotal = pieces.reduce((a, p) => a + Number(p.ship || 0), 0);
   let s;
   try {
     s = await S.api('checkout/sessions', {
       mode: 'payment',
       line_items: [
-        { quantity: 1, price_data: { currency: 'usd', unit_amount: S.cents(piece.price),
+        ...pieces.map((piece) => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: S.cents(piece.price),
           product_data: { name: `${piece.name} · Specimen Nº ${piece.num}`, description: `One of one. ${piece.device || ''}, dissected and framed${piece.size ? ' · ' + piece.size : ''}.`.trim(),
-            ...(piece.image ? { images: [`${M.SITE}/${piece.image}`] } : {}) } } },
-        ...(piece.ship ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: S.cents(piece.ship),
-          product_data: { name: 'Insured shipping', description: 'Double-boxed, corner-protected, signature on delivery.' } } }] : [])
+            ...(piece.image ? { images: [`${M.SITE}/${piece.image}`] } : {}) } } })),
+        ...(shipTotal ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: S.cents(shipTotal),
+          product_data: { name: 'Insured shipping', description: `Double-boxed, corner-protected, signature on delivery${pieces.length > 1 ? ` · ${pieces.length} pieces` : ''}.` } } }] : [])
       ],
       metadata: meta,
-      payment_intent_data: { metadata: meta, description: `Techsidermy · Specimen Nº ${piece.num} · ${piece.name}` },
+      payment_intent_data: { metadata: meta, description: `Techsidermy · ${label}` },
       shipping_address_collection: { allowed_countries: ['US'] },
       allow_promotion_codes: 'true',
       expires_at: expires,
@@ -86,8 +92,8 @@ exports.handler = async (event) => {
     console.error('shop checkout', e);
     return M.json(502, { error: 'checkout unavailable' });
   }
-  if (rows) await M.svc('shop_orders', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
-    num: piece.num, session_id: s.id, status: 'pending', amount: piece.price + (piece.ship || 0), expires_at: new Date(expires * 1000).toISOString() }) }).catch((e) => console.error('hold', e));
-  if (embedded) return M.json(200, { clientSecret: s.client_secret, publishableKey: S.publishable(), session: s.id, price: piece.price, ship: piece.ship || 0 });
+  if (rows) await M.svc('shop_orders', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(pieces.map((piece) => ({
+    num: piece.num, session_id: s.id, status: 'pending', amount: piece.price + (piece.ship || 0), expires_at: new Date(expires * 1000).toISOString() }))) }).catch((e) => console.error('hold', e));
+  if (embedded) return M.json(200, { clientSecret: s.client_secret, publishableKey: S.publishable(), session: s.id, price: pieces.reduce((a, p) => a + p.price, 0), ship: shipTotal });
   return M.json(200, { url: s.url, session: s.id });
 };

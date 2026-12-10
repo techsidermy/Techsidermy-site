@@ -341,8 +341,9 @@
           <span class="pv-badge">Preview · nothing is charged</span>
           <div class="pp-price"><span class="price-lg">${money(pr)}</span><span class="pp-ship">+ ${money(shipOf(sp))} insured shipping</span></div>
           <span class="pp-one"><i></i>One of one. This is the only one that exists.</span>
-          <button class="btn pp-buy-btn" type="button" data-buy="${sp.num}">Buy Nº ${sp.num}</button>
-          <p class="pp-trust">Ships framed · insured · ${ret}-day returns · secure checkout</p>
+          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${sp.num}">Buy now</button><button class="btn btn--ghost pp-cart-btn" type="button" data-cart="${sp.num}">Add to cart</button></div>
+          <p class="pp-eta" data-eta></p>
+          <p class="pp-trust">${ret}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p>
           <p class="pp-live mono-sm" hidden></p></div>`;
       document.body.insertAdjacentHTML('beforeend', `<div class="pp-bar" id="pp-bar" aria-hidden="true"><span><b>Nº ${sp.num}</b> ${esc(sp.name)}</span><span class="pp-bar-p">${money(pr)}</span><button class="btn btn--sm" type="button" data-buy="${sp.num}" tabindex="-1">Buy</button></div>`);
     }
@@ -415,13 +416,14 @@
       setTimeout(() => checkLive(true), 5 * 60e3);
     }
     msg.hidden = false; $('#pp-bar') && $('#pp-bar').classList.add('off');
+    $$('[data-cart]').forEach((b) => { b.hidden = true; });
   }
   function checkLive(again) {
     if (PREVIEW || !liveNums.length || !/techsidermy\.store$|netlify\.app$/.test(location.hostname)) return;
     fetch(`${SHOP_FN}?nums=${liveNums.join(',')}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j || !j.status) return;
       Object.assign(live, j.status);
-      if (again && buyBox && live[buyBox.dataset.num] === 'available') { buyBox.classList.remove('is-held'); $$('[data-buy]').forEach((b) => { b.disabled = false; b.textContent = b.closest('.pp-bar') ? 'Buy' : `Buy Nº ${buyBox.dataset.num}`; }); $('.pp-live', buyBox).hidden = true; }
+      if (again && buyBox && live[buyBox.dataset.num] === 'available') { buyBox.classList.remove('is-held'); $$('[data-buy]').forEach((b) => { b.disabled = false; b.textContent = b.closest('.pp-bar') ? 'Buy' : 'Buy now'; }); $('.pp-live', buyBox).hidden = true; }
       applyLive();
     }).catch(() => { /* no live data: the page still sells; the server checks again at checkout */ });
   }
@@ -516,18 +518,24 @@
     coRelease();
     if (co && co.from) co.from.focus({ preventScroll: true });
   }
-  function coOpen(num, from) {
-    const p0 = pieceOf(num); if (!p0) return;
-    const p = PREVIEW ? { ...p0, price: previewPrice(p0) } : p0;
+  function coOpen(which, from) {
+    const nums = (Array.isArray(which) ? which : [which]).filter((n, i, a) => pieceOf(n) && a.indexOf(n) === i);
+    if (!nums.length) return;
+    const items = nums.map((n) => { const x = pieceOf(n); return PREVIEW || !x.price ? { ...x, price: previewPrice(x) } : x; });
+    const ship = items.reduce((a, x) => a + shipOf(x), 0);
+    const p = { num: nums.join('+'), nums, items, price: items.reduce((a, x) => a + Number(x.price), 0), name: items.length > 1 ? `${items.length} pieces` : items[0].name, images: items[0].images, size: items[0].size };
+    const num = p.num;
     coShell();
-    const ship = shipOf(p), img = p.images[0];
-    co = { num, from, busy: false };
-    $('#co-title').textContent = `Checkout · Nº ${num}`;
+    const img = p.images[0];
+    co = { num, nums, from, busy: false };
+    $('#co-title').textContent = items.length > 1 ? `Checkout · ${items.length} pieces` : `Checkout · Nº ${num}`;
+    const itemRows = items.map((x) => `<div class="pb-row"><span>Nº ${x.num} · ${esc(x.name)}</span><span>${money(x.price)}</span></div>`).join('');
+    co.rows = itemRows;
     $('#co-body').innerHTML = `
       <div class="co-hero">
-        <div class="co-thumb">${img ? `<img src="${img.src}" alt="">` : ''}<span class="br tl"></span><span class="br br_"></span></div>
-        <div class="co-what"><span class="co-num">Nº ${num} · one of one</span><b>${esc(p.name)}</b>
-          <span class="co-size">${esc(String(p.size || '').split('·')[0].trim())}, framed</span>
+        <div class="co-thumb">${items.slice(0, 3).map((x, i) => x.images[0] ? `<img src="${x.images[0].src}" alt="" style="--i:${i}">` : '').join('')}<span class="br tl"></span><span class="br br_"></span></div>
+        <div class="co-what"><span class="co-num">${items.length > 1 ? items.map((x) => 'Nº ' + x.num).join(' · ') : `Nº ${num} · one of one`}</span><b>${esc(p.name)}</b>
+          <span class="co-size">${items.length > 1 ? 'Each one of one, framed' : esc(String(p.size || '').split('·')[0].trim()) + ', framed'}</span>
           <span class="co-big" id="co-big">${money(p.price + ship)}</span></div></div>
       <div class="co-load" id="co-load"><span class="co-l">Opening secure checkout</span><i></i></div>
       <form class="co-form" id="co-form" hidden novalidate>
@@ -543,17 +551,19 @@
               <p class="co-msg" id="co-promo-msg"></p></div></li>
         </ol>
         <div class="co-sum" id="co-sum">
-          <div class="pb-row"><span>Specimen Nº ${num}</span><span>${money(p.price)}</span></div>
+          ${itemRows}
           <div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
           <div class="pb-row pb-total"><span>Total</span><span id="co-total">${money(p.price + ship)}</span></div></div>
+        <p class="co-eta" data-eta></p>
         <button type="submit" class="co-pay" id="co-go" disabled><i></i><span>Pay ${money(p.price + ship)}</span></button>
         <p class="co-err" id="co-err" role="alert"></p>
         <p class="co-trust">Secured by Stripe · ships framed and insured · ${(window.RETURNS || {}).shopDays || 7}-day returns</p>
       </form>`;
+    paintEta();
     $('#co-scrim').classList.add('on');
     const el = $('#co'); el.classList.add('on'); el.setAttribute('aria-hidden', 'false'); el.scrollTop = 0;
     document.body.style.overflow = 'hidden';
-    setTimeout(() => { if (from && window.innerWidth > 860) wire(from, el.getBoundingClientRect().left, 34); $('#co-close').focus(); }, 460);
+    setTimeout(() => $('#co-close').focus(), 460);
     track('shop-checkout-open', { num });
     if (PREVIEW) return coPreview(p, ship);
     coStart(p, ship).catch((e) => coFail(e));
@@ -600,9 +610,16 @@
   addEventListener('pagehide', () => { if ($('#co') && $('#co').classList.contains('on')) coRelease(); });
   async function coStart(p, ship) {
     let hold = ''; try { hold = localStorage.getItem(holdKey(p.num)) || ''; } catch (e) { /* */ }
-    const call = (ui) => fetch(SHOP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ num: p.num, ui, hold }) }).then((r) => r.json());
+    const call = (ui) => fetch(SHOP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nums: p.nums, ui, hold }) }).then((r) => r.json());
     let r = await call('custom');
-    if (r.sold || r.held) { coClose(); live[p.num] = r.sold ? 'sold' : 'held'; markBox(live[p.num]); return; }
+    if (r.sold || r.held) {
+      coClose();
+      const gone = [].concat(r.sold || [], r.held || []).filter((n) => typeof n === 'string');
+      (gone.length ? gone : p.nums).forEach((n) => { live[n] = (r.sold && [].concat(r.sold).includes(n)) || r.sold === true ? 'sold' : 'held'; });
+      if (buyBox && live[buyBox.dataset.num] && live[buyBox.dataset.num] !== 'available') markBox(live[buyBox.dataset.num]);
+      if (p.nums.length > 1) { cartToast(`${gone.map((n) => 'Nº ' + n).join(', ') || 'A piece'} just sold or is in someone’s checkout. It’s been taken out of your cart.`); cartSet(cartGet().filter((n) => !gone.includes(n))); }
+      applyLive(); return;
+    }
     if (r.offline || r.error) throw new Error(r.error || 'offline');
     try { localStorage.setItem(holdKey(p.num), r.session || ''); } catch (e) { /* */ }
     co.session = r.session || '';
@@ -632,7 +649,7 @@
       if (!sess || !sess.total) return;
       total = (sess.total.total && sess.total.total.amount) || total;
       const disc = sess.total.discount && Number(sess.total.discount.minorUnitsAmount) > 0 ? sess.total.discount.amount : '';
-      $('#co-sum').innerHTML = `<div class="pb-row"><span>Specimen</span><span>${money(p.price)}</span></div>
+      $('#co-sum').innerHTML = `${co.rows}
         <div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
         ${disc ? `<div class="pb-row pb-disc"><span>Promo code</span><span>−${esc(String(disc).replace(/^-/, ''))}</span></div>` : ''}
         <div class="pb-row pb-total"><span>Total</span><span>${esc(total)}</span></div>`;
@@ -675,21 +692,103 @@
     if (co) co.paid = true;
     track('shop-paid', { num: p.num, revenue: Number(String(total).replace(/[^0-9.]/g, '')) || undefined, currency: 'USD' });
     $('#co-title').textContent = 'Order confirmed';
-    $('#co-body').innerHTML = `<div class="co-done"><span class="label label--accent">Specimen Nº ${p.num} · paid</span>
-      <h3 class="h2">It’s yours<span class="dot">.</span></h3>
+    cartSet(cartGet().filter((n) => !p.nums.includes(n)));
+    $('#co-body').innerHTML = `<div class="co-done"><span class="label label--accent">${p.nums.map((n) => 'Nº ' + n).join(' · ')} · paid</span>
+      <h3 class="h2">${p.nums.length > 1 ? 'They’re yours' : 'It’s yours'}<span class="dot">.</span></h3>
       <p class="mono-sm">Thank you. ${email ? `A receipt is on its way to ${esc(email)}.` : 'A receipt is on its way.'} We pack it double-boxed and insured, and you’ll get tracking the day it ships.</p>
       <button class="btn" type="button" id="co-ok">Done</button></div>`;
     $('#co-ok').onclick = coClose;
-    if (buyBox) { buyBox.classList.add('is-mine'); markBox('sold'); $('.pp-live', buyBox).textContent = 'It’s yours. Thank you. Tracking arrives by email the day it ships.'; }
+    if (buyBox && p.nums.includes(buyBox.dataset.num)) { buyBox.classList.add('is-mine'); markBox('sold'); $('.pp-live', buyBox).textContent = 'It’s yours. Thank you. Tracking arrives by email the day it ships.'; }
   }
   function coFail(e) {
     console.warn(e);
     const l = $('#co-load'); if (!l) return;
     l.innerHTML = `<span class="label">Checkout couldn’t open</span><p class="mono-sm">Nothing was charged. Try again in a moment, or email <a href="mailto:techsidermy@gmail.com?subject=${encodeURIComponent('Buying Specimen Nº ' + (co && co.num))}"><u>techsidermy@gmail.com</u></a> and we’ll send a secure link.</p>
       <button class="btn btn--sm" type="button" id="co-retry">Try again</button>`;
-    $('#co-retry').onclick = () => coOpen(co.num, co.from);
+    $('#co-retry').onclick = () => coOpen(co.nums, co.from);
   }
   $$('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (once('buy')) track('buy-click', { label: 'Buy', page: location.pathname }); coOpen(b.dataset.buy, b); }));
+
+  /* ---------- cart: one-of-one pieces, kept in this browser; checked out together in one payment ---------- */
+  const CART_KEY = 'tsd-cart';
+  function cartGet() { try { return (JSON.parse(localStorage.getItem(CART_KEY) || '[]') || []).filter((n) => { const x = pieceOf(n); return x && (x.status === 'available' || PREVIEW); }); } catch (e) { return []; } }
+  function cartSet(list) { try { localStorage.setItem(CART_KEY, JSON.stringify([...new Set(list)])); } catch (e) { /* */ } cartPaint(); }
+  function cartToast(msg) {
+    let t = $('#cart-toast'); if (!t) { document.body.insertAdjacentHTML('beforeend', '<div class="cart-toast" id="cart-toast" role="status"></div>'); t = $('#cart-toast'); }
+    t.innerHTML = msg; t.classList.add('on'); clearTimeout(cartToast.t); cartToast.t = setTimeout(() => t.classList.remove('on'), 4200);
+  }
+  function cartPaint() {
+    const list = cartGet(), btn = $('#cart-btn');
+    if (btn) { btn.hidden = !list.length; $('b', btn).textContent = list.length; }
+    $$('[data-cart]').forEach((b) => { const inC = list.includes(b.dataset.cart); b.textContent = inC ? 'In your cart · View' : 'Add to cart'; b.classList.toggle('in', inC); });
+    const pan = $('#cart'); if (pan && pan.classList.contains('on')) cartRender();
+  }
+  function cartShell() {
+    if ($('#cart')) return;
+    document.body.insertAdjacentHTML('beforeend', `<div class="scrim" id="cart-scrim"></div>
+      <aside class="cart" id="cart" role="dialog" aria-modal="true" aria-labelledby="cart-h" aria-hidden="true">
+        <div class="co-head"><span class="label label--accent" id="cart-h">Your cart</span><button class="close" type="button" id="cart-close">Close</button></div>
+        <div class="cart-body" id="cart-body"></div></aside>`);
+    $('#cart-close').addEventListener('click', cartClose); $('#cart-scrim').addEventListener('click', cartClose);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#cart').classList.contains('on')) cartClose(); });
+  }
+  function cartOpen() { const tt = $('#cart-toast'); if (tt) tt.classList.remove('on'); cartShell(); cartRender(); $('#cart').classList.add('on'); $('#cart').setAttribute('aria-hidden', 'false'); $('#cart-scrim').classList.add('on'); document.body.style.overflow = 'hidden'; track('cart-open'); }
+  function cartClose() { const c = $('#cart'); if (!c) return; c.classList.remove('on'); c.setAttribute('aria-hidden', 'true'); $('#cart-scrim').classList.remove('on'); document.body.style.overflow = ''; }
+  function cartRender() {
+    const list = cartGet(), items = list.map((n) => { const x = pieceOf(n); return PREVIEW || !x.price ? { ...x, price: previewPrice(x) } : x; });
+    const sub = items.reduce((a, x) => a + Number(x.price), 0), ship = items.reduce((a, x) => a + shipOf(x), 0);
+    const more = (window.SPECIMENS || []).filter((x) => !x.hidden && x.status === 'available' && x.price && !list.includes(x.num)).slice(0, 2);
+    $('#cart-body').innerHTML = items.length ? `
+      <ol class="cart-list">${items.map((x) => `<li>
+        <a class="cart-thumb" href="specimen-${x.num}.html${PREVIEW ? '?preview' : ''}">${x.images[0] ? `<img src="${x.images[0].src}" alt="">` : ''}</a>
+        <div class="cart-what"><span class="co-num">Nº ${x.num} · one of one</span><a href="specimen-${x.num}.html${PREVIEW ? '?preview' : ''}"><b>${esc(x.name)}</b></a><span class="co-size">${esc(String(x.size || '').split('·')[0].trim())}, framed</span>
+          ${live[x.num] && live[x.num] !== 'available' ? `<span class="cart-warn">${live[x.num] === 'sold' ? 'Just sold' : 'In someone’s checkout'}</span>` : ''}</div>
+        <div class="cart-right"><span class="cart-price">${money(x.price)}</span><button type="button" class="cart-rm" data-rm="${x.num}">Remove</button></div></li>`).join('')}</ol>
+      <div class="co-sum"><div class="pb-row"><span>Pieces</span><span>${money(sub)}</span></div><div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
+        <div class="pb-row pb-total"><span>Total</span><span>${money(sub + ship)}</span></div></div>
+      <p class="co-eta" data-eta></p>
+      <button class="co-pay" type="button" id="cart-go"><i></i><span>Check out · ${money(sub + ship)}</span></button>
+      <p class="co-trust">Every piece is one of one. They’re held for you once checkout opens, not while they sit in the cart.</p>
+      ${more.length ? `<div class="cart-more"><span class="co-l">Also for sale</span>${more.map((x) => `<a href="specimen-${x.num}.html${PREVIEW ? '?preview' : ''}" class="cart-more-i">${x.images[0] ? `<img src="${x.images[0].src}" alt="">` : ''}<span><b>${esc(x.name)}</b>${money(x.price)}</span></a>`).join('')}</div>` : ''}`
+      : `<div class="cart-empty"><span class="co-l">Nothing here yet</span><p class="mono-sm">Every piece in the shop is one of one. Add one and it waits here while you look around.</p><a class="btn" href="archive.html${PREVIEW ? '?preview' : ''}">Browse the shop</a></div>`;
+    paintEta();
+    $$('[data-rm]', $('#cart-body')).forEach((b) => b.addEventListener('click', () => { cartSet(cartGet().filter((n) => n !== b.dataset.rm)); track('cart-remove'); }));
+    const go = $('#cart-go'); if (go) go.addEventListener('click', () => { const l = cartGet(); cartClose(); track('cart-checkout', { n: l.length }); coOpen(l, go); });
+  }
+  // header cart button (shows once something is in the cart)
+  { const h = $('.site-head .wrap'); if (h && !$('#cart-btn')) { h.insertAdjacentHTML('beforeend', '<button class="cart-btn" type="button" id="cart-btn" hidden aria-label="Open your cart">Cart <b>0</b></button>'); $('#cart-btn').addEventListener('click', cartOpen); } }
+  $$('[data-cart]').forEach((b) => b.addEventListener('click', () => {
+    const n = b.dataset.cart, list = cartGet();
+    if (list.includes(n)) return cartOpen();
+    cartSet([...list, n]); track('cart-add', { num: n });
+    cartToast(`Added Nº ${n} to your cart. <button type="button" class="lab-link" id="toast-cart">View cart →</button>`);
+    const tc = $('#toast-cart'); if (tc) tc.onclick = () => { $('#cart-toast').classList.remove('on'); cartOpen(); };
+  }));
+  cartPaint();
+
+  /* delivery estimate: ships within 5 days, 2–6 days in transit (matches the shipping info Google reads) */
+  function paintEta() {
+    const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    $$('[data-eta]').forEach((el) => { el.innerHTML = `<i></i>Order today, arrives about <b>${d(5)}–${d(11)}</b> · insured, signature on delivery`; });
+  }
+  paintEta();
+
+  /* share a piece */
+  $$('[data-share]').forEach((b) => b.addEventListener('click', async () => {
+    const url = location.origin + location.pathname, title = document.title;
+    try { if (navigator.share) { await navigator.share({ title, url }); track('share', { how: 'native' }); return; } } catch (e) { return; }
+    try { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; track('share', { how: 'copy' }); setTimeout(() => { b.textContent = 'Share this piece'; }, 1800); } catch (e) { /* */ }
+  }));
+
+  /* the Components square opens every part with a line of intel; slides in from the right */
+  const cp = $('#cp');
+  if (cp) {
+    const open = (on) => { cp.classList.toggle('on', on); cp.setAttribute('aria-hidden', String(!on)); $('#cp-scrim').classList.toggle('on', on); document.body.style.overflow = on ? 'hidden' : ''; $$('.parts-open').forEach((b) => b.setAttribute('aria-expanded', String(on))); if (on) { cp.scrollTop = 0; track('parts-open'); } };
+    $$('.parts-open').forEach((b) => b.addEventListener('click', () => open(true)));
+    $$('[data-cp-close]').forEach((b) => b.addEventListener('click', () => open(false)));
+    $('#cp-scrim').addEventListener('click', () => open(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cp.classList.contains('on')) open(false); });
+  }
   // back from Stripe's hosted page
   if (buyBox && new URLSearchParams(location.search).get('paid')) {
     const p = pieceOf(buyBox.dataset.num);
