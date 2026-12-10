@@ -23,7 +23,7 @@
 <!-- /seo -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=42">
+<link rel="stylesheet" href="css/site.css?v=44">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -38,12 +38,7 @@
       <div class="row-between">
         <h1 class="display">Shop<span class="dot">.</span></h1>
         <div class="shop-hero-side"><p class="lede">One-of-one framed specimens of obsolete tech, numbered and ready to hang. Pieces for sale are listed first.</p>
-          <form class="notify notify--hero" name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field">
-            <input type="hidden" name="form-name" value="release-notify"><input type="hidden" name="num" value="shop">
-            <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p>
-            <label class="label" for="nt-hero">New releases, first</label>
-            <div class="notify-row"><input id="nt-hero" type="email" name="email" required autocomplete="email" placeholder="Your email"><button class="btn btn--sm" type="submit">Notify me</button></div>
-            <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form></div>
+          <form name="release-notify" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden><input type="hidden" name="form-name" value="release-notify"><input name="email" type="email"><input name="num"><input name="bot-field"></form></div>
       </div>
     </div>
   </section>
@@ -112,6 +107,6 @@
 
 <footer data-site-foot></footer>
 <script src="js/data.js?v=26"></script>
-<script src="js/site.js?v=28"></script>
+<script src="js/site.js?v=29"></script>
 </body>
 </html>

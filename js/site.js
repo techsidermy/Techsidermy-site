@@ -259,6 +259,29 @@
     }
   };
   const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap' }];
+  // the shop checkout drawer is dark: Stripe's fields styled to sit on it
+  const D_BG = '#14181C', D_TX = '#E8ECEF', D_T2 = '#AAB3BA', D_T3 = '#6E7881', D_LN = '#343B42';
+  const APPEARANCE_DARK = {
+    theme: 'night',
+    variables: {
+      fontFamily: '"IBM Plex Mono", Menlo, Consolas, monospace', fontSizeBase: '15px', fontWeightNormal: '400',
+      colorPrimary: ACCENT, colorText: D_TX, colorTextSecondary: D_T2, colorTextPlaceholder: D_T3, colorIcon: D_T2,
+      colorBackground: D_BG, colorDanger: '#FF7A4D', borderRadius: '0px', spacingUnit: '4px', gridRowSpacing: '18px', gridColumnSpacing: '18px'
+    },
+    rules: {
+      '.Label': { fontSize: '10.5px', fontWeight: '400', letterSpacing: '0.2em', textTransform: 'uppercase', color: D_T3, marginBottom: '8px' },
+      '.Input': { backgroundColor: D_BG, border: '0', borderBottom: `1px solid ${D_LN}`, boxShadow: 'none', padding: '12px 2px', color: D_TX },
+      '.Input:focus': { borderBottom: `1px solid ${D_TX}`, boxShadow: `inset 0 -1px 0 ${D_TX}`, outline: 'none' },
+      '.Input--invalid': { borderBottom: '1px solid #FF7A4D', boxShadow: 'inset 0 -1px 0 #FF7A4D' },
+      '.Tab': { backgroundColor: D_BG, border: `1px solid ${D_LN}`, boxShadow: 'none', color: D_T2 },
+      '.Tab:hover': { borderColor: D_T2 },
+      '.Tab--selected, .Tab--selected:hover, .Tab--selected:focus': { backgroundColor: '#1B2025', border: `1px solid ${D_TX}`, boxShadow: `inset 0 -2px 0 ${ACCENT}`, color: D_TX },
+      '.TabLabel': { fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase' },
+      '.CheckboxInput': { borderRadius: '0px', border: `1.5px solid ${D_T3}`, boxShadow: 'none', backgroundColor: D_BG },
+      '.CheckboxInput--checked': { backgroundColor: ACCENT, borderColor: ACCENT },
+      '.CheckboxLabel': { fontSize: '13px', color: D_T2 }
+    }
+  };
 
 
   /* ==========================================================================
@@ -411,6 +434,46 @@
     } catch (x) { b.disabled = false; b.textContent = 'Try again'; }
   }));
 
+  /* ---------- New releases: a tab on the edge of the shop and product pages; the form slides in from the right ---------- */
+  if (page === 'archive') {
+    let signed = false; try { signed = localStorage.getItem('tsd-notify') === '1'; } catch (e) { /* */ }
+    if (!signed) {
+      document.body.insertAdjacentHTML('beforeend', `
+        <button class="nr-tab" type="button" id="nr-tab" aria-expanded="false" aria-controls="nr-panel"><i></i>New releases</button>
+        <aside class="nr-panel" id="nr-panel" aria-hidden="true" aria-labelledby="nr-h">
+          <button class="close" type="button" id="nr-close">Close</button>
+          <span class="label label--accent">New releases, first</span>
+          <h3 class="h3" id="nr-h">One piece at a time<span class="dot">.</span></h3>
+          <p class="mono-sm">Every specimen is one of one, and the list hears about it before anyone else. No spam: an email when something new goes up.</p>
+          <form class="notify notify--panel" novalidate>
+            <input type="hidden" name="form-name" value="release-notify"><input type="hidden" name="num" value="${(location.pathname.match(/specimen-(\d+)/) || [, 'shop'])[1]}">
+            <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p>
+            <label class="sr" for="nr-email">Email</label>
+            <div class="notify-row"><input id="nr-email" type="email" name="email" required autocomplete="email" placeholder="Your email"><button class="btn btn--sm" type="submit">Notify me</button></div>
+            <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>
+        </aside>`);
+      const tab = $('#nr-tab'), pan = $('#nr-panel');
+      const set = (on) => { pan.classList.toggle('on', on); pan.setAttribute('aria-hidden', String(!on)); tab.setAttribute('aria-expanded', String(on)); tab.classList.toggle('off', on);
+        if (on) { setTimeout(() => $('#nr-email').focus({ preventScroll: true }), 420); track('notify-open'); } };
+      tab.addEventListener('click', () => set(!pan.classList.contains('on')));
+      $('#nr-close').addEventListener('click', () => set(false));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+      $('form', pan).addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = e.currentTarget, b = $('button', f), em = $('#nr-email');
+        if (!/^\S+@\S+\.\S+$/.test(em.value.trim())) { em.focus(); return; }
+        b.disabled = true; b.textContent = 'Saving…';
+        try {
+          const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)).toString() });
+          if (!r.ok) throw new Error(r.status);
+          $('.notify-row', f).hidden = true; $('.notify-ok', f).hidden = false; track('notify-signup', { num: f.elements.num.value });
+          try { localStorage.setItem('tsd-notify', '1'); } catch (x) { /* */ }
+          setTimeout(() => { set(false); tab.remove(); }, 2600);
+        } catch (x) { b.disabled = false; b.textContent = 'Try again'; }
+      });
+    }
+  }
+
   /* ---------- the checkout drawer: slides in from the right, wired to the Buy button ---------- */
   let co = null;
   function coShell() {
@@ -439,24 +502,31 @@
     co = { num, from, busy: false };
     $('#co-title').textContent = `Checkout · Nº ${num}`;
     $('#co-body').innerHTML = `
-      <div class="co-item">${img ? `<img src="${img.src}" alt="">` : '<span></span>'}
-        <div><b>${esc(p.name)}</b><span class="mono-sm">Specimen Nº ${num} · one of one</span><span class="mono-sm">${esc(String(p.size || '').split('·')[0].trim())}, framed</span></div></div>
-      <div class="co-sum" id="co-sum">
-        <div class="pb-row"><span>Specimen</span><span>${money(p.price)}</span></div>
-        <div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
-        <div class="pb-row pb-total"><span>Total</span><span id="co-total">${money(p.price + ship)}</span></div></div>
-      <div class="co-load" id="co-load"><span class="label">Opening secure checkout…</span><i></i></div>
+      <div class="co-hero">
+        <div class="co-thumb">${img ? `<img src="${img.src}" alt="">` : ''}<span class="br tl"></span><span class="br br_"></span></div>
+        <div class="co-what"><span class="co-num">Nº ${num} · one of one</span><b>${esc(p.name)}</b>
+          <span class="co-size">${esc(String(p.size || '').split('·')[0].trim())}, framed</span>
+          <span class="co-big" id="co-big">${money(p.price + ship)}</span></div></div>
+      <div class="co-load" id="co-load"><span class="co-l">Opening secure checkout</span><i></i></div>
       <form class="co-form" id="co-form" hidden novalidate>
-        <label class="co-l" for="co-email">Email for your receipt and tracking</label>
-        <input class="co-in" id="co-email" type="email" autocomplete="email" required placeholder="you@email.com">
-        <span class="co-l">Ship to</span><div id="co-ship"></div>
-        <span class="co-l">Payment</span><div id="co-pay"></div>
-        <button type="button" class="promo-open" id="co-promo-open" aria-expanded="false">Have a promo code?</button>
-        <div class="promo-row" id="co-promo-row" hidden><input id="co-promo" class="co-in" placeholder="Code" autocomplete="off"><button type="button" class="btn btn--sm btn--ghost" id="co-promo-apply">Apply</button></div>
-        <p class="co-msg mono-sm" id="co-promo-msg"></p>
-        <button type="submit" class="btn co-pay" id="co-go" disabled>Pay ${money(p.price + ship)}</button>
+        <ol class="co-steps" id="co-steps"><i class="co-trace" aria-hidden="true"><i id="co-trace-fill"></i></i>
+          <li data-step="1"><span class="co-pad"></span><span class="co-sn">01</span><span class="co-st">Contact</span>
+            <div class="co-sb"><input class="co-in" id="co-email" type="email" autocomplete="email" required placeholder="Email for your receipt and tracking"></div></li>
+          <li data-step="2"><span class="co-pad"></span><span class="co-sn">02</span><span class="co-st">Ship to</span>
+            <div class="co-sb" id="co-ship"></div></li>
+          <li data-step="3"><span class="co-pad"></span><span class="co-sn">03</span><span class="co-st">Pay</span>
+            <div class="co-sb"><div id="co-pay"></div>
+              <button type="button" class="promo-open" id="co-promo-open" aria-expanded="false">Promo code</button>
+              <div class="promo-row" id="co-promo-row" hidden><input id="co-promo" class="co-in" placeholder="Code" autocomplete="off"><button type="button" class="co-apply" id="co-promo-apply">Apply</button></div>
+              <p class="co-msg" id="co-promo-msg"></p></div></li>
+        </ol>
+        <div class="co-sum" id="co-sum">
+          <div class="pb-row"><span>Specimen Nº ${num}</span><span>${money(p.price)}</span></div>
+          <div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
+          <div class="pb-row pb-total"><span>Total</span><span id="co-total">${money(p.price + ship)}</span></div></div>
+        <button type="submit" class="co-pay" id="co-go" disabled><i></i><span>Pay ${money(p.price + ship)}</span></button>
         <p class="co-err" id="co-err" role="alert"></p>
-        <ul class="co-trust"><li>Secured by Stripe. Card details never touch our server.</li><li>Ships framed, insured, signature on delivery.</li><li>${(window.RETURNS || {}).shopDays || 7}-day returns.</li></ul>
+        <p class="co-trust">Secured by Stripe · ships framed and insured · ${(window.RETURNS || {}).shopDays || 7}-day returns</p>
       </form>`;
     $('#co-scrim').classList.add('on');
     const el = $('#co'); el.classList.add('on'); el.setAttribute('aria-hidden', 'false'); el.scrollTop = 0;
@@ -466,16 +536,32 @@
     if (PREVIEW) return coPreview(p, ship);
     coStart(p, ship).catch((e) => coFail(e));
   }
+  /* the steps light up as each part is complete; the trace fills between them */
+  const stepDone = {};
+  function coStep(n, done) {
+    stepDone[n] = !!done;
+    const li = $(`#co-steps li[data-step="${n}"]`); if (li) li.classList.toggle('done', !!done);
+    const k = [1, 2, 3].filter((i) => stepDone[i]).length, fill = $('#co-trace-fill');
+    if (fill) fill.style.height = `${(Math.min(k, 2) / 2) * 100}%`;
+  }
+  function coWatchEmail() {
+    const e = $('#co-email'); if (!e) return;
+    const f = () => coStep(1, /^\S+@\S+\.\S+$/.test(e.value.trim()));
+    e.addEventListener('input', f); f();
+  }
+  const setPay = (t) => { const sp = $('#co-go span'); if (sp) sp.textContent = t; };
   /* preview: the same drawer with stand-in fields (Stripe's real ones only load for a real piece); Pay shows the confirmation */
   function coPreview(p, ship) {
     $('#co-load').hidden = true;
     $('#co-ship').innerHTML = `<div class="co-fake"><input class="co-in" placeholder="Full name"><input class="co-in" placeholder="Address"><div class="co-fake-row"><input class="co-in" placeholder="City"><input class="co-in" placeholder="State · ZIP"></div></div>`;
     $('#co-pay').innerHTML = `<div class="co-fake"><input class="co-in" placeholder="Card number   1234 1234 1234 1234"><div class="co-fake-row"><input class="co-in" placeholder="MM / YY"><input class="co-in" placeholder="CVC"></div><span class="mono-sm" style="font-size:12px;margin:0">Stripe’s secure card, Apple Pay and Google Pay fields appear here on a real piece.</span></div>`;
     const f = $('#co-form'); f.hidden = false; f.insertAdjacentHTML('afterbegin', '<span class="pv-badge">Preview · nothing is charged</span>');
-    const go = $('#co-go'); go.disabled = false;
+    const go = $('#co-go'); go.disabled = false; Object.keys(stepDone).forEach((k) => delete stepDone[k]); coWatchEmail();
+    const grp = (sel, n) => $$(sel + ' input').forEach((i) => i.addEventListener('input', () => coStep(n, $$(sel + ' input').every((x) => x.value.trim()))));
+    grp('#co-ship', 2); grp('#co-pay', 3);
     $('#co-promo-open').onclick = () => { const r = $('#co-promo-row'); r.hidden = !r.hidden; };
     f.onsubmit = (e) => {
-      e.preventDefault(); co.busy = true; go.disabled = true; go.textContent = 'Processing…';
+      e.preventDefault(); co.busy = true; go.disabled = true; setPay('Processing…');
       setTimeout(() => { co.busy = false; coDone(p, money(p.price + ship), $('#co-email').value.trim()); }, 1100);
     };
   }
@@ -498,10 +584,13 @@
   }
   async function coMount(p, ship, r) {
     const Stripe = await within(loadStripe(), 8000);
-    const checkout = Stripe(r.publishableKey).initCheckout({ clientSecret: r.clientSecret, elementsOptions: { appearance: APPEARANCE, fonts: FONTS, loader: 'auto' } });
+    const checkout = Stripe(r.publishableKey).initCheckout({ clientSecret: r.clientSecret, elementsOptions: { appearance: APPEARANCE_DARK, fonts: FONTS, loader: 'auto' } });
     const shipEl = checkout.createShippingAddressElement();
     const payEl = checkout.createPaymentElement({ layout: 'tabs' });
     shipEl.mount('#co-ship'); payEl.mount('#co-pay');
+    Object.keys(stepDone).forEach((k) => delete stepDone[k]); coWatchEmail();
+    if (typeof shipEl.on === 'function') shipEl.on('change', (ev) => coStep(2, ev && ev.complete));
+    if (typeof payEl.on === 'function') payEl.on('change', (ev) => coStep(3, ev && ev.complete));
     const res = await within(checkout.loadActions(), 15000);
     if (!res || res.type !== 'success') throw new Error((res && res.error && res.error.message) || 'Checkout did not load');
     const actions = res.actions, go = $('#co-go'), err = $('#co-err');
@@ -514,7 +603,8 @@
         <div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
         ${disc ? `<div class="pb-row pb-disc"><span>Promo code</span><span>−${esc(String(disc).replace(/^-/, ''))}</span></div>` : ''}
         <div class="pb-row pb-total"><span>Total</span><span>${esc(total)}</span></div>`;
-      if (!co.busy) go.textContent = `Pay ${total}`;
+      if (!co.busy) setPay(`Pay ${total}`);
+      const big = $('#co-big'); if (big) big.textContent = total;
     };
     render(actions.getSession());
     if (typeof checkout.on === 'function') checkout.on('change', render);
@@ -533,7 +623,7 @@
       e.preventDefault();
       const email = $('#co-email').value.trim();
       if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter an email for your receipt and tracking.'; $('#co-email').focus(); return; }
-      co.busy = true; go.disabled = true; go.textContent = 'Processing…'; err.textContent = '';
+      co.busy = true; go.disabled = true; setPay('Processing…'); err.textContent = '';
       let out;
       try {
         if (typeof actions.updateEmail === 'function') { const u = await actions.updateEmail(email); if (u && u.type === 'error') throw u.error; }
@@ -542,7 +632,7 @@
       co.busy = false;
       if (out && (out.type === 'error' || out.error)) {
         err.textContent = (out.error && out.error.message) || 'Payment didn’t go through. Check the details and try again.';
-        go.disabled = false; go.textContent = `Pay ${total}`; return;
+        go.disabled = false; setPay(`Pay ${total}`); return;
       }
       coDone(p, total, email);
     };

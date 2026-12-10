@@ -216,7 +216,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=42">
+<link rel="stylesheet" href="css/site.css?v=44">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -260,7 +260,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=26"></script>
-<script src="js/site.js?v=28"></script>
+<script src="js/site.js?v=29"></script>
 </body>
 </html>
 `;
@@ -314,7 +314,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
           <p class="mono-sm">One of one, numbered, framed and ready to hang.</p></div>
         ${sale.length ? `<div class="grid grid--sale" id="sale-grid">${sale.map((s) => card(s, true)).join('')}
         </div>` : `<div class="grid grid--sale" id="sale-grid" hidden></div>
-        <p class="release-line" id="release-line"><b>Nothing on the wall right now.</b> The next specimen is on the bench. Leave your email above to hear first, or <a href="submit.html#intake-start"><u>commission your own</u></a>.</p>`}
+        <p class="release-line" id="release-line"><b>Nothing on the wall right now.</b> The next specimen is on the bench. Tap <b>New releases</b> at the side to hear first, or <a href="submit.html#intake-start"><u>commission your own</u></a>.</p>`}
         <p class="trust-line">Ships framed and insured · Signature on delivery · ${RET.shopDays}-day returns · Cards, Apple Pay, Google Pay</p>
       </section>
       ${rest.length ? `<section class="shop-sec arc" aria-labelledby="arc-h">
