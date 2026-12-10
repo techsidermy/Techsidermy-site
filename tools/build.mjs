@@ -167,14 +167,20 @@ for (const s of specimens) {
           <label class="label" for="nt-${esc(num)}">${label}</label>
           <div class="notify-row"><input id="nt-${esc(num)}" type="email" name="email" required autocomplete="email" placeholder="you@email.com"><button class="btn btn--sm" type="submit">Notify me</button></div>
           <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>`;
+  const CART_ICON = '<svg class="ic-cart" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 4h3v12h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><path d="M5 7h15v6H5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/><rect x="6" y="18.5" width="3" height="3" fill="currentColor"/><rect x="15" y="18.5" width="3" height="3" fill="currentColor"/></svg>';
   const lowComm = Math.min(...Object.values(COMM.tiers || { x: { price: 175 } }).map((t) => t.price));
   const buy = s.status === 'available' && s.price
     ? `<div class="pp-buy" id="buy" data-num="${s.num}">
-          <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ ${price(shipFor(s))} insured shipping</span></div>
-          <span class="pp-one"><i></i>One of one. This is the only one that exists.</span>
-          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${s.num}">Buy now</button><button class="btn btn--ghost pp-cart-btn" type="button" data-cart="${s.num}">Add to cart</button></div>
-          <p class="pp-eta" data-eta>Ships within 5 days · insured, signature on delivery</p>
-          <p class="pp-trust">${RET.shopDays}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p>
+          <div class="pb-top">
+            <span class="pb-tag"><i></i>For sale · Nº ${s.num}</span>
+            <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ ${price(shipFor(s))} insured shipping</span></div>
+            <span class="pp-one">One of one. This is the only one that exists.</span>
+          </div>
+          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${s.num}">Buy now</button><button class="pp-cart-btn" type="button" data-cart="${s.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
+          <div class="pb-foot">
+            <p class="pp-eta" data-eta>Ships within 5 days · insured, signature on delivery</p>
+            <p class="pp-trust">${RET.shopDays}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p>
+          </div>
           <p class="pp-live mono-sm" hidden></p>
         </div>`
     : forSale(s)
@@ -239,7 +245,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=48">
+<link rel="stylesheet" href="css/site.css?v=49">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -280,7 +286,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=27"></script>
-<script src="js/site.js?v=32"></script>
+<script src="js/site.js?v=33"></script>
 </body>
 </html>
 `;

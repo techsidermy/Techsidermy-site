@@ -5,6 +5,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const page = document.body.dataset.page;
+  const CART_ICON = '<svg class="ic-cart" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 4h3v12h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><path d="M5 7h15v6H5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/><rect x="6" y="18.5" width="3" height="3" fill="currentColor"/><rect x="15" y="18.5" width="3" height="3" fill="currentColor"/></svg>';
   const money = (n) => '$' + Number(n).toLocaleString('en-US');
 
   /* ---------- analytics: Umami (cookieless; loads after the page, ~2 KB) ----------
@@ -338,12 +339,15 @@
     if (off && sp) {
       const pr = previewPrice(sp);
       off.outerHTML = `<div class="pp-buy" id="buy" data-num="${sp.num}">
-          <span class="pv-badge">Preview · nothing is charged</span>
-          <div class="pp-price"><span class="price-lg">${money(pr)}</span><span class="pp-ship">+ ${money(shipOf(sp))} insured shipping</span></div>
-          <span class="pp-one"><i></i>One of one. This is the only one that exists.</span>
-          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${sp.num}">Buy now</button><button class="btn btn--ghost pp-cart-btn" type="button" data-cart="${sp.num}">Add to cart</button></div>
-          <p class="pp-eta" data-eta></p>
-          <p class="pp-trust">${ret}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p>
+          <div class="pb-top">
+            <span class="pv-badge">Preview · nothing is charged</span>
+            <span class="pb-tag"><i></i>For sale · Nº ${sp.num}</span>
+            <div class="pp-price"><span class="price-lg">${money(pr)}</span><span class="pp-ship">+ ${money(shipOf(sp))} insured shipping</span></div>
+            <span class="pp-one">One of one. This is the only one that exists.</span>
+          </div>
+          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${sp.num}">Buy now</button><button class="pp-cart-btn" type="button" data-cart="${sp.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
+          <div class="pb-foot"><p class="pp-eta" data-eta></p>
+          <p class="pp-trust">${ret}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p></div>
           <p class="pp-live mono-sm" hidden></p></div>`;
       document.body.insertAdjacentHTML('beforeend', `<div class="pp-bar" id="pp-bar" aria-hidden="true"><span><b>Nº ${sp.num}</b> ${esc(sp.name)}</span><span class="pp-bar-p">${money(pr)}</span><button class="btn btn--sm" type="button" data-buy="${sp.num}" tabindex="-1">Buy</button></div>`);
     }
@@ -719,8 +723,8 @@
   }
   function cartPaint() {
     const list = cartGet(), btn = $('#cart-btn');
-    if (btn) { btn.hidden = !list.length; $('b', btn).textContent = list.length; }
-    $$('[data-cart]').forEach((b) => { const inC = list.includes(b.dataset.cart); b.textContent = inC ? 'In your cart · View' : 'Add to cart'; b.classList.toggle('in', inC); });
+    if (btn) { btn.hidden = !list.length; btn.setAttribute('aria-label', `Open your cart (${list.length} ${list.length === 1 ? 'piece' : 'pieces'})`); }
+    $$('[data-cart]').forEach((b) => { const inC = list.includes(b.dataset.cart); b.classList.toggle('in', inC); b.setAttribute('aria-label', inC ? 'In your cart. View cart' : 'Add to cart'); b.title = inC ? 'In your cart · view' : 'Add to cart'; });
     const pan = $('#cart'); if (pan && pan.classList.contains('on')) cartRender();
   }
   function cartShell() {
@@ -756,7 +760,7 @@
     const go = $('#cart-go'); if (go) go.addEventListener('click', () => { const l = cartGet(); cartClose(); track('cart-checkout', { n: l.length }); coOpen(l, go); });
   }
   // header cart button (shows once something is in the cart)
-  { const h = $('.site-head .wrap'); if (h && !$('#cart-btn')) { h.insertAdjacentHTML('beforeend', '<button class="cart-btn" type="button" id="cart-btn" hidden aria-label="Open your cart">Cart <b>0</b></button>'); $('#cart-btn').addEventListener('click', cartOpen); } }
+  { const h = $('.site-head .wrap'); if (h && !$('#cart-btn')) { h.insertAdjacentHTML('beforeend', `<button class="cart-btn" type="button" id="cart-btn" hidden aria-label="Open your cart" title="Your cart">${CART_ICON}</button>`); $('#cart-btn').addEventListener('click', cartOpen); } }
   $$('[data-cart]').forEach((b) => b.addEventListener('click', () => {
     const n = b.dataset.cart, list = cartGet();
     if (list.includes(n)) return cartOpen();
