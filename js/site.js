@@ -328,9 +328,8 @@
       const list = (window.SPECIMENS || []).filter((x) => !x.hidden && /^\d+$/.test(x.num) && x.images.length);
       sg.innerHTML = list.map((x) => `<a class="card card--sale rv" href="specimen-${x.num}.html?preview" data-num="${x.num}">
         <div class="media"><img src="${x.images[0].src}" alt="${esc(x.images[0].alt)}" class="${x.images[0].full ? 'full' : ''}"><span class="num">Nº ${x.num}</span><span class="ghost-num" aria-hidden="true">${x.num}</span><span class="one">1 of 1</span></div>
-        <div class="body"><div class="row"><span class="status" data-s="available">For sale · preview</span><span class="meta">${esc(x.series)}</span></div>
-          <div class="row"><span class="name">${esc(x.name)}</span><span class="price">${money(previewPrice(x))}</span></div>
-          <div class="meta">${esc([x.device, x.issued].filter(Boolean).join(' · '))}</div><span class="card-cta">View and buy →</span></div></a>`).join('');
+        <div class="body body--lean"><div class="row"><span class="name">${esc(x.name)}</span><span class="price">${money(previewPrice(x))}</span></div>
+          <div class="row"><span class="meta">${esc([String(x.size || '').split('·')[0].trim(), x.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">View →</span></div></div></a>`).join('');
       sg.hidden = false; const rl = $('#release-line'); if (rl) rl.hidden = true; observeReveals();
       const n = $('#sale-h .shop-n'); if (n) n.textContent = String(list.length).padStart(2, '0');
     }
@@ -358,9 +357,8 @@
     if (list.length) {
       feat.innerHTML = list.map((sp) => `<a class="card card--sale rv" href="specimen-${sp.num}.html" data-num="${sp.num}">
         <div class="media"><img src="${sp.images[0].src}" alt="${esc(sp.images[0].alt)}" loading="lazy" class="${sp.images[0].full ? 'full' : ''}"><span class="num">Nº ${sp.num}</span><span class="ghost-num" aria-hidden="true">${sp.num}</span><span class="one">1 of 1</span></div>
-        <div class="body"><div class="row"><span class="status" data-s="available">For sale</span><span class="meta">${esc(sp.series)}</span></div>
-          <div class="row"><span class="name">${esc(sp.name)}</span><span class="price">${money(sp.price)}</span></div>
-          <div class="meta">${esc([sp.device, sp.issued].filter(Boolean).join(' · '))}</div><span class="card-cta">View and buy →</span></div></a>`).join('');
+        <div class="body body--lean"><div class="row"><span class="name">${esc(sp.name)}</span><span class="price">${money(sp.price)}</span></div>
+          <div class="row"><span class="meta">${esc([String(sp.size || '').split('·')[0].trim(), sp.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">View →</span></div></div></a>`).join('');
       $('#home-shop').hidden = false;
       observeReveals();
     }
@@ -376,7 +374,7 @@
       const st = live[c.dataset.num]; if (!st || st === 'available') return;
       c.classList.add(st === 'sold' ? 'is-sold' : 'is-held');
       const tag = $('.status', c); if (tag) { tag.dataset.s = st === 'sold' ? 'dissection' : 'reserve'; tag.textContent = st === 'sold' ? 'Sold' : 'In someone’s cart'; }
-      const cta = $('.card-cta', c); if (cta) cta.textContent = st === 'sold' ? 'Sold · view specimen →' : 'View specimen →';
+      const cta = $('.card-cta', c); if (cta) cta.textContent = st === 'sold' ? 'Sold' : 'In a cart';
     });
     if (buyBox && live[buyBox.dataset.num] && live[buyBox.dataset.num] !== 'available' && !buyBox.classList.contains('is-mine')) markBox(live[buyBox.dataset.num]);
   }
@@ -492,6 +490,7 @@
     const el = $('#co'); if (!el || !el.classList.contains('on')) return;
     if (co && co.busy) return;
     el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); $('#co-scrim').classList.remove('on'); document.body.style.overflow = '';
+    coRelease();
     if (co && co.from) co.from.focus({ preventScroll: true });
   }
   function coOpen(num, from) {
@@ -566,19 +565,30 @@
     };
   }
   const holdKey = (num) => 'tsd-hold-' + num;
+  /* closing checkout without paying frees the piece for everyone else at once */
+  function coRelease() {
+    if (!co || !co.session || co.paid || PREVIEW) return;
+    const body = JSON.stringify({ release: co.session });
+    try { localStorage.removeItem(holdKey(co.num)); } catch (e) { /* */ }
+    co.session = '';
+    try { if (navigator.sendBeacon && navigator.sendBeacon(SHOP_FN, new Blob([body], { type: 'application/json' }))) return; } catch (e) { /* */ }
+    fetch(SHOP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  }
+  addEventListener('pagehide', () => { if ($('#co') && $('#co').classList.contains('on')) coRelease(); });
   async function coStart(p, ship) {
-    let hold = ''; try { hold = sessionStorage.getItem(holdKey(p.num)) || ''; } catch (e) { /* */ }
+    let hold = ''; try { hold = localStorage.getItem(holdKey(p.num)) || ''; } catch (e) { /* */ }
     const call = (ui) => fetch(SHOP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ num: p.num, ui, hold }) }).then((r) => r.json());
     let r = await call('custom');
     if (r.sold || r.held) { coClose(); live[p.num] = r.sold ? 'sold' : 'held'; markBox(live[p.num]); return; }
     if (r.offline || r.error) throw new Error(r.error || 'offline');
-    try { sessionStorage.setItem(holdKey(p.num), r.session || ''); } catch (e) { /* */ }
-    if (r.url) { location.href = r.url; return; }
+    try { localStorage.setItem(holdKey(p.num), r.session || ''); } catch (e) { /* */ }
+    co.session = r.session || '';
+    if (r.url) { co.session = ''; location.href = r.url; return; }
     try { await coMount(p, ship, r); }
     catch (e) {
       console.warn('in-page checkout unavailable, using Stripe’s page', e);
       hold = r.session || hold; r = await call('hosted');
-      if (r.url) { location.href = r.url; return; }
+      if (r.url) { co.session = ''; location.href = r.url; return; }
       throw e;
     }
   }
@@ -638,7 +648,8 @@
     };
   }
   function coDone(p, total, email) {
-    try { sessionStorage.removeItem(holdKey(p.num)); } catch (e) { /* */ }
+    try { localStorage.removeItem(holdKey(p.num)); } catch (e) { /* */ }
+    if (co) co.paid = true;
     track('shop-paid', { num: p.num, revenue: Number(String(total).replace(/[^0-9.]/g, '')) || undefined, currency: 'USD' });
     $('#co-title').textContent = 'Order confirmed';
     $('#co-body').innerHTML = `<div class="co-done"><span class="label label--accent">Specimen Nº ${p.num} · paid</span>

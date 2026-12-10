@@ -187,6 +187,19 @@ for (const s of specimens) {
           <a class="btn" href="submit.html#intake-start">Commission your own · from ${price(lowComm)}</a>
           ${notify(s.num, s.kind === 'commission' ? 'Hear about pieces for sale' : 'Tell me when it’s released')}
         </div>`;
+  /* buyers read the device first, then the frame: two 2 × 2 grids, the note as a quote, the parts as a slider */
+  const [dimTxt, ...frameBits] = String(s.size || '').split('·').map((t) => t.trim()).filter(Boolean);
+  const cell = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
+  const deviceQuad = [cell('Device', s.device), cell('Released', s.issued), cell('Origin', s.origin), cell('Components', s.parts.length ? `${s.parts.length} parts, all mounted` : '')].join('');
+  const frameQuad = [cell('Size', dimTxt), cell('Frame', frameBits.length ? frameBits.map((b) => b[0].toUpperCase() + b.slice(1)).join(', ') + ' shadowbox' : 'Shadowbox'),
+    cell('Mounted', 'At 1:1 on clear standoffs over a printed plate'), cell('Edition', s.edition ? `${s.edition} · Nº ${s.num}` : `Nº ${s.num}`)].join('');
+  const facts = `<div class="pp-facts">
+            <section aria-labelledby="f-dev"><h2 class="pp-h" id="f-dev">The device</h2><dl class="quad">${deviceQuad}</dl></section>
+            <section aria-labelledby="f-frm"><h2 class="pp-h" id="f-frm">The frame</h2><dl class="quad">${frameQuad}</dl></section>
+            ${s.note ? `<figure class="pp-quote"><blockquote class="note">“${esc(s.note)}”</blockquote><figcaption class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}${s.received ? ' · received ' + esc(s.received) : ''}</figcaption></figure>` : ''}
+            ${s.parts.length ? `<section class="pp-parts" aria-labelledby="f-parts"><div class="pp-parts-h"><h2 class="pp-h" id="f-parts">Components · ${s.parts.length}</h2><span class="label">Swipe →</span></div>
+              <ol class="parts-rail">${s.parts.map((p, k) => `<li><b>${String(k + 1).padStart(2, '0')}</b><span>${esc(p)}</span></li>`).join('')}</ol></section>` : ''}
+          </div>`;
   const bar = s.status === 'available' && s.price
     ? `<div class="pp-bar" id="pp-bar" aria-hidden="true"><span><b>Nº ${s.num}</b> ${esc(s.name)}</span><span class="pp-bar-p">${price(s.price)}</span><button class="btn btn--sm" type="button" data-buy="${s.num}" tabindex="-1">Buy</button></div>` : '';
   const gallery = s.images.length ? `<div class="pp-gallery">
@@ -216,7 +229,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=44">
+<link rel="stylesheet" href="css/site.css?v=46">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -235,11 +248,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
           <p class="pp-device">${esc(what)}</p>
           ${buy}
           <p class="pp-summary">${esc(s.summary)}</p>
-          <div class="record"><header><span class="label">Specimen record</span><span class="label label--accent">Nº ${s.num}</span></header>
-            <dl>${record.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
-          ${s.note ? `<div><span class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}</span><p class="note mt-1">“${esc(s.note)}”</p></div>` : ''}
-          ${s.parts.length ? `<div><span class="label">Components · ${s.parts.length}</span>
-            <ul class="parts mt-1">${s.parts.map((p, k) => `<li><b>${String(k + 1).padStart(2, '0')}</b>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+          ${facts}
         </div>
       </div>
     </div>
@@ -260,7 +269,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=26"></script>
-<script src="js/site.js?v=29"></script>
+<script src="js/site.js?v=30"></script>
 </body>
 </html>
 `;
@@ -282,11 +291,9 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   const card = (s, on) => `
           <a class="card${on ? ' card--sale' : ''} rv" href="specimen-${s.num}.html" data-num="${s.num}">
             <div class="media">${media(s)}<span class="num">Nº ${s.num}</span><span class="ghost-num" aria-hidden="true">${s.num}</span>${on ? '<span class="one">1 of 1</span>' : ''}</div>
-            <div class="body">
-              <div class="row"><span class="status" data-s="${esc(s.status)}">${on ? (s.status === 'reserve' ? 'Reservations open' : 'For sale') : esc(s.statusLabel)}</span><span class="meta">${esc(s.series)}</span></div>
-              <div class="row"><span class="name">${esc(s.name)}</span><span class="price">${on ? price(s.price) : (s.kind === 'commission' ? 'Private' : '')}</span></div>
-              <div class="meta">${esc([s.device, s.issued].filter(Boolean).join(' · '))}</div>
-              <span class="card-cta">${on ? (s.status === 'reserve' ? 'View and reserve →' : 'View and buy →') : 'View specimen →'}</span>
+            <div class="body body--lean">
+              <div class="row"><span class="name">${esc(s.name)}</span><span class="price">${on ? price(s.price) : ''}</span></div>
+              <div class="row"><span class="meta">${esc([String(s.size || '').split('·')[0].trim(), s.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${on ? (s.status === 'reserve' ? 'Reserve →' : 'View →') : 'View →'}</span></div>
             </div>
           </a>`;
   const nums = specimens.map((s) => parseInt(s.num, 10));

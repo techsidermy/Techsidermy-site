@@ -1,5 +1,6 @@
 /* Shop checkout for one-of-one pieces (js/data.js: status 'available' + price).
    GET  ?nums=0004,0005            → { status: { '0004': 'available' | 'held' | 'sold' } }   live, for the shop + product pages
+   POST { release: <session id> }  → frees a hold when the buyer closes checkout without paying
    POST { num, ui: 'custom', hold } → { clientSecret, publishableKey, total, ship } for the in-page checkout drawer
                                       { url } for Stripe's hosted page (ui: 'hosted', or no publishable key)
                                       { held: true } someone else is mid-checkout · { sold: true } · { offline: true }
@@ -32,7 +33,16 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20' }, body: JSON.stringify({ status }) };
   }
   if (event.httpMethod !== 'POST') return M.json(405, { error: 'GET or POST' });
-  let d; try { d = JSON.parse(event.body || '{}'); } catch (e) { return M.json(400, { error: 'bad json' }); }
+  let d; try { d = JSON.parse((event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body) || '{}'); } catch (e) { return M.json(400, { error: 'bad json' }); }
+  // the buyer closed checkout without paying: free the piece right away (only the session's owner knows its id)
+  if (d.release && /^cs_[A-Za-z0-9_]+$/.test(d.release)) {
+    const rows = await M.svc(`shop_orders?session_id=eq.${encodeURIComponent(d.release)}&status=eq.pending&select=session_id`).catch(() => []);
+    if (rows && rows.length) {
+      await S.api(`checkout/sessions/${d.release}/expire`, {}).catch(() => null);
+      await M.svc(`shop_orders?session_id=eq.${encodeURIComponent(d.release)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'expired' }) }).catch(() => null);
+    }
+    return M.json(200, { released: true });
+  }
   const piece = SHOP.find((p) => p.num === d.num);
   if (!piece || piece.status !== 'available') return M.json(404, { error: 'not for sale' });
   if (!S.ready()) return M.json(200, { offline: true });
