@@ -266,3 +266,12 @@ a.lsi-show { color: inherit; }
 .lsi-next .cu-box { padding: 18px 20px; }
 .lsi-next .cu-box b { font-size: clamp(20px, 2vw, 26px); }
 @media (max-width: 760px) { .lsi-next .cu-list { grid-template-columns: 1fr; gap: 10px; } }
+
+/* ---------- hero photo (Files without a reel yet) + full-width photo plates ---------- */
+.ls-hero-fig { margin: 0; padding: 18px; position: relative; justify-self: center; width: 100%; max-width: 460px; }
+.ls-hero-plate { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r, 8px); padding: clamp(18px, 3vw, 30px); }
+.ls-hero-plate img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+.ls-hero-fig figcaption { display: flex; justify-content: space-between; margin-top: 14px; }
+.ls-fig .plate--photo { padding: 0; overflow: hidden; border-radius: var(--r, 8px); }
+.ls-fig .plate--photo img { max-width: none; width: 100%; filter: none; display: block; }
+@media (max-width: 900px) { .ls-hero-fig { max-width: 360px; } }

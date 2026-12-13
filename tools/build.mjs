@@ -296,7 +296,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=33"></script>
+<script src="js/data.js?v=34"></script>
 <script src="js/site.js?v=38"></script>
 </body>
 </html>
@@ -428,6 +428,8 @@ ${specimens.map((s) => `- [Nº ${s.num} · ${s.name}](${BASE}/specimen-${s.num})
 ## About
 - [About Techsidermy](${BASE}/practice): natural history for machines; the studio, the process and the exhibition
 - [Last Seen](${BASE}/last-seen): weekly file on rare and forgotten technology
+- [Sony Mavica: the camera that saved photos to floppy disks](${BASE}/last-seen-sony-mavica): Last Seen File 02
+- [How the Virtual Boy worked](${BASE}/last-seen-virtual-boy): Last Seen File 01
 
 ## Contact
 - Email: techsidermy@gmail.com
@@ -443,6 +445,7 @@ const urls = [
   ['/practice', '0.6', lastmod('practice.html'), []],
   ['/last-seen', '0.8', lastmod('last-seen.html'), []],
   ['/last-seen-virtual-boy', '0.7', lastmod('last-seen-virtual-boy.html'), ['assets/last-seen/01/cover-og.jpg']],
+  ['/last-seen-sony-mavica', '0.7', lastmod('last-seen-sony-mavica.html'), ['assets/last-seen/02/cover-og.jpg', 'assets/last-seen/02/mavica-fd5.jpg']],
   ...specimens.map((s) => [`/specimen-${s.num}`, forSale(s) ? '0.8' : '0.6', lastmod('js/data.js', ...s.images.map((im) => im.src)), s.images.map((im) => im.src)])];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">

@@ -219,9 +219,20 @@ window.COMMISSION = {
    ========================================================================== */
 window.POSTS = [
   {
+    file: 2,
+    category: 'Cameras',
+    featured: true,          // the File shown large at the top of the Last Seen page
+    title: 'Sony Mavica: the camera that saved photos to floppy disks',
+    device: 'Sony Mavica · 1997',
+    dek: 'A 0.3-megapixel brick that wrote every photo to a 3.5-inch floppy, and for a few years outsold every other digital camera in America.',
+    url: 'last-seen-sony-mavica.html',
+    date: '2026-12-13',
+    read: '7 min',
+    image: 'assets/last-seen/02/cover.jpg'
+  },
+  {
     file: 1,
     category: 'Gaming',
-    featured: true,          // the File shown large at the top of the Last Seen page
     title: 'How the Virtual Boy worked (and why it failed)',
     device: 'Nintendo Virtual Boy · 1995',
     dek: 'A 3D console with no screen: one strip of red LEDs, a mirror swinging 50 times a second, and five months on sale in Japan.',
@@ -237,7 +248,6 @@ window.POSTS = [
    the home page and the Last Seen page (never as posts). Keep three here.
    ========================================================================== */
 window.UPCOMING = [
-  { device: 'Sony Mavica', date: '2026-12-13' },
   { device: 'Nokia N-Gage', date: '2026-12-20' },
   { device: 'Nintendo 64DD', date: '2026-12-27' }
 ];
