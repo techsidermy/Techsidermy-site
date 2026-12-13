@@ -23,7 +23,7 @@
 <!-- /seo -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=52">
+<link rel="stylesheet" href="css/site.css?v=53">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -95,6 +95,15 @@
     </div>
   </section>
 
+  <!-- SHOP THE ARCHIVE: pieces for sale, a sliding row (shows itself once pieces are for sale) -->
+  <section class="section" id="home-shop" hidden>
+    <div class="wrap">
+      <div class="block-row"><div class="sec-head"><span class="sec-num">§ 02</span><div><span class="label" id="home-shop-count">For sale now</span><h2 class="h2 mt-1">Shop the Archive<span class="dot">.</span></h2></div></div>
+        <div class="home-rail-ctl"><button type="button" class="arc-arrow" data-hr="-1" aria-label="Previous pieces">←</button><button type="button" class="arc-arrow" data-hr="1" aria-label="More pieces">→</button><a class="lab-more" href="archive.html">Shop all →</a></div></div>
+      <div class="home-rail" id="featured-grid"></div>
+    </div>
+  </section>
+
   <!-- PREMISE -->
   <section class="section">
     <div class="wrap">
@@ -106,14 +115,6 @@
         <div><span class="yr">1900s</span><p class="mono-sm"><b>The personal device.</b> Radios, Walkmans, Game Boys and phones move into our pockets.</p></div>
         <div><span class="yr">Now</span><p class="mono-sm"><b>Techsidermy.</b> The devices we outgrew become specimens.</p></div>
       </div>
-    </div>
-  </section>
-
-  <!-- FROM THE ARCHIVE: shows itself once pieces are for sale -->
-  <section class="section" id="home-shop" hidden>
-    <div class="wrap">
-      <div class="block-row"><div class="sec-head"><span class="sec-num">§ 02</span><div><span class="label">Shop the Archive</span><h2 class="h2 mt-1">For sale now<span class="dot">.</span></h2></div></div><a class="lab-more" href="archive.html">Shop all specimens →</a></div>
-      <div class="grid" id="featured-grid"></div>
     </div>
   </section>
 
@@ -157,8 +158,8 @@
 </main>
 
 <footer data-site-foot></footer>
-<script src="js/data.js?v=34"></script>
-<script src="js/site.js?v=38"></script>
+<script src="js/data.js?v=35"></script>
+<script src="js/site.js?v=39"></script>
 <script src="js/hero.js?v=5"></script>
 <script src="js/study.js?v=10"></script>
 </body>

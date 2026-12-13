@@ -165,10 +165,20 @@
   if (files && BLOG_LIVE && window.POSTS && window.POSTS.length) {
     const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const no = (n) => 'File ' + String(n).padStart(2, '0');
+    const escF = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const [lead, ...rest] = window.POSTS;
+    const md = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     const next = Math.max(...window.POSTS.map((x) => x.file)) + 1;
-    const side = rest.slice(0, 3).map((x) => `
-        <li><a href="${x.url}"><span class="fs-no">${no(x.file)}</span><span class="fs-t">${x.title}</span><span class="fs-d">${fmt(x.date)}</span></a></li>`).join('');
+    const past = rest.map((x) => `<a class="fs-card rv" href="${x.url}">
+        <span class="fs-card-top"><span>${no(x.file)}</span><span>${md(x.date)}</span></span>
+        ${x.image ? `<span class="fs-card-img"><img src="${x.image}" alt="" loading="lazy"></span>` : ''}
+        <b class="fs-card-t">${escF((x.device || '').split(' · ')[0] || x.title)}</b>
+        <span class="fs-card-go">Read →</span></a>`).join('');
+    const soon = (window.UPCOMING || []).slice(0, 3).map((x, i) => `<div class="fs-card fs-card--soon rv">
+        <span class="fs-card-top"><span>${no(next + i)}</span><span>${md(x.date)}</span></span>
+        <span class="fs-card-blank" aria-hidden="true"><i></i></span>
+        <b class="fs-card-t">${escF(x.device)}</b>
+        <span class="fs-card-go fs-card-soon"><i></i>Coming up</span></div>`).join('');
     files.innerHTML = `
       <a class="file-lead rv" href="${lead.url}">
         <div class="file-media"><img src="${lead.image}" alt="" loading="lazy"></div>
@@ -179,16 +189,16 @@
           <span class="file-meta"><span>${fmt(lead.date)}</span><span>${lead.read} read</span><span class="file-go">Read the File →</span></span>
         </div>
       </a>
-      <aside class="files-side rv" aria-label="More Files">
-        ${rest.length ? `<span class="label">Earlier Files</span><ul>${side}</ul>` : ''}
-        ${comingUp()}
-      </aside>`;
+      ${past || soon ? `<div class="fs-row-head"><span class="label">Earlier Files · Coming up</span><span class="fs-row-ctl"><button type="button" class="arc-arrow" data-dir="-1" data-fr aria-label="Previous Files">←</button><button type="button" class="arc-arrow" data-dir="1" data-fr aria-label="More Files">→</button></span></div>
+      <div class="fs-rail" id="fs-rail">${past}${soon}</div>` : ''}`;
+    const fr = $('#fs-rail'); if (fr) railArrows(fr, $$('[data-fr]'));
     $('#home-files').hidden = false;
     observeReveals();
   }
 
   // home: number the sections that are showing, in order
-  if ($('#study')) $$('main .sec-num').filter((el) => !el.closest('[hidden]')).forEach((el, i) => { el.textContent = '§ ' + String(i + 1).padStart(2, '0'); });
+  const renumber = () => { if ($('#study')) $$('main .sec-num').filter((el) => !el.closest('[hidden]')).forEach((el, i) => { el.textContent = '§ ' + String(i + 1).padStart(2, '0'); }); };
+  renumber();
 
   /* ---------- SUBMIT: process board (each step opens downward) ---------- */
   const steps = $$('.step');
@@ -378,16 +388,28 @@
     }
   }
 
-  // home: pieces for sale (the section stays hidden until something is available)
+  // sliding rows with arrow buttons (home shop + home Files)
+  function railArrows(rail, btns) {
+    const step = () => { const c = rail.firstElementChild; return c ? c.getBoundingClientRect().width + 16 : 280; };
+    const paint = () => btns.forEach((b) => { const over = rail.scrollWidth > rail.clientWidth + 4; b.hidden = !over; b.disabled = Number(b.dataset.dir) < 0 ? rail.scrollLeft < 4 : rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4; });
+    btns.forEach((b) => b.addEventListener('click', () => rail.scrollBy({ left: step() * Number(b.dataset.dir), behavior: 'smooth' })));
+    rail.addEventListener('scroll', paint, { passive: true }); addEventListener('resize', paint); paint(); setTimeout(paint, 400);
+  }
+
+  // home: pieces for sale, as a sliding row (the section stays hidden until something is available)
   const feat = $('#featured-grid');
   if (feat && window.SPECIMENS) {
-    const list = window.SPECIMENS.filter((sp) => !sp.hidden && sp.status === 'available' && sp.price && sp.images.length).slice(0, 3);
+    const list = window.SPECIMENS.filter((sp) => !sp.hidden && sp.status === 'available' && sp.price && sp.images.length);
     if (list.length) {
       feat.innerHTML = list.map((sp) => `<a class="card card--sale rv" href="specimen-${sp.num}.html" data-num="${sp.num}">
-        <div class="media"><img src="${sp.images[0].src}" alt="${esc(sp.images[0].alt)}" loading="lazy" class="${sp.images[0].full ? 'full' : ''}"><span class="num">Nº ${sp.num}</span><span class="ghost-num" aria-hidden="true">${sp.num}</span><span class="one">1 of 1</span></div>
+        <div class="media"><img src="${sp.images[0].src}" alt="${esc(sp.images[0].alt)}" loading="lazy" class="${sp.images[0].full ? 'full' : ''}"><span class="num">Nº ${sp.num}</span><span class="ghost-num" aria-hidden="true">${sp.num}</span>${sp.preorder ? '<span class="one one--pre">Pre-order</span>' : '<span class="one">1 of 1</span>'}</div>
         <div class="body body--lean"><div class="row"><span class="name">${esc(sp.name)}</span><span class="price">${money(sp.price)}</span></div>
-          <div class="row"><span class="meta">${esc([String(sp.size || '').split('·')[0].trim(), sp.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">View →</span></div></div></a>`).join('');
+          <div class="row"><span class="meta">${esc([String(sp.size || '').split('·')[0].trim(), sp.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${sp.preorder ? 'Pre-order →' : 'View →'}</span></div></div></a>`).join('');
+      const cnt = $('#home-shop-count'); if (cnt) cnt.textContent = `For sale now · ${String(list.length).padStart(2, '0')}`;
+      $$('[data-hr]').forEach((b) => { b.dataset.dir = b.dataset.hr; });
+      railArrows(feat, $$('[data-hr]'));
       $('#home-shop').hidden = false;
+      renumber();
       observeReveals();
     }
   }

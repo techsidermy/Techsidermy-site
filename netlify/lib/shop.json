@@ -10,5 +10,17 @@
     "size": "16 × 20 in · white wood",
     "image": "assets/img/0002-blueprint.webp",
     "checkout": ""
+  },
+  {
+    "num": "0001",
+    "name": "iPhone SE",
+    "device": "iPhone SE · 2nd generation",
+    "status": "available",
+    "preorder": true,
+    "price": 179,
+    "ship": 28,
+    "size": "11 × 14 in · white wood",
+    "image": "assets/img/0001-blueprint.webp",
+    "checkout": ""
   }
 ]
