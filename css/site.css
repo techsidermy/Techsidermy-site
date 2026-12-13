@@ -1741,3 +1741,6 @@ input[type=text], input[type=email], input[type=tel], input[type=number], input[
 .pp-buy .notify input[type=email]:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(15,18,21,.06); }
 .pp-buy .notify .btn { width: 100%; height: 50px; padding: 0 16px; justify-content: center; font-size: 12px; }
 @media (max-width: 420px) { .pp-buy--off > .btn { font-size: 11px; letter-spacing: .12em; padding: 0 14px; gap: 10px; } }
+/* pre-order tag on shop cards */
+.card .one--pre { background: var(--ink); color: #fff; border-color: var(--ink); }
+.card .one--pre::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; background: var(--accent); vertical-align: 1px; }

@@ -40,7 +40,7 @@ function shipFor(s) {
 // the shop catalogue for the server: what's for sale, at what price (netlify/functions/shop.js + stripe-webhook.js).
 // Stripe only ever charges these numbers, never what a browser sends.
 write('netlify/lib/shop.json', JSON.stringify(all.filter((s) => !s.hidden && /^\d+$/.test(s.num) && s.price).map((s) => ({
-  num: s.num, name: s.name, device: s.device, status: s.status, price: Number(s.price), ship: shipFor(s), size: s.size || '',
+  num: s.num, name: s.name, device: s.device, status: s.status, preorder: !!s.preorder, price: Number(s.price), ship: shipFor(s), size: s.size || '',
   image: s.images && s.images[0] ? s.images[0].src : null, checkout: s.checkout || '' })), null, 2) + '\n');
 const specimens = all.filter((s) => !s.hidden && /^\d+$/.test(s.num))
   .sort((a, b) => parseInt(a.num, 10) - parseInt(b.num, 10));
@@ -153,7 +153,7 @@ for (const s of specimens) {
       ...(s.images.length ? { image: s.images.map(imgUrl) } : {}), brand: { '@type': 'Brand', name: 'Techsidermy Lab' },
       sku: `TSD-${s.num}`, category: 'Framed wall art', ...(s.size ? { size: s.size } : {}),
       offers: { '@type': 'Offer', price: String(s.price), priceCurrency: 'USD', url, seller: { '@id': BASE + '/#org' },
-        availability: s.status === 'available' ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder',
+        availability: s.status === 'available' && !s.preorder ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder',
         itemCondition: 'https://schema.org/NewCondition',
         shippingDetails: shipping(shipFor(s)),
         hasMerchantReturnPolicy: s.kind === 'commission' ? commissionReturns : shopReturns }
@@ -172,11 +172,11 @@ for (const s of specimens) {
   const buy = s.status === 'available' && s.price
     ? `<div class="pp-buy" id="buy" data-num="${s.num}">
           <div class="pb-top">
-            <span class="pb-tag"><i></i>For sale · Nº ${s.num}</span>
+            <span class="pb-tag"><i></i>${s.preorder ? 'Pre-order' : 'For sale'} · Nº ${s.num}</span>
             <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ ${price(shipFor(s))} insured shipping</span></div>
-            <span class="pp-one">One of one. This is the only one that exists.</span>
+            <span class="pp-one">${s.preorder ? 'One of one, still being finished on the bench. Order now to claim it; it ships the day it’s done.' : 'One of one. This is the only one that exists.'}</span>
           </div>
-          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${s.num}">Buy now</button><button class="pp-cart-btn" type="button" data-cart="${s.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
+          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${s.num}">${s.preorder ? 'Pre-order now' : 'Buy now'}</button><button class="pp-cart-btn" type="button" data-cart="${s.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
           <div class="pb-foot">
             <p class="pp-eta" data-eta>Ships within 5 days · insured, signature on delivery</p>
             <p class="pp-trust">${RET.shopDays}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p>
@@ -222,13 +222,13 @@ for (const s of specimens) {
             <section aria-labelledby="f-frm"><h2 class="pp-h" id="f-frm">The frame</h2><dl class="quad">${frameQuad}</dl></section>
             ${s.note ? `<figure class="pp-quote"><blockquote class="note">“${esc(s.note)}”</blockquote><figcaption class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}${s.received ? ' · received ' + esc(s.received) : ''}</figcaption></figure>` : ''}
             ${forSale(s) ? `<section class="pp-qa" aria-labelledby="f-qa"><h2 class="pp-h" id="f-qa">Good to know</h2>
-              <details><summary>When will it arrive?</summary><p>It ships within 5 days, double-boxed and insured, with a signature on delivery. Most US orders arrive 2–6 days after that. You get tracking by email the day it ships.</p></details>
+              <details><summary>When will it arrive?</summary><p>${s.preorder ? 'It’s still being finished on the bench, so it ships the day it’s done,' : 'It ships within 5 days,'} double-boxed and insured, with a signature on delivery. Most US orders arrive 2–6 days after that. You get tracking by email the day it ships.</p></details>
               <details><summary>Can I return it?</summary><p>Yes, within ${RET.shopDays} days of delivery. Email us with the specimen number; you cover return shipping.</p></details>
               <details><summary>Does it come framed?</summary><p>Yes. It arrives framed behind glass, numbered on the plate and ready to hang.</p></details>
             </section>` : ''}
           </div>`;
   const bar = s.status === 'available' && s.price
-    ? `<div class="pp-bar" id="pp-bar" aria-hidden="true"><span><b>Nº ${s.num}</b> ${esc(s.name)}</span><span class="pp-bar-p">${price(s.price)}</span><button class="btn btn--sm" type="button" data-buy="${s.num}" tabindex="-1">Buy</button></div>` : '';
+    ? `<div class="pp-bar" id="pp-bar" aria-hidden="true"><span><b>Nº ${s.num}</b> ${esc(s.name)}</span><span class="pp-bar-p">${price(s.price)}</span><button class="btn btn--sm" type="button" data-buy="${s.num}" tabindex="-1">${s.preorder ? 'Pre-order' : 'Buy'}</button></div>` : '';
   const gallery = s.images.length ? `<div class="pp-gallery">
           <figure class="pp-stage"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br br_"></span>
             <img id="pp-main" src="${esc(s.images[0].src)}" alt="${esc(s.images[0].alt)}"${dims(s.images[0].src)} fetchpriority="high" class="${s.images[0].full ? 'full' : ''}">
@@ -256,7 +256,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=51">
+<link rel="stylesheet" href="css/site.css?v=52">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -296,8 +296,8 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=29"></script>
-<script src="js/site.js?v=33"></script>
+<script src="js/data.js?v=30"></script>
+<script src="js/site.js?v=34"></script>
 </body>
 </html>
 `;
@@ -318,10 +318,10 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
     : '<div class="schematic"><span class="label">Awaiting specimen</span></div>';
   const card = (s, on) => `
           <a class="card${on ? ' card--sale' : ''} rv" href="specimen-${s.num}.html" data-num="${s.num}">
-            <div class="media">${media(s)}<span class="num">Nº ${s.num}</span><span class="ghost-num" aria-hidden="true">${s.num}</span>${on ? '<span class="one">1 of 1</span>' : ''}</div>
+            <div class="media">${media(s)}<span class="num">Nº ${s.num}</span><span class="ghost-num" aria-hidden="true">${s.num}</span>${on ? (s.preorder ? '<span class="one one--pre">Pre-order · on the bench</span>' : '<span class="one">1 of 1</span>') : ''}</div>
             <div class="body body--lean">
               <div class="row"><span class="name">${esc(s.name)}</span><span class="price">${on ? price(s.price) : ''}</span></div>
-              <div class="row"><span class="meta">${esc([String(s.size || '').split('·')[0].trim(), s.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${on ? (s.status === 'reserve' ? 'Reserve →' : 'View →') : 'View →'}</span></div>
+              <div class="row"><span class="meta">${esc([String(s.size || '').split('·')[0].trim(), s.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${on ? (s.status === 'reserve' ? 'Reserve →' : s.preorder ? 'Pre-order →' : 'View →') : 'View →'}</span></div>
             </div>
           </a>`;
   const nums = specimens.map((s) => parseInt(s.num, 10));

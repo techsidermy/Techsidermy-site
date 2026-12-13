@@ -341,11 +341,11 @@
       off.outerHTML = `<div class="pp-buy" id="buy" data-num="${sp.num}">
           <div class="pb-top">
             <span class="pv-badge">Preview · nothing is charged</span>
-            <span class="pb-tag"><i></i>For sale · Nº ${sp.num}</span>
+            <span class="pb-tag"><i></i>${sp.preorder ? 'Pre-order' : 'For sale'} · Nº ${sp.num}</span>
             <div class="pp-price"><span class="price-lg">${money(pr)}</span><span class="pp-ship">+ ${money(shipOf(sp))} insured shipping</span></div>
-            <span class="pp-one">One of one. This is the only one that exists.</span>
+            <span class="pp-one">${sp.preorder ? 'One of one, still being finished on the bench. Order now to claim it; it ships the day it’s done.' : 'One of one. This is the only one that exists.'}</span>
           </div>
-          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${sp.num}">Buy now</button><button class="pp-cart-btn" type="button" data-cart="${sp.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
+          <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${sp.num}">${sp.preorder ? 'Pre-order now' : 'Buy now'}</button><button class="pp-cart-btn" type="button" data-cart="${sp.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
           <div class="pb-foot"><p class="pp-eta" data-eta></p>
           <p class="pp-trust">${ret}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p></div>
           <p class="pp-live mono-sm" hidden></p></div>`;
@@ -773,7 +773,14 @@
   /* delivery estimate: ships within 5 days, 2–6 days in transit (matches the shipping info Google reads) */
   function paintEta() {
     const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
-    $$('[data-eta]').forEach((el) => { el.innerHTML = `<i></i>Order today, arrives about <b>${d(5)}–${d(11)}</b> · insured, signature on delivery`; });
+    const isPre = (n) => !!((window.SPECIMENS || []).find((x) => x.num === n) || {}).preorder;
+    $$('[data-eta]').forEach((el) => {
+      const ns = el.closest('#co') ? ((co && co.nums) || []) : el.closest('#cart') ? cartGet() : [(el.closest('[data-num]') || {}).dataset?.num].filter(Boolean);
+      const pre = ns.filter(isPre);
+      el.innerHTML = !pre.length ? `<i></i>Order today, arrives about <b>${d(5)}–${d(11)}</b> · insured, signature on delivery`
+        : pre.length === ns.length ? '<i></i>Pre-order · <b>ships the day it’s finished</b> on the bench · insured, signature on delivery'
+        : `<i></i>Ships together once Nº ${pre.join(', ')} is finished on the bench · insured, signature on delivery`;
+    });
   }
   paintEta();
 

@@ -76,20 +76,22 @@ async function shopSale(o) {
   const many = lines.length > 1;
   const title = many ? `${lines.length} specimens` : (pieces[0].name || 'Your specimen');
   const shipSum = lines.reduce((a, l) => a + l.ship, 0);
+  const pre = pieces.filter((p) => p.preorder).map((p) => p.num);
+  const shipLine = pre.length ? `Nº ${pre.join(', ')} ${pre.length > 1 ? 'are' : 'is'} still being finished on the bench, so ${lines.length > 1 ? 'your order ships' : 'it ships'} the day ${pre.length > 1 ? 'they’re' : 'it’s'} done. We pack it double-boxed and corner-protected, insured, with a signature required on delivery, and you’ll get the tracking number by email the day it ships.` : 'We pack it double-boxed and corner-protected, insured, with a signature required on delivery. It ships within 5 days, and you’ll get the tracking number by email the day it does.';
   const out = {};
   if (cd.email) out.buyer = await M.send({ to: cd.email, subject: `${many ? 'They’re' : 'It’s'} yours: ${lines.map((l) => l.label).join(', ')}`,
     html: M.layout({ preheader: 'Order confirmed. Here’s what happens next.', eyebrow: 'Order confirmed', title,
       body: M.p(`Hi ${M.esc(first)}, thank you. ${many ? 'These specimens are yours, and each is the only one there is.' : `Specimen Nº ${M.esc(lines[0].num || '')} is yours, and it’s the only one there is.`}`)
         + M.facts([...lines.map((l) => [l.label, M.money(l.itemPrice)]), ['Insured shipping', shipSum ? M.money(shipSum) : ''], ['Paid', M.money(total)], ['Ships to', fmtAddr(sd)]])
         + M.p('<b style="color:#0F1215">What happens next</b>')
-        + M.p('We pack it double-boxed and corner-protected, insured, with a signature required on delivery. It ships within 5 days, and you’ll get the tracking number by email the day it does.')
+        + M.p(shipLine)
         + M.p('Returns are accepted within 7 days of delivery (you cover return shipping). Questions? Just reply to this email.'),
       cta: lines[0].num ? { label: many ? 'Visit the shop' : 'View your specimen', href: many ? `${M.SITE}/archive` : `${M.SITE}/specimen-${lines[0].num}` } : null }),
-    text: M.plain(`Hi ${first}, thank you. ${lines.map((l) => l.label).join(', ')}: yours.`, `Paid: ${M.money(total)}`, 'It ships within 5 days; tracking by email the day it does. Returns within 7 days of delivery.') }).catch((e) => ({ error: String(e.message || e) }));
+    text: M.plain(`Hi ${first}, thank you. ${lines.map((l) => l.label).join(', ')}: yours.`, `Paid: ${M.money(total)}`, shipLine + ' Returns within 7 days of delivery.') }).catch((e) => ({ error: String(e.message || e) }));
   out.lab = await M.send({ to: M.LAB_TO(), subject: `Sold: ${lines.map((l) => l.label).join(', ')} · ${M.money(total)}`,
     html: M.layout({ preheader: 'Shop sale on the website', eyebrow: 'Sold on the website', title,
       body: M.facts([...lines.map((l) => [l.label, M.money(l.itemPrice)]), ['Buyer', cd.name], ['Email', cd.email], ['Phone', cd.phone], ['Paid', M.money(total)], ['Ship to', fmtAddr(sd)]])
-        + M.p('It shows as Sold on the site already. Set its status to sold in js/data.js when you next update the shop.') }),
+        + (pre.length ? M.p(`<b style="color:#0F1215">Pre-order:</b> Nº ${pre.join(', ')} still needs finishing before it ships.`) : '') + M.p('It shows as Sold on the site already. Set its status to sold in js/data.js when you next update the shop.') }),
     text: M.plain(`Sold on the website: ${lines.map((l) => l.label).join(', ')} for ${M.money(total)}.`, fmtAddr(sd) || '') }).catch((e) => ({ error: String(e.message || e) }));
   return { shop: true, nums, ...out };
 }

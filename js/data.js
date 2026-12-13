@@ -23,10 +23,11 @@ window.SPECIMENS = [
     issued: '2010',
     origin: 'Arizona, USA',
     received: '10.15.2026',
-    status: 'forthcoming',
-    statusLabel: 'Not for sale yet',
+    status: 'available',
+    statusLabel: 'Pre-order',
+    preorder: true,         // still on the bench: sells now, ships when finished. Remove this line (and set statusLabel 'For sale') once it's done
     kind: 'edition',
-    price: 249,             // shown greyed as the expected price; set status 'available' + statusLabel 'For sale' to sell it (shipping $28 from the frame size)
+    price: 249,             // shipping $28 from the frame size
     size: '11 × 14 in · white wood',
     edition: '1 of 1',
     checkout: '',
