@@ -352,7 +352,7 @@
           <div class="pb-top">
             <span class="pv-badge">Preview · nothing is charged</span>
             <span class="pb-tag"><i></i>${sp.preorder ? 'Pre-order' : 'For sale'} · Nº ${sp.num}</span>
-            <div class="pp-price"><span class="price-lg">${money(pr)}</span><span class="pp-ship">+ ${money(shipOf(sp))} insured shipping</span></div>
+            <div class="pp-price"><span class="price-lg">${money(pr)}</span><span class="pp-ship">+ shipping</span></div>
             <span class="pp-one">${sp.preorder ? `Pre-order price${sp.priceAfter ? `, ${money(sp.priceAfter)} once it’s finished` : ''}. One of one, still on the bench: claim it now and it ships the day it’s done.` : 'One of one. This is the only one that exists.'}</span>
           </div>
           <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${sp.num}">${sp.preorder ? 'Pre-order now' : 'Buy now'}</button><button class="pp-cart-btn" type="button" data-cart="${sp.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
@@ -404,7 +404,10 @@
       feat.innerHTML = list.map((sp) => `<a class="card card--sale rv" href="specimen-${sp.num}.html" data-num="${sp.num}">
         <div class="media"><img src="${sp.images[0].src}" alt="${esc(sp.images[0].alt)}" loading="lazy" class="${sp.images[0].full ? 'full' : ''}"><span class="num">Nº ${sp.num}</span><span class="ghost-num" aria-hidden="true">${sp.num}</span>${sp.preorder ? '<span class="one one--pre">Pre-order</span>' : '<span class="one">1 of 1</span>'}</div>
         <div class="body body--lean"><div class="row"><span class="name">${esc(sp.name)}</span><span class="price">${money(sp.price)}</span></div>
-          <div class="row"><span class="meta">${esc([String(sp.size || '').split('·')[0].trim(), sp.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${sp.preorder ? 'Pre-order →' : 'View →'}</span></div></div></a>`).join('');
+          <div class="row"><span class="meta">${esc([String(sp.size || '').split('·')[0].trim(), sp.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${sp.preorder ? 'Pre-order →' : 'View →'}</span></div></div></a>`).join('') + `<a class="card card--add rv" href="submit.html#intake-start">
+        <div class="add-media"><span class="add-plus" aria-hidden="true"></span><span class="label">Your device, next</span></div>
+        <div class="body body--lean"><div class="row"><span class="name">Submit your own</span><span class="price">from ${money((window.COMMISSION || {}).price || 199)}</span></div>
+          <div class="row"><span class="meta">Your device, framed</span><span class="card-cta">Start →</span></div></div></a>`;
       const cnt = $('#home-shop-count'); if (cnt) cnt.textContent = `For sale now · ${String(list.length).padStart(2, '0')}`;
       $$('[data-hr]').forEach((b) => { b.dataset.dir = b.dataset.hr; });
       railArrows(feat, $$('[data-hr]'));
@@ -770,10 +773,10 @@
         <div class="cart-what"><span class="co-num">Nº ${x.num} · one of one</span><a href="specimen-${x.num}.html${PREVIEW ? '?preview' : ''}"><b>${esc(x.name)}</b></a><span class="co-size">${esc(String(x.size || '').split('·')[0].trim())}, framed</span>
           ${live[x.num] && live[x.num] !== 'available' ? `<span class="cart-warn">${live[x.num] === 'sold' ? 'Just sold' : 'In someone’s checkout'}</span>` : ''}</div>
         <div class="cart-right"><span class="cart-price">${money(x.price)}</span><button type="button" class="cart-rm" data-rm="${x.num}">Remove</button></div></li>`).join('')}</ol>
-      <div class="co-sum"><div class="pb-row"><span>Pieces</span><span>${money(sub)}</span></div><div class="pb-row"><span>Insured shipping</span><span>${money(ship)}</span></div>
-        <div class="pb-row pb-total"><span>Total</span><span>${money(sub + ship)}</span></div></div>
+      <div class="co-sum"><div class="pb-row"><span>Pieces</span><span>${money(sub)}</span></div><div class="pb-row"><span>Insured shipping</span><span>At checkout</span></div>
+        <div class="pb-row pb-total"><span>Subtotal</span><span>${money(sub)}</span></div></div>
       <p class="co-eta" data-eta></p>
-      <button class="co-pay" type="button" id="cart-go"><i></i><span>Check out · ${money(sub + ship)}</span></button>
+      <button class="co-pay" type="button" id="cart-go"><i></i><span>Check out · ${money(sub)} + shipping</span></button>
       <p class="co-trust">Every piece is one of one. They’re held for you once checkout opens, not while they sit in the cart.</p>
       ${more.length ? `<div class="cart-more"><span class="co-l">Also for sale</span>${more.map((x) => `<a href="specimen-${x.num}.html${PREVIEW ? '?preview' : ''}" class="cart-more-i">${x.images[0] ? `<img src="${x.images[0].src}" alt="">` : ''}<span><b>${esc(x.name)}</b>${money(x.price)}</span></a>`).join('')}</div>` : ''}`
       : `<div class="cart-empty"><span class="co-l">Nothing here yet</span><p class="mono-sm">Every piece in the shop is one of one. Add one and it waits here while you look around.</p><a class="btn" href="archive.html${PREVIEW ? '?preview' : ''}">Browse the shop</a></div>`;

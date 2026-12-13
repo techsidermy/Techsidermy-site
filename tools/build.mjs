@@ -173,7 +173,7 @@ for (const s of specimens) {
     ? `<div class="pp-buy" id="buy" data-num="${s.num}">
           <div class="pb-top">
             <span class="pb-tag"><i></i>${s.preorder ? 'Pre-order' : 'For sale'} · Nº ${s.num}</span>
-            <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ ${price(shipFor(s))} insured shipping</span></div>
+            <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ shipping</span></div>
             <span class="pp-one">${s.preorder ? `Pre-order price${s.priceAfter ? `, ${price(s.priceAfter)} once it’s finished` : ''}. One of one, still on the bench: claim it now and it ships the day it’s done.` : 'One of one. This is the only one that exists.'}</span>
           </div>
           <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${s.num}">${s.preorder ? 'Pre-order now' : 'Buy now'}</button><button class="pp-cart-btn" type="button" data-cart="${s.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
@@ -256,7 +256,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=53">
+<link rel="stylesheet" href="css/site.css?v=54">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -297,7 +297,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=35"></script>
-<script src="js/site.js?v=39"></script>
+<script src="js/site.js?v=40"></script>
 </body>
 </html>
 `;

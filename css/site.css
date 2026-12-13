@@ -1774,3 +1774,13 @@ a.fs-card:hover .fs-card-go { color: var(--ink); }
 .fs-card-soon { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); }
 .fs-card-soon i { width: 7px; height: 7px; background: var(--accent); }
 @media (max-width: 620px) { .fs-rail { grid-auto-columns: 56%; } .fs-row-ctl { display: none; } .fs-card { padding: 12px; gap: 8px; } .fs-card-t { font-size: 14.5px; } }
+/* home shop row: the last card invites a commission */
+.card--add { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: rgba(255,255,255,.5); border: 1px dashed var(--ink-3); box-shadow: none; }
+.card--add:hover { border-style: solid; border-color: var(--ink); }
+.add-media { display: grid; place-content: center; justify-items: center; gap: 18px; min-height: 280px; background-image: linear-gradient(rgba(15,18,21,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(15,18,21,.045) 1px, transparent 1px); background-size: 16px 16px; border-bottom: 1px dashed var(--rule); }
+.add-plus { position: relative; width: 72px; height: 72px; border: 1.5px solid var(--ink); border-radius: var(--r-sm); background: var(--panel); transition: transform .3s var(--ease), border-color .2s; }
+.add-plus::before, .add-plus::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink); transform: translate(-50%, -50%); }
+.add-plus::before { width: 26px; height: 2px; } .add-plus::after { width: 2px; height: 26px; }
+.card--add:hover .add-plus { transform: rotate(90deg); border-color: var(--accent); }
+.card--add:hover .add-plus::before, .card--add:hover .add-plus::after { background: var(--accent); }
+.card--add .card-cta { white-space: nowrap; } .card--add .price { font-family: var(--f-mono); font-size: 13px; letter-spacing: .06em; font-weight: 500; }
