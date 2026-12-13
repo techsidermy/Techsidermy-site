@@ -7,17 +7,17 @@
     },
     "M": {
       "frame": "11 × 14 in",
-      "price": 279,
+      "price": 249,
       "ship": 28
     },
     "L": {
       "frame": "16 × 20 in",
-      "price": 399,
+      "price": 349,
       "ship": 38
     },
     "XL": {
       "frame": "22 × 28 in",
-      "price": 599,
+      "price": 549,
       "ship": 55
     }
   },

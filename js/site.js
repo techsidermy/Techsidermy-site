@@ -329,7 +329,7 @@
     const tiers = Object.values((window.COMMISSION || {}).tiers || {});
     const dim = String(p.size || '').split('·')[0].replace(/\s+/g, '');
     const t = tiers.find((x) => String(x.frame).replace(/\s+/g, '') === dim);
-    return t ? Number(t.shop || t.price) : 229;
+    return t ? Number(t.shop || t.price) : 199;
   };
   if (PREVIEW) {
     const ret = (window.RETURNS || {}).shopDays || 7;
