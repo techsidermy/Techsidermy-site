@@ -27,8 +27,9 @@ window.SPECIMENS = [
     statusLabel: 'Pre-order',
     preorder: true,         // still on the bench: sells now, ships when finished. Remove this line (and set statusLabel 'For sale') once it's done
     kind: 'edition',
-    price: 249,             // shipping $28 from the frame size
-    size: '11 × 14 in · white wood',
+    price: 249,             // pre-order price; shipping $38 from the frame size (16 × 20 in)
+    priceAfter: 279,        // retail once finished: when it's done set price: 279 and remove preorder + priceAfter
+    size: '16 × 20 in · white wood',
     edition: '1 of 1',
     checkout: '',
     note: 'When you’re rich you don’t take photos, you just see it again.',
@@ -187,7 +188,7 @@ window.COMMISSION = {
   tiers: {
     S:  { frame: '8 × 10 in',  price: 175, regular: 225, ship: 20 },
     M:  { frame: '11 × 14 in', price: 250, regular: 295, ship: 28 },
-    L:  { frame: '16 × 20 in', price: 350, regular: 395, ship: 38 },
+    L:  { frame: '16 × 20 in', price: 349, regular: 395, ship: 38 },
     XL: { frame: '22 × 28 in', price: 500, regular: 595, ship: 55 }
   },
   // Suggested size per device type (keys match the form's device_type values). null = sized at intake.

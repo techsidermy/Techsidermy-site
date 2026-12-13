@@ -174,7 +174,7 @@ for (const s of specimens) {
           <div class="pb-top">
             <span class="pb-tag"><i></i>${s.preorder ? 'Pre-order' : 'For sale'} · Nº ${s.num}</span>
             <div class="pp-price"><span class="price-lg">${price(s.price)}</span><span class="pp-ship">+ ${price(shipFor(s))} insured shipping</span></div>
-            <span class="pp-one">${s.preorder ? 'One of one, still being finished on the bench. Order now to claim it; it ships the day it’s done.' : 'One of one. This is the only one that exists.'}</span>
+            <span class="pp-one">${s.preorder ? `Pre-order price${s.priceAfter ? `, ${price(s.priceAfter)} once it’s finished` : ''}. One of one, still on the bench: claim it now and it ships the day it’s done.` : 'One of one. This is the only one that exists.'}</span>
           </div>
           <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${s.num}">${s.preorder ? 'Pre-order now' : 'Buy now'}</button><button class="pp-cart-btn" type="button" data-cart="${s.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
           <div class="pb-foot">
@@ -296,8 +296,8 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=30"></script>
-<script src="js/site.js?v=34"></script>
+<script src="js/data.js?v=31"></script>
+<script src="js/site.js?v=35"></script>
 </body>
 </html>
 `;
