@@ -1784,3 +1784,16 @@ a.fs-card:hover .fs-card-go { color: var(--ink); }
 .card--add:hover .add-plus { transform: rotate(90deg); border-color: var(--accent); }
 .card--add:hover .add-plus::before, .card--add:hover .add-plus::after { background: var(--accent); }
 .card--add .card-cta { white-space: nowrap; } .card--add .price { font-family: var(--f-mono); font-size: 13px; letter-spacing: .06em; font-weight: 500; }
+
+/* ---------- STEADY: no accidental zoom; sliding rows lock the page while dragged (js/steady.js) ---------- */
+html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+a, button, input, select, textarea, label, summary { touch-action: manipulation; }
+.home-rail, .fs-rail, .arc-rail, .parts-rail, .study-parts, .study-devs, .lsi-cats, .kb { touch-action: pan-x; overscroll-behavior-x: contain; }
+.home-rail a, .fs-rail a, .arc-rail a, .kb a, .home-rail button, .fs-rail button, .arc-rail button { touch-action: pan-x; }
+.co, .cart, .cp, .nr-panel { overscroll-behavior: contain; }
+@media (hover: hover) and (pointer: fine) {
+  .home-rail, .fs-rail, .arc-rail, .parts-rail, .lsi-cats { cursor: grab; }
+  .is-dragging { cursor: grabbing; user-select: none; scroll-snap-type: none !important; }
+  .is-dragging a, .is-dragging img { pointer-events: none; }
+}
+img { -webkit-user-drag: none; }

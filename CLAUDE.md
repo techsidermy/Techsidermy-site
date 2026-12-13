@@ -9,6 +9,7 @@ Static HTML/CSS/JS. No framework. The only build step is `node tools/build.mjs` 
 Netlify on deploy: it writes `specimen-<num>.html` pages, the Archive catalogue index and `sitemap.xml`
 from `js/data.js`. Those files are generated; edit `js/data.js` or the template in `tools/build.mjs`.
 Shared header and footer are injected by `js/site.js` (`data-site-head`, `data-site-foot`).
+Every page loads `js/steady.js` and uses a no-zoom viewport (maximum-scale=1, user-scalable=no): pinch, double-tap and ctrl/cmd zoom are blocked; sliding rows (.home-rail, .fs-rail, .arc-rail, …) use touch-action: pan-x so dragging them never moves the page, and can be mouse-dragged on desktop. New horizontal scrollers should join that list (site.css STEADY block + RAILS in steady.js).
 All specimen/store content comes from `js/data.js`.
 
 ## Design rules (keep consistent)
