@@ -168,7 +168,7 @@ for (const s of specimens) {
           <div class="notify-row"><input id="nt-${esc(num)}" type="email" name="email" required autocomplete="email" placeholder="you@email.com"><button class="btn btn--sm" type="submit">Notify me</button></div>
           <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>`;
   const CART_ICON = '<svg class="ic-cart" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 4h3v12h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><path d="M5 7h15v6H5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/><rect x="6" y="18.5" width="3" height="3" fill="currentColor"/><rect x="15" y="18.5" width="3" height="3" fill="currentColor"/></svg>';
-  const lowComm = Math.min(...Object.values(COMM.tiers || { x: { price: 175 } }).map((t) => t.price));
+  const lowComm = Math.min(...Object.values(COMM.tiers || { x: { price: 199 } }).map((t) => t.price));
   const buy = s.status === 'available' && s.price
     ? `<div class="pp-buy" id="buy" data-num="${s.num}">
           <div class="pb-top">
@@ -296,8 +296,8 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=31"></script>
-<script src="js/site.js?v=35"></script>
+<script src="js/data.js?v=32"></script>
+<script src="js/site.js?v=36"></script>
 </body>
 </html>
 `;

@@ -19,7 +19,7 @@
     { num: '0001', img: 'assets/img/0001-blueprint.webp', view: 'Blueprint' },
     { commission: true }
   ].map((x) => {
-    if (x.commission) return { ...x, title: 'Your device', meta: 'Commission · from $175', status: 'Queue open', href: 'submit.html', cta: 'Start a commission' };
+    if (x.commission) return { ...x, title: 'Your device', meta: 'Commission · from $199', status: 'Queue open', href: 'submit.html', cta: 'Start a commission' };
     const s = spec(x.num);
     return { ...x, title: `Nº ${x.num} · ${s.name || ''}`, meta: [s.series, x.view].filter(Boolean).join(' · '),
       status: s.status === 'available' && s.price ? `Available · ${money(s.price)}` : (LABEL[s.status] || ''),

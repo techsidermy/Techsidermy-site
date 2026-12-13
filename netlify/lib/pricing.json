@@ -2,22 +2,22 @@
   "tiers": {
     "S": {
       "frame": "8 × 10 in",
-      "price": 175,
+      "price": 199,
       "ship": 20
     },
     "M": {
       "frame": "11 × 14 in",
-      "price": 250,
+      "price": 279,
       "ship": 28
     },
     "L": {
       "frame": "16 × 20 in",
-      "price": 349,
+      "price": 399,
       "ship": 38
     },
     "XL": {
       "frame": "22 × 28 in",
-      "price": 500,
+      "price": 599,
       "ship": 55
     }
   },

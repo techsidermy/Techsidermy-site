@@ -27,8 +27,8 @@ window.SPECIMENS = [
     statusLabel: 'Pre-order',
     preorder: true,         // still on the bench: sells now, ships when finished. Remove this line (and set statusLabel 'For sale') once it's done
     kind: 'edition',
-    price: 249,             // pre-order price; shipping $38 from the frame size (16 × 20 in)
-    priceAfter: 279,        // retail once finished: when it's done set price: 279 and remove preorder + priceAfter
+    price: 299,             // pre-order price; shipping $38 from the frame size (16 × 20 in)
+    priceAfter: 349,        // retail once finished: when it's done set price: 349 and remove preorder + priceAfter
     size: '16 × 20 in · white wood',
     edition: '1 of 1',
     checkout: '',
@@ -180,16 +180,17 @@ window.ANALYTICS = { umami: '5acbda98-cd4c-4ffa-ae64-d62fcbb3cd37' };
 window.RETURNS = { shopDays: 7, buyerPaysReturnShipping: true };
 
 window.COMMISSION = {
-  price: 175,             // "from" price shown in the strip (smallest founding rate)
-  regular: 225,
-  // Frame sizes. price = founding rate for the commission, regular = standard rate.
+  price: 199,             // "from" price shown in the strip (smallest commission)
+  // Frame sizes. price = the commission price.
+  // shop / pre = default price for a finished Archive piece of that size, and its pre-order price
+  //   (reference levels for pricing shop pieces; a piece's own price in SPECIMENS is what's charged).
   // ship = insured return shipping, charged on top of price as its own line at checkout.
   // These numbers are also what Stripe charges: the build copies them to netlify/lib/pricing.json.
   tiers: {
-    S:  { frame: '8 × 10 in',  price: 175, regular: 225, ship: 20 },
-    M:  { frame: '11 × 14 in', price: 250, regular: 295, ship: 28 },
-    L:  { frame: '16 × 20 in', price: 349, regular: 395, ship: 38 },
-    XL: { frame: '22 × 28 in', price: 500, regular: 595, ship: 55 }
+    S:  { frame: '8 × 10 in',  price: 199, shop: 169, pre: 149, ship: 20 },
+    M:  { frame: '11 × 14 in', price: 279, shop: 229, pre: 199, ship: 28 },
+    L:  { frame: '16 × 20 in', price: 399, shop: 349, pre: 299, ship: 38 },
+    XL: { frame: '22 × 28 in', price: 599, shop: 499, pre: 449, ship: 55 }
   },
   // Suggested size per device type (keys match the form's device_type values). null = sized at intake.
   types: {
@@ -204,7 +205,6 @@ window.COMMISSION = {
     'Home console':         { tier: 'XL', hint: 'NES, SNES, N64 and their kin.' },
     'Other':                { tier: null, hint: 'Pick your best guess. We confirm the size at intake.' }
   },
-  founding: 'Founding rates · first 10 specimens',
   returnShipping: 'Insured return shipping, flat rate by size, added at checkout',
   turnaround: '3–4 weeks from intake',
   queue: 'Intake open · pay at submission, ship when ready',

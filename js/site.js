@@ -211,13 +211,13 @@
     $$('[data-c]').forEach((el) => {
       const k = el.dataset.c, v = window.COMMISSION[k];
       if (v == null) return;
-      el.textContent = (k === 'price' || k === 'regular') ? money(v) : v;
+      el.textContent = (k === 'price') ? money(v) : v;
     });
     const T = window.COMMISSION.tiers || {};
     const tiersEl = $('#tiers');
     if (tiersEl) tiersEl.innerHTML = Object.entries(T).map(([z, t]) => `
       <div class="tier"><span class="tz">${z}</span><span class="tf">${t.frame}</span>
-        <span class="tp">${money(t.price)}<s>${money(t.regular)}</s></span></div>`).join('');
+        <span class="tp">${money(t.price)}</span></div>`).join('');
     $$('[data-z]').forEach((el) => { const t = T[el.dataset.z]; if (t) el.textContent = `${t.frame} · ${money(t.price)}${t.ship ? ` + ${money(t.ship)} ship` : ''}`; });
   }
 
@@ -329,7 +329,7 @@
     const tiers = Object.values((window.COMMISSION || {}).tiers || {});
     const dim = String(p.size || '').split('·')[0].replace(/\s+/g, '');
     const t = tiers.find((x) => String(x.frame).replace(/\s+/g, '') === dim);
-    return t ? Number(t.regular || t.price) : 295;
+    return t ? Number(t.shop || t.price) : 229;
   };
   if (PREVIEW) {
     const ret = (window.RETURNS || {}).shopDays || 7;
