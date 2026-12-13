@@ -77,7 +77,7 @@ async function shopSale(o) {
   const title = many ? `${lines.length} specimens` : (pieces[0].name || 'Your specimen');
   const shipSum = lines.reduce((a, l) => a + l.ship, 0);
   const pre = pieces.filter((p) => p.preorder).map((p) => p.num);
-  const shipLine = pre.length ? `Nº ${pre.join(', ')} ${pre.length > 1 ? 'are' : 'is'} still being finished on the bench, so ${lines.length > 1 ? 'your order ships' : 'it ships'} the day ${pre.length > 1 ? 'they’re' : 'it’s'} done. We pack it double-boxed and corner-protected, insured, with a signature required on delivery, and you’ll get the tracking number by email the day it ships.` : 'We pack it double-boxed and corner-protected, insured, with a signature required on delivery. It ships within 5 days, and you’ll get the tracking number by email the day it does.';
+  const shipLine = pre.length ? `Nº ${pre.join(', ')} ${pre.length > 1 ? 'are' : 'is'} still being finished on the bench, so ${lines.length > 1 ? 'your order ships' : 'it ships'} the day ${pre.length > 1 ? 'they’re' : 'it’s'} done. We pack it double-boxed and corner-protected, insured, and you’ll get the tracking number by email the day it ships.` : 'We pack it double-boxed and corner-protected, insured,, with tracking. It ships within 5 days, and you’ll get the tracking number by email the day it does.';
   const out = {};
   if (cd.email) out.buyer = await M.send({ to: cd.email, subject: `${many ? 'They’re' : 'It’s'} yours: ${lines.map((l) => l.label).join(', ')}`,
     html: M.layout({ preheader: 'Order confirmed. Here’s what happens next.', eyebrow: 'Order confirmed', title,

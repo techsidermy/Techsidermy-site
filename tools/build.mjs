@@ -178,7 +178,7 @@ for (const s of specimens) {
           </div>
           <div class="pp-acts"><button class="btn pp-buy-btn" type="button" data-buy="${s.num}">${s.preorder ? 'Pre-order now' : 'Buy now'}</button><button class="pp-cart-btn" type="button" data-cart="${s.num}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button></div>
           <div class="pb-foot">
-            <p class="pp-eta" data-eta>Ships within 5 days · insured, signature on delivery</p>
+            <p class="pp-eta" data-eta>Ships within 5 days · insured and tracked</p>
             <p class="pp-trust">${RET.shopDays}-day returns · secure checkout · <button type="button" class="pp-share" data-share>Share this piece</button></p>
           </div>
           <p class="pp-live mono-sm" hidden></p>
@@ -222,7 +222,7 @@ for (const s of specimens) {
             <section aria-labelledby="f-frm"><h2 class="pp-h" id="f-frm">The frame</h2><dl class="quad">${frameQuad}</dl></section>
             ${s.note ? `<figure class="pp-quote"><blockquote class="note">“${esc(s.note)}”</blockquote><figcaption class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}${s.received ? ' · received ' + esc(s.received) : ''}</figcaption></figure>` : ''}
             ${forSale(s) ? `<section class="pp-qa" aria-labelledby="f-qa"><h2 class="pp-h" id="f-qa">Good to know</h2>
-              <details><summary>When will it arrive?</summary><p>${s.preorder ? 'It’s still being finished on the bench, so it ships the day it’s done,' : 'It ships within 5 days,'} double-boxed and insured, with a signature on delivery. Most US orders arrive 2–6 days after that. You get tracking by email the day it ships.</p></details>
+              <details><summary>When will it arrive?</summary><p>${s.preorder ? 'It’s still being finished on the bench, so it ships the day it’s done,' : 'It ships within 5 days,'} double-boxed, insured and tracked. Most US orders arrive 2–6 days after that. You get tracking by email the day it ships.</p></details>
               <details><summary>Can I return it?</summary><p>Yes, within ${RET.shopDays} days of delivery. Email us with the specimen number; you cover return shipping.</p></details>
               <details><summary>Does it come framed?</summary><p>Yes. It arrives framed behind glass, numbered on the plate and ready to hang.</p></details>
             </section>` : ''}
@@ -297,7 +297,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=33"></script>
-<script src="js/site.js?v=37"></script>
+<script src="js/site.js?v=38"></script>
 </body>
 </html>
 `;
@@ -350,7 +350,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
         ${sale.length ? `<div class="grid grid--sale" id="sale-grid">${sale.map((s) => card(s, true)).join('')}
         </div>` : `<div class="grid grid--sale" id="sale-grid" hidden></div>
         <p class="release-line" id="release-line"><b>Nothing on the wall right now.</b> The next specimen is on the bench. Tap <b>New releases</b> at the side to hear first, or <a href="submit.html#intake-start"><u>commission your own</u></a>.</p>`}
-        <p class="trust-line">Ships framed and insured · Signature on delivery · ${RET.shopDays}-day returns · Cards, Apple Pay, Google Pay</p>
+        <p class="trust-line">Ships framed and insured · Tracked delivery · ${RET.shopDays}-day returns · Cards, Apple Pay, Google Pay</p>
       </section>
       ${rest.length ? `<section class="shop-sec arc" aria-labelledby="arc-h">
         <div class="shop-head"><div><h2 class="shop-h" id="arc-h">From the archive</h2><span class="shop-n">${two(specimens.length)} catalogued · not for sale</span></div>

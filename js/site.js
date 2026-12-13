@@ -777,9 +777,9 @@
     $$('[data-eta]').forEach((el) => {
       const ns = el.closest('#co') ? ((co && co.nums) || []) : el.closest('#cart') ? cartGet() : [(el.closest('[data-num]') || {}).dataset?.num].filter(Boolean);
       const pre = ns.filter(isPre);
-      el.innerHTML = !pre.length ? `<i></i>Order today, arrives about <b>${d(5)}–${d(11)}</b> · insured, signature on delivery`
-        : pre.length === ns.length ? '<i></i>Pre-order · <b>ships the day it’s finished</b> on the bench · insured, signature on delivery'
-        : `<i></i>Ships together once Nº ${pre.join(', ')} is finished on the bench · insured, signature on delivery`;
+      el.innerHTML = !pre.length ? `<i></i>Order today, arrives about <b>${d(5)}–${d(11)}</b> · insured and tracked`
+        : pre.length === ns.length ? '<i></i>Pre-order · <b>ships the day it’s finished</b> on the bench · insured and tracked'
+        : `<i></i>Ships together once Nº ${pre.join(', ')} is finished on the bench · insured and tracked`;
     });
   }
   paintEta();

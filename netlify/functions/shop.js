@@ -77,7 +77,7 @@ exports.handler = async (event) => {
           product_data: { name: `${piece.name} · Specimen Nº ${piece.num}${piece.preorder ? ' (pre-order)' : ''}`, description: `${piece.preorder ? 'Pre-order: ships the day it’s finished. ' : ''}One of one. ${piece.device || ''}, dissected and framed${piece.size ? ' · ' + piece.size : ''}.`.trim(),
             ...(piece.image ? { images: [`${M.SITE}/${piece.image}`] } : {}) } } })),
         ...(shipTotal ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: S.cents(shipTotal),
-          product_data: { name: 'Insured shipping', description: `Double-boxed, corner-protected, signature on delivery${pieces.length > 1 ? ` · ${pieces.length} pieces` : ''}.` } } }] : [])
+          product_data: { name: 'Insured shipping', description: `Double-boxed, corner-protected, tracked${pieces.length > 1 ? ` · ${pieces.length} pieces` : ''}.` } } }] : [])
       ],
       metadata: meta,
       payment_intent_data: { metadata: meta, description: `Techsidermy · ${label}` },
