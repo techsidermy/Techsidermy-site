@@ -1,5 +1,5 @@
 import cv2, numpy as np, json, sys
-P = json.load(open('../bp02/parts.json'))
+P = json.load(open(sys.argv[3] if len(sys.argv) > 3 else '../bp02/parts.json'))
 ROT = {'front': 1, 'rear': 1, 'chassis': 1, 'bdoor': 3}
 DARK = {'zoom', 'barrel', 'core', 'cap', 'rear_g', 'shutter', 'caps', 'batt', 'pad', 'dial'}
 SILVER = {'front', 'rear', 'face', 'top', 'chassis', 'mount', 'plate', 'pdoor', 'bdoor', 'sensor', 'lcd'}
@@ -25,15 +25,6 @@ def enhance(k, bgr, a):
         sm = cv2.GaussianBlur(inner * box, (0, 0), .8)
         bgr = (glass * sm[:, :, None] + bgr * (1 - sm[:, :, None])).astype(np.uint8)
         return bgr.astype(np.float32)
-    if k == 'batt':   # blank label: clean matte white with a soft falloff
-        g = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY); lab_m = (g > 150).astype(np.uint8) * 255
-        lab_m = cv2.morphologyEx(lab_m, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
-        n_, ll, st_, _ = cv2.connectedComponentsWithStats(lab_m); big = 1 + np.argmax(st_[1:, cv2.CC_STAT_AREA])
-        x, y, w_, h_ = st_[big, :4]; hh, ww = bgr.shape[:2]; yy, xx = np.mgrid[0:hh, 0:ww].astype(np.float32)
-        box = np.zeros((hh, ww), np.float32); box[y + 2:y + h_ - 2, x + 2:x + w_ - 2] = 1; box = cv2.GaussianBlur(box, (0, 0), .8)
-        Lw = 238 - 14 * ((xx - x) / max(w_, 1) * .5 + (yy - y) / max(h_, 1) * .5)
-        paper = np.dstack([Lw - 1, Lw, Lw + 1])
-        bgr = (paper * box[:, :, None] + bgr * (1 - box[:, :, None])).astype(np.uint8)
     if k == 'face':   # plain stamped plate: clean brushed aluminium inside the photo's outline, keep the screw hole
         hh, ww = bgr.shape[:2]; yy, xx = np.mgrid[0:hh, 0:ww].astype(np.float32)
         L0 = 206 - 30 * (xx / ww * .6 + yy / hh * .4)
@@ -41,8 +32,13 @@ def enhance(k, bgr, a):
         n = cv2.GaussianBlur(np.repeat(n, ww, 1), (0, 0), sigmaX=60, sigmaY=.8) * 2.2 + cv2.GaussianBlur(rng.normal(0, 1, (hh, ww)).astype(np.float32), (0, 0), sigmaX=8, sigmaY=.5) * 1.6
         Lf = np.clip(L0 + n, 0, 255)
         g = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-        inner = cv2.erode((a > .5).astype(np.uint8), np.ones((17, 17), np.uint8)) > 0
+        inner = cv2.erode((a > .5).astype(np.uint8), np.ones((33, 33), np.uint8)) > 0
         keep = (g < 90) & inner
+        keep[:, :int(ww * .75)] = False; keep[:int(hh * .6)] = False   # only the screw hole, bottom right
+        near = cv2.erode((a > .5).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+        deep = cv2.erode((a > .5).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+        band = np.zeros_like(near); band[hh - 42:] = True; tl = np.zeros_like(near); tl[:95, :52] = True   # wordmark along the bottom, format logo top-left
+        keep |= (band & near & (g < 150)) | (tl & deep & (g < 150))
         sil = np.dstack([Lf * .985 + 3, Lf * .99 + 1, Lf * .975]).astype(np.float32)
         return np.where(keep[:, :, None], bgr.astype(np.float32) * .8, sil)
     lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)

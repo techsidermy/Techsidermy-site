@@ -297,7 +297,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=41"></script>
+<script src="js/data.js?v=42"></script>
 <script src="js/site.js?v=41"></script>
 </body>
 </html>

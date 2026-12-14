@@ -1,6 +1,6 @@
 import cv2, numpy as np, sys
 from boxes import B
-im = cv2.imread('photo_clean.png')
+im = cv2.imread('../bp02/photo1659.jpg')
 DIST = {'zoom': 38, 'mount': 30, 'plate': 30, 'cap': 30, 'lensb': 28, 'dial': 30, 'buttons': 30, 'pad': 30, 'portb': 28}
 KEEPF = {'plate': .01, 'buttons': .03, 'pad': .02, 'caps': .2, 'zoom': .02}
 HOLE_T = 24   # mat-like pixels (within this distance of the mat colour) inside a part get removed if they form a big region
