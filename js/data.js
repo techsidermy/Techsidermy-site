@@ -51,7 +51,7 @@ window.SPECIMENS = [
       'Spring plate behind the bayonet that keeps the lens snug on the body.', 'Rear lens group and the 11 gold contacts that talk to the body.',
       'Circuit board inside the lens that runs focus and aperture.', 'Rear buttons and the four-way pad: Menu, Info, Fn and playback.'],
     images: [
-      { src: 'assets/img/0002-blueprint.webp', alt: 'Specimen 0002 blueprint: every component outlined at 1:1' },
+      { src: 'assets/img/0002-blueprint.webp?v=2', alt: 'Specimen 0002 blueprint: every component outlined at 1:1' },
       { src: 'assets/img/0002-device.webp', alt: 'The PEN E-PL1 body as received' },
       { src: 'assets/img/0002-lens.webp', alt: 'The M.Zuiko 14–42mm lens as received' }
     ]
