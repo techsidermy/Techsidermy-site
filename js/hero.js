@@ -15,7 +15,7 @@
   /* what the carousel shows, in order */
   const SHOW = [
     { num: '0001', img: 'assets/img/0001-plate-clips.webp', view: 'Mounted plate' },
-    { num: '0002', img: 'assets/img/0002-blueprint.webp?v=4', view: 'Blueprint' },
+    { num: '0002', img: 'assets/img/0002-blueprint.webp?v=5', view: 'Blueprint' },
     { num: '0001', img: 'assets/img/0001-blueprint.webp', view: 'Blueprint' },
     { commission: true }
   ].map((x) => {

@@ -1,6 +1,7 @@
 import cv2, numpy as np, json, sys
 P = json.load(open(sys.argv[3] if len(sys.argv) > 3 else '../bp02/parts.json'))
-ROT = {'front': 1, 'rear': 1, 'chassis': 1, 'bdoor': 3}
+ROT = {'front': 1, 'rear': 1, 'chassis': 1, 'bdoor': 3, 'cap': 1}
+POST = {'face': 2}   # turned after cleanup: faceplate branding edge up
 DARK = {'zoom', 'barrel', 'core', 'cap', 'rear_g', 'shutter', 'caps', 'batt', 'pad', 'dial'}
 SILVER = {'front', 'rear', 'face', 'top', 'chassis', 'mount', 'plate', 'pdoor', 'bdoor', 'sensor', 'lcd'}
 FLATTEN = {'front', 'rear', 'face', 'top', 'chassis'}
@@ -92,6 +93,7 @@ for k, p in P.items():
     known = np.where(core_m, 0, 255).astype(np.uint8)
     bgr = cv2.inpaint(bgr, known & (cv2.dilate((a > .02).astype(np.uint8), np.ones((3, 3), np.uint8)) * 255), 3, cv2.INPAINT_TELEA)
     bgr = enhance(k, bgr, a)
+    if k in POST: bgr = np.rot90(bgr, POST[k]).copy(); a = np.rot90(a, POST[k]).copy()
     # scale to 1:1, sharpen after scaling
     bgr = cv2.resize(bgr, None, fx=SC, fy=SC, interpolation=cv2.INTER_AREA)
     a = cv2.resize(a, None, fx=SC, fy=SC, interpolation=cv2.INTER_AREA)

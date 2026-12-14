@@ -84,6 +84,7 @@ add(text(XR, 110, '“When you’re rich you don’t take photos, you just see i
 def draw(k):
     p = P[k]; g = lighten(''.join(p['fn'](p['w'], p['h'])))
     if p['rot']: return f'<g transform="translate({p["x"] + p["bw"]:.1f} {p["y"]:.1f}) rotate(90)">{g}</g>'
+    if k == 'face': return f'<g transform="translate({p["x"] + p["bw"]:.1f} {p["y"] + p["bh"]:.1f}) rotate(180)">{g}</g>'   # branding edge up
     return f'<g transform="translate({p["x"]:.1f} {p["y"]:.1f})">{g}</g>'
 if not os.environ.get('NOPARTS'):
     for k in P: add(draw(k))
