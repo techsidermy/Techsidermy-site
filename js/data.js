@@ -52,7 +52,7 @@ window.SPECIMENS = [
       'Circuit board inside the lens that runs focus and aperture.', 'Rear buttons and the four-way pad: Menu, Info, Fn and playback.'],
     images: [
       { src: 'assets/img/0002-blueprint.webp?v=2', alt: 'Specimen 0002 blueprint: every component outlined at 1:1' },
-      { src: 'assets/img/0002-plate.webp?v=2', alt: 'Specimen 0002 plate with all twenty-six PEN E-PL1 components, illustrated at 1:1' },
+      { src: 'assets/img/0002-plate.webp?v=3', alt: 'Specimen 0002 plate with all twenty-six PEN E-PL1 components, illustrated at 1:1' },
       { src: 'assets/img/0002-device.webp', alt: 'The PEN E-PL1 body as received' },
       { src: 'assets/img/0002-lens.webp', alt: 'The M.Zuiko 14–42mm lens as received' }
     ]

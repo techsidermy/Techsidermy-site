@@ -10,7 +10,7 @@ DEFS = '''<defs>
 <linearGradient id="satin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EDECE8"/><stop offset=".5" stop-color="#D9D8D3"/><stop offset="1" stop-color="#BCBCB6"/></linearGradient>
 <linearGradient id="satinD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2F1ED"/><stop offset=".5" stop-color="#D5D4CF"/><stop offset="1" stop-color="#B3B3AD"/></linearGradient>
 <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E3E6E7"/><stop offset=".5" stop-color="#C6CACC"/><stop offset="1" stop-color="#A9AEB1"/></linearGradient>
-<linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".22" stop-color="#B6BABD"/><stop offset=".45" stop-color="#F4F5F5"/><stop offset=".7" stop-color="#8D9296"/><stop offset="1" stop-color="#E6E8E9"/></linearGradient>
+<linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".14" stop-color="#C4C8CB"/><stop offset=".28" stop-color="#F7F8F8"/><stop offset=".46" stop-color="#7E8489"/><stop offset=".6" stop-color="#DADDDF"/><stop offset=".8" stop-color="#9AA0A4"/><stop offset="1" stop-color="#F1F2F3"/></linearGradient>
 <linearGradient id="black" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3C3F43"/><stop offset="1" stop-color="#1A1C1F"/></linearGradient>
 <linearGradient id="blackD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#45484D"/><stop offset=".5" stop-color="#24262A"/><stop offset="1" stop-color="#121315"/></linearGradient>
 <radialGradient id="blackR" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#4A4D52"/><stop offset=".6" stop-color="#222427"/><stop offset="1" stop-color="#111214"/></radialGradient>
@@ -26,6 +26,40 @@ DEFS = '''<defs>
 <radialGradient id="coin" cx=".38" cy=".32" r=".7"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#C9CDD0"/><stop offset="1" stop-color="#8F9599"/></radialGradient>
 <radialGradient id="screw" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FAFAFA"/><stop offset=".6" stop-color="#B9BDC0"/><stop offset="1" stop-color="#7F8488"/></radialGradient>
 <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="2.5" dy="6" stdDeviation="6" flood-color="#1B1F22" flood-opacity=".26"/><feDropShadow dx="0" dy="1.2" stdDeviation="1.2" flood-color="#000" flood-opacity=".22"/></filter>
+
+<filter id="fx-metal" x="-15%" y="-15%" width="130%" height="140%" color-interpolation-filters="sRGB">
+ <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="b"/>
+ <feSpecularLighting in="b" surfaceScale="2.4" specularConstant=".75" specularExponent="44" lighting-color="#ffffff" result="sp"><feDistantLight azimuth="235" elevation="46"/></feSpecularLighting>
+ <feComposite in="sp" in2="SourceAlpha" operator="in" result="spi"/>
+ <feTurbulence type="fractalNoise" baseFrequency="0.006 1.4" numOctaves="2" seed="4" result="n"/>
+ <feColorMatrix in="n" type="matrix" values=".34 0 0 0 .33  .34 0 0 0 .33  .34 0 0 0 .33  0 0 0 0 1" result="ng"/>
+ <feBlend in="ng" in2="SourceGraphic" mode="overlay" result="bl"/>
+ <feComposite in="bl" in2="SourceAlpha" operator="in" result="lit1"/>
+ <feMerge result="lit"><feMergeNode in="lit1"/><feMergeNode in="spi"/></feMerge>
+ <feDropShadow in="lit" dx="2.5" dy="6" stdDeviation="6" flood-color="#1B1F22" flood-opacity=".26" result="s1"/>
+ <feDropShadow in="s1" dx="0" dy="1.2" stdDeviation="1.1" flood-color="#000" flood-opacity=".2"/>
+</filter>
+<filter id="fx-plastic" x="-15%" y="-15%" width="130%" height="140%" color-interpolation-filters="sRGB">
+ <feGaussianBlur in="SourceAlpha" stdDeviation="1.8" result="b"/>
+ <feSpecularLighting in="b" surfaceScale="3" specularConstant=".6" specularExponent="30" lighting-color="#ffffff" result="sp"><feDistantLight azimuth="235" elevation="44"/></feSpecularLighting>
+ <feComposite in="sp" in2="SourceAlpha" operator="in" result="spi"/>
+ <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="9" result="n"/>
+ <feColorMatrix in="n" type="matrix" values=".5 0 0 0 .25  .5 0 0 0 .25  .5 0 0 0 .25  0 0 0 0 1" result="ng"/>
+ <feBlend in="ng" in2="SourceGraphic" mode="soft-light" result="bl"/>
+ <feComposite in="bl" in2="SourceAlpha" operator="in" result="lit1"/>
+ <feMerge result="lit"><feMergeNode in="lit1"/><feMergeNode in="spi"/></feMerge>
+ <feDropShadow in="lit" dx="2.5" dy="6.5" stdDeviation="6.5" flood-color="#15181B" flood-opacity=".3" result="s1"/>
+ <feDropShadow in="s1" dx="0" dy="1.2" stdDeviation="1.1" flood-color="#000" flood-opacity=".22"/>
+</filter>
+<filter id="fx-pcb" x="-15%" y="-15%" width="130%" height="140%" color-interpolation-filters="sRGB">
+ <feGaussianBlur in="SourceAlpha" stdDeviation="1" result="b"/>
+ <feSpecularLighting in="b" surfaceScale="1.6" specularConstant=".7" specularExponent="34" lighting-color="#ffffff" result="sp"><feDistantLight azimuth="235" elevation="46"/></feSpecularLighting>
+ <feComposite in="sp" in2="SourceAlpha" operator="in" result="spi"/>
+ <feMerge result="lit"><feMergeNode in="SourceGraphic"/><feMergeNode in="spi"/></feMerge>
+ <feDropShadow in="lit" dx="2" dy="5" stdDeviation="5" flood-color="#15181B" flood-opacity=".26" result="s1"/>
+ <feDropShadow in="s1" dx="0" dy="1" stdDeviation="1" flood-color="#000" flood-opacity=".2"/>
+</filter>
+<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".35" stop-color="#fff" stop-opacity=".04"/><stop offset=".36" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
 </defs>'''
 
 # ---------- primitives ----------
@@ -54,6 +88,18 @@ def smd(rng, x, y, w, h, n, cols=('#1E2022', '#3A3C3F', '#C9B27A', '#D9D9D6', '#
         if rng.random() < .5: cw, ch = ch, cw
         px, py = x + rng.random() * (w - cw), y + rng.random() * (h - ch)
         out.append(f'<rect x="{px:.1f}" y="{py:.1f}" width="{cw}" height="{ch}" rx=".6" fill="{rng.choice(cols)}"/>')
+    return ''.join(out)
+def traces(rng, x, y, w, h, n, col='#5FD39A', op=.28):
+    out = []
+    for _ in range(n):
+        px, py = x + rng.random() * w, y + rng.random() * h
+        pts = [(px, py)]
+        for _ in range(rng.randint(2, 4)):
+            if rng.random() < .5: px = min(x + w, max(x, px + rng.uniform(-w * .35, w * .35)))
+            else: py = min(y + h, max(y, py + rng.uniform(-h * .3, h * .3)))
+            pts.append((px, py))
+        out.append(L(pts, col, .7, op))
+        out.append(C(pts[-1][0], pts[-1][1], 1.3, '#D9C27E', 'none', 0))
     return ''.join(out)
 def chip(x, y, w, h, label=''):
     s = R(x, y, w, h, 1.5, '#1F2124', 'rgba(0,0,0,.5)', .6) + f'<rect x="{x+1.5:.1f}" y="{y+1.5:.1f}" width="{w-3:.1f}" height="{h*.35:.1f}" fill="#FFFFFF" opacity=".05"/>'
@@ -142,12 +188,13 @@ def sensor(w, h):
 def lcd(w, h):
     return [R(w * .3, h - 24, w * .4, 24, 2, 'url(#flex)', 'rgba(0,0,0,.25)', .6), R(0, 0, w, h - 12, 3, 'url(#satin)'),
             R(8, 8, w - 16, h - 36, 2, 'url(#lcd)', 'rgba(0,0,0,.6)', .8),
-            f'<path d="M8 8H{w*.62:.1f}L8 {h*.55:.1f}Z" fill="#FFFFFF" opacity=".06"/>']
+            R(8, 8, w - 16, h - 36, 2, 'url(#sheen)', 'none', 0), R(10, 10, w - 20, h - 40, 1.5, 'none', 'rgba(255,255,255,.08)', 1)]
 def main(w, h):
     rng = random.Random(9)
     g = [R(0, 0, w, h, 4, 'url(#pcbD)', 'rgba(0,0,0,.4)', .8)]
     g.append(R(12, 10, w * .72, h * .3, 3, 'url(#steel)'))
     for i in range(10): g.append(C(20 + (i % 5) * 20, 20 + (i // 5) * 26, 1.2, '#8A8F93', 'none', 0))
+    g.append(traces(rng, 6, h * .42, w - 12, h * .52, 30, '#8FB59D', .22))
     g.append(smd(rng, 8, h * .44, w - 16, h * .5, 55))
     g.append(chip(16, h * .48, 44, 44)); g.append(chip(70, h * .48, 30, 30))
     g.append(R(w - 15, h * .45, 15, 34, 2, 'url(#steel)'))
@@ -157,6 +204,7 @@ def main(w, h):
 def power(w, h):
     rng = random.Random(4)
     g = [path(f'M0 22H{w*.35:.1f}V0H{w-4:.1f}Q{w:.1f} 0 {w:.1f} 4V{h-4:.1f}Q{w:.1f} {h:.1f} {w-4:.1f} {h:.1f}H4Q0 {h:.1f} 0 {h-4:.1f}Z', 'url(#pcb)', 'rgba(0,0,0,.35)', .8)]
+    g.append(traces(rng, 6, 28, w - 12, h - 36, 26))
     g.append(smd(rng, 8, 30, w - 16, h - 40, 45, ('#1E2022', '#3A3C3F', '#C9B27A', '#E5E2D8')))
     for i in range(40): g.append(C(10 + rng.random() * (w - 20), 30 + rng.random() * (h - 40), .9, '#E9E4C8', 'none', 0))
     g.append(C(w * .5, h * .4, 26, 'url(#coin)', 'rgba(0,0,0,.35)', .8)); g.append(ringS(w * .5, h * .4, 18, 1, 'rgba(0,0,0,.25)'))
@@ -233,6 +281,7 @@ def core(w, h):
     g.append(C(r + 30, r - 28, 54, 'url(#chrome)', 'rgba(0,0,0,.4)', .8)); g.append(C(r + 30, r - 28, 46, 'url(#glass)', 'rgba(0,0,0,.6)', .8))
     g.append(f'<path d="M{r+30-30:.1f} {r-28-26:.1f}A40 40 0 0 1 {r+30+18:.1f} {r-28-36:.1f}" fill="none" stroke="#FFFFFF" stroke-width="4" opacity=".55" stroke-linecap="round"/>')
     g.append(C(r + 30 + 14, r - 28 + 16, 5, '#FFFFFF', 'none', 0).replace('/>', ' opacity=".25"/>'))
+    g.append(f'<ellipse cx="{r+30+20:.1f}" cy="{r-28+22:.1f}" rx="16" ry="7" transform="rotate(-35 {r+50:.1f} {r-6:.1f})" fill="#A9C4FF" opacity=".18"/>')
     return g
 def barrel(w, h):
     r = w / 2
@@ -274,10 +323,11 @@ def rear_g(w, h):
 def lensb(w, h):
     r = w / 2; rng = random.Random(7)
     h1, h2 = (r - 8, r + 4, r * .42), (r + r * .3, r - r * .18, r * .22)
-    g = [f'<mask id="lbm"><rect x="-5" y="-5" width="{w+10}" height="{h+10}" fill="#fff"/>' + C(*h1, '#000', 'none', 0) + C(*h2, '#000', 'none', 0) + '</mask>',
+    g0 = traces(random.Random(11), 0, 0, w, h, 34)
+    g = [f'<mask id="lbm">' + C(r, r, r, '#fff', 'none', 0) + C(*h1, '#000', 'none', 0) + C(*h2, '#000', 'none', 0) + '</mask>',
          f'<g mask="url(#lbm)">' + C(r, r, r, 'url(#pcb)', 'rgba(0,0,0,.35)', .8)]
     g.append('</g>')
-    g.append(f'<g mask="url(#lbm)">')
+    g.append(f'<g mask="url(#lbm)">' + g0)
     for _ in range(60):
         a = rng.random() * 2 * math.pi; d = r * .48 + rng.random() * r * .45
         x, y = r + d * math.cos(a), r + d * math.sin(a)
@@ -306,7 +356,8 @@ for k, p in P.items():
         g = ''.join(bdoor_h(p['w'], p['h'])); tr = f'translate({x+bw:.1f} {y:.1f}) rotate(90)'
     else:
         g = ''.join(DRAW[k](bw, bh)); tr = f'translate({x:.1f} {y:.1f})'
-    parts.append(f'<g transform="{tr}" filter="url(#sh)">{g}</g>')
+    fx = 'pcb' if k in ('main', 'power', 'portb', 'lensb') else 'plastic' if k in ('shutter', 'cap', 'core', 'barrel', 'zoom', 'rear_g', 'batt', 'caps', 'dial', 'pad') else 'metal'
+    parts.append(f'<g transform="{tr}"><g filter="url(#fx-{fx})">{g}</g></g>')
 
 svg = open('bpNP.svg').read()
 i = svg.index('>') + 1
