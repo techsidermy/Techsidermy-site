@@ -87,6 +87,8 @@
     document.body.classList.toggle('authed', !!session);
     if (!session) setTimeout(() => $('#login-user').focus(), 30);
     state.session = session;
+    // a signed-in lab browser stops counting in Umami on the public site (same origin), so the funnels stay clean
+    if (session && !DEMO) { try { localStorage.setItem('umami.disabled', '1'); } catch (e) { /* private mode */ } }
     if (session && !booted) {
       booted = true;
       $('#view').innerHTML = '<p class="empty lab-loading">Loading the lab…</p>';
@@ -1271,7 +1273,14 @@
   /* Shop funnel: website visitors → reached the shop → looked at a piece → tapped Buy → bought.
      shop-view / piece-view / buy-click / cta-shop fire once per visit (js/site.js), so they count people.
      Before those events existed, page views of the Shop and specimen pages stand in. */
+  // funnel numbers: from the reset point when it falls inside the window, else the whole window
+  const fun = (d) => {
+    const f = d.funnel; if (!f) return d;
+    return { ...d, startAt: f.startAt, stats: f.stats || {}, events: f.events || [], pages: f.pages || [], reset: true };
+  };
+  const funnelFrom = () => { const t = state.settings && state.settings.funnel_from; return t ? new Date(t).getTime() : 0; };
   function shopFunnel(d) {
+    d = fun(d);
     const ev = Object.fromEntries((d.events || []).map((e) => [e.x, e.y]));
     const pages = d.pages || [];
     const pv = (re) => pages.filter((p) => re.test(p.x || '')).reduce((a, p) => a + p.y, 0);
@@ -1279,7 +1288,7 @@
     const pieces = ev['piece-view'] || pv(/specimen-\d+/);
     const clicked = ev['cta-shop'] || 0;
     const since = new Date(d.startAt).toISOString().slice(0, 10);
-    const bought = salesSince(since).filter((x) => x.specimen && isArchive(x.specimen) && ['site', 'untagged'].includes(x.channel));
+    const bought = salesSince(since).filter((x) => !d.reset || !x.at || new Date(x.at).getTime() >= d.startAt).filter((x) => x.specimen && isArchive(x.specimen) && ['site', 'untagged'].includes(x.channel));
     return { visitors: (d.stats || {}).visitors || 0, reached, pieces, clicked, straight: Math.max(0, reached - clicked), buy: ev['buy-click'] || 0, bought,
       estimated: !ev['shop-view'] };
   }
@@ -1300,7 +1309,7 @@
           events: [{ x: 'intake-start', y: 48 }, { x: 'intake-step', y: 140 }, { x: 'intake-pay-view', y: 22 }, { x: 'intake-paid', y: 9 }, { x: 'cta-commission', y: 120 }, { x: 'cta-shop', y: 75 }, { x: 'shop-view', y: 164 }, { x: 'piece-view', y: 97 }, { x: 'buy-click', y: 14 }] };
       } else {
         const { data } = await db.auth.getSession();
-        const r = await fetch(`/.netlify/functions/lab-analytics?days=${days}`, { headers: { Authorization: `Bearer ${data.session && data.session.access_token}` } });
+        const ff = funnelFrom(); const r = await fetch(`/.netlify/functions/lab-analytics?days=${days}${ff ? `&from=${ff}` : ''}`, { headers: { Authorization: `Bearer ${data.session && data.session.access_token}` } });
         const j = await r.json();
         if (!r.ok || j.error) throw new Error(j.error || r.status);
         AN.data[days] = j;
@@ -1337,8 +1346,10 @@
       return `<section class="an-card"><h2 class="label">${title}</h2>${rows.length ? `<ol class="an-list">${rows.slice(0, 8).map((r) => `<li><span class="k">${fmt(r.x)}</span><span class="n">${r.y.toLocaleString()}</span><span class="bar" style="width:${pct(r.y, tot)}%"></span></li>`).join('')}</ol>` : `<p class="sub">${empty}</p>`}</section>`;
     };
     const chan = { organicSearch: 'Search (Google, Bing…)', direct: 'Direct / typed', organicSocial: 'Social', referral: 'Other websites', email: 'Email', paidSearch: 'Paid search', paidSocial: 'Paid social', aiAssistant: 'AI assistants', sms: 'Text message' };
-    const ev = Object.fromEntries((d.events || []).map((e) => [e.x, e.y]));
-    const submitViews = ((d.pages || []).find((p) => p.x === '/submit') || {}).y || 0;
+    const fd = fun(d), ev = Object.fromEntries((fd.events || []).map((e) => [e.x, e.y]));
+    const submitViews = ((fd.pages || []).find((p) => p.x === '/submit') || {}).y || 0;
+    const ffT = funnelFrom(), ffNote = ffT && ffT > d.startAt ? `Counting since ${new Date(ffT).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' })}` : '';
+    const resetCtl = `<span class="an-reset">${ffNote ? `<span class="sub" style="margin:0">${ffNote}</span>` : ''}<button class="lab-link" type="button" id="an-reset">Reset funnels</button><span class="an-reset-ask" hidden>Start both funnels at zero from now? <button class="lab-link" type="button" id="an-reset-yes">Reset</button> <button class="lab-link" type="button" id="an-reset-no">Cancel</button></span></span>`;
     const steps = [['Opened Submit', submitViews], ['Started the form', ev['intake-start'] || 0], ['Reached payment', ev['intake-pay-view'] || 0], ['Paid', ev['intake-paid'] || 0]];
     // sales in the same window, from the specimens table (real money, not tracking)
     const since = new Date(d.startAt).toISOString().slice(0, 10);
@@ -1361,13 +1372,13 @@
         <div class="an-ticks"><span>${tick(daysArr[0])}</span><span>${tick(daysArr[Math.floor(daysArr.length / 2)])}</span><span>${tick(daysArr[daysArr.length - 1])}</span></div></section>
       ${(() => { const f = shopFunnel(d); const st = [['Visited the site', f.visitors], ['Reached the shop', f.reached], ['Looked at a piece', f.pieces], ['Tapped Buy', f.buy], ['Bought', f.bought.length]];
         const rev = f.bought.reduce((a, x) => a + x.gross, 0);
-        return `<section class="an-card an-shop"><div class="an-chart-head"><h2 class="label">Shop funnel</h2><span class="sub" style="margin:0">${f.estimated ? 'Estimated from page views until the new shop tracking has data' : 'Counted once per visit'}</span></div>
+        return `<section class="an-card an-shop"><div class="an-chart-head"><h2 class="label">Shop funnel</h2>${resetCtl}</div>
           <div class="an-shop-in"><ol class="an-funnel">${st.map(([l, n], i) => `<li><span class="k">${l}</span><span class="n">${n.toLocaleString()}</span>${i ? `<span class="p">${pct(n, st[i - 1][1])}%</span>` : '<span class="p"></span>'}<span class="bar" style="width:${pct(n, st[0][1] || 1)}%"></span></li>`).join('')}</ol>
           <dl class="an-sales"><div><dt>Clicked to the shop</dt><dd>${f.clicked.toLocaleString()}</dd></div><div><dt>Came straight in</dt><dd>${f.straight.toLocaleString()}</dd></div>
             <div><dt>Shop → bought</dt><dd>${f.reached ? (Math.round((f.bought.length / f.reached) * 1000) / 10) + '%' : '—'}</dd></div><div><dt>Shop revenue</dt><dd>${money(rev, true)}</dd></div></dl></div>
           <p class="sub">“Came straight in” = landed on the shop or a specimen page from search, a link or a bookmark. Each % is the share who made it from the step above. Bought counts website shop sales.</p></section>`; })()}
       <div class="an-grid">
-        <section class="an-card"><h2 class="label">Commission funnel</h2>
+        <section class="an-card"><h2 class="label">Commission funnel</h2>${ffNote ? `<p class="sub" style="margin:0 0 8px">${ffNote}</p>` : ''}
           <ol class="an-funnel">${steps.map(([l, n], i) => `<li><span class="k">${l}</span><span class="n">${n.toLocaleString()}</span>${i ? `<span class="p">${pct(n, steps[i - 1][1])}%</span>` : '<span class="p"></span>'}<span class="bar" style="width:${pct(n, steps[0][1] || 1)}%"></span></li>`).join('')}</ol>
           <p class="sub">Each % is the share who made it from the step above.</p></section>
         <section class="an-card"><h2 class="label">Sales · same ${d.days} days</h2>
@@ -1390,6 +1401,20 @@
   function bindAn() {
     $$('[data-days]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); AN.days = Number(a.dataset.days); pageAnalytics(); }));
     const r = $('#an-retry'); if (r) r.addEventListener('click', () => { delete AN.data[AN.days]; AN.error = ''; pageAnalytics(); });
+    const rs = $('#an-reset'), ask = $('.an-reset-ask');
+    if (rs) {
+      rs.addEventListener('click', () => { rs.hidden = true; ask.hidden = false; });
+      $('#an-reset-no').addEventListener('click', () => { rs.hidden = false; ask.hidden = true; });
+      $('#an-reset-yes').addEventListener('click', async () => {
+        const now = new Date().toISOString();
+        if (!DEMO) {
+          const { data, error } = await db.from('lab_settings').update({ funnel_from: now }).eq('id', 1).select().single();
+          if (error) { toast('Couldn’t reset: ' + error.message); return; }
+          state.settings = data;
+        } else state.settings.funnel_from = now;
+        AN.data = {}; pageAnalytics(); toast('Funnels reset. Counting from now.');
+      });
+    }
   }
 
   /* ==========================================================================

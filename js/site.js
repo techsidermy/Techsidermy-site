@@ -21,9 +21,11 @@
   const UMAMI_ID = (window.ANALYTICS || {}).umami;
   // ?preview on the shop or a product page: shows every piece as if for sale, checkout included, nothing charged or tracked
   const PREVIEW = new URLSearchParams(location.search).has('preview');
+  // the lab owner's own browsers: signing in to /lab sets umami.disabled, so their visits never count
+  const ME = (() => { try { return !!localStorage.getItem('umami.disabled'); } catch (e) { return false; } })();
   const queued = [];   // events fired before the script finishes loading
   const track = (name, data) => {
-    if (PREVIEW) return;
+    if (PREVIEW || ME) return;
     try { if (window.umami) window.umami.track(name, data); else if (UMAMI_ID && queued.length < 30) queued.push([name, data]); } catch (e) { /* never break the page */ }
   };
   window.tsdTrack = track;
@@ -31,7 +33,7 @@
   const once = (k) => { try { if (sessionStorage.getItem('tsd-once-' + k)) return false; sessionStorage.setItem('tsd-once-' + k, '1'); } catch (e) { /* private mode: count it */ } return true; };
   const shopSeen = (num) => { if (once('shop')) track('shop-view', { page: location.pathname }); if (num && once('piece')) track('piece-view', { num }); };
   window.tsdShopSeen = shopSeen;
-  if (UMAMI_ID && location.hostname === 'techsidermy.store') {
+  if (UMAMI_ID && !ME && location.hostname === 'techsidermy.store') {
     const sc = document.createElement('script');
     sc.defer = true; sc.src = 'https://cloud.umami.is/script.js';
     sc.dataset.websiteId = UMAMI_ID; sc.dataset.domains = 'techsidermy.store';

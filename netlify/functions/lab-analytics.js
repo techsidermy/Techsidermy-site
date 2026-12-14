@@ -35,6 +35,10 @@ exports.handler = async (event) => {
   const days = [7, 30, 90].includes(Number(event.queryStringParameters && event.queryStringParameters.days)) ? Number(event.queryStringParameters.days) : 7;
   const endAt = Date.now(), startAt = endAt - days * 864e5;
   const q = `startAt=${startAt}&endAt=${endAt}`;
+  // funnels can start later than the window (lab_settings.funnel_from, set by "Reset funnels")
+  const from = Number(event.queryStringParameters && event.queryStringParameters.from) || 0;
+  const fStart = from > startAt && from < endAt ? from : 0;
+  const fq = `startAt=${fStart}&endAt=${endAt}`;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -45,10 +49,17 @@ exports.handler = async (event) => {
         get(`/pageviews?${q}&unit=day&timezone=${encodeURIComponent(TZ)}`, s).catch(() => ({})),
         metric('path'), metric('referrer'), metric('channel'), metric('device'), metric('country'), metric('event', 20)
       ]);
+      let funnel = null;
+      if (from >= endAt) funnel = { startAt: endAt, stats: { visitors: 0 }, events: [], pages: [] };
+      else if (fStart) {
+        const fm = (type, limit) => get(`/metrics?${fq}&type=${type}&limit=${limit}`, s).catch(() => []);
+        const [fs, fe, fp] = await Promise.all([get(`/stats?${fq}`, s), fm('event', 20), fm('path', 50)]);
+        funnel = { startAt: fStart, stats: fs, events: fe, pages: fp };
+      }
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=120' },
-        body: JSON.stringify({ days, startAt, endAt, stats, series, pages, sources, channels, devices, countries, events })
+        body: JSON.stringify({ days, startAt, endAt, funnel, stats, series, pages, sources, channels, devices, countries, events })
       };
     } catch (e) {
       if (attempt === 1 || !/expired/.test(e.message)) return M.json(502, { error: String(e.message || e) });
