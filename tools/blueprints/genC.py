@@ -32,8 +32,8 @@ part('top', 'TOP DECK', p_topdeck, sz(425), sz(135), X0, YC)
 part('sensor', 'SENSOR · IS', p_sensor, sz(232), sz(255), X0 + sz(425) + 22, YC)
 part('lcd', 'LCD · 2.7 IN', p_lcd, sz(172), sz(235), R('sensor') + 22, YC)
 part('caps', 'FLASH CAPS', p_caps, sz(60), sz(185), XM - sz(60), YC)
-part('buttons', 'SHUTTER · REC', p_buttons, sz(140), sz(46), X0, B('top') + 16)
-part('pdoor', 'PORT DOOR', p_portdoor, sz(120), sz(60), X0 + sz(140) + 30, B('top') + 10)
+part('buttons', 'SHUTTER · REC', p_buttons, sz(140), sz(46), X0, B('top') + 24)
+part('pdoor', 'PORT DOOR', p_portdoor, sz(120), sz(60), X0 + sz(140) + 34, B('top') + 20)
 # row D: shutter on the spine line, lens discs centred on the core
 part('shutter', 'SHUTTER UNIT', p_shutter, sz(235), sz(330), X0, YD)
 rest = [('cap', 'LENS CAP', p_cap, sz(150)), ('core', 'OPTICS CORE', p_core, sz(255)), ('barrel', 'OUTER BARREL', p_barrel, sz(240))]
@@ -48,13 +48,16 @@ ROW = [('main', 'MAIN BOARD', p_main, sz(150), sz(203), 0), ('power', 'SUB BOARD
        ('dial', 'MODE DIAL', p_dial, sz(66), sz(66), 0), ('bdoor', 'BATT DOOR', p_battdoor, sz(145), sz(110), 1),
        ('portb', 'PORT BOARD', p_portboard, sz(63), sz(62), 0)]
 ws = [(h if r else w) for _, _, _, w, h, r, *_ in ROW]
-g1 = (XM - 92 - sum(ws)) / (len(ROW) - 1); x = 92
+KEYW = 150
+XS = 92 + KEYW + 34
+XE = 1350 + ws[-1] / 2            # port board centred under the lens board
+g1 = (XE - XS - sum(ws)) / (len(ROW) - 1); x = XS
 YE = 1508
 for (k, lbl, fn, w, h, r, *ax), bw in zip(ROW, ws):
     bh = w if r else h
     part(k, lbl, fn, w, h, x, YE + (0 if bh > 150 else (230 - bh) / 2 * .0) , rot=r, ax=ax[0] if ax else None); x += bw + g1
-for k in ('pad', 'bdoor', 'dial', 'portb'):   # small parts sit a little lower so their drops are not all hairline-short
-    P[k]['y'] = YE + 40
+BASE = BUS1 - 30                     # every bottom-row part sits on one baseline: identical short drops to the bus
+for k in [r[0] for r in ROW]: P[k]['y'] = BASE - P[k]['bh']
 # --- right column: the lens, top to bottom, on its own vertical bus ---
 CXR, BXR = 1350, 1494
 y = 166
@@ -127,7 +130,6 @@ for k in SPINE:
     add(trace([(SX, ys[k])] + R_[k], f=VF.get(k, .5)))
     add(pad(SX, ys[k]))
     add(text(SX - 20, ys[k] + 4.6, f'{P[k]["num"]:02d}', 12.5, ACC, 'end', weight=500, ls=1.6))
-add(text(SX - 30, ys['rear'] - 40, 'BUS A', 8.5, SOFT, 'start', ls=1.8))
 
 # ---------------- bottom bus ----------------
 xs_ = [CX(k, P[k]['bx']) for k in BUSROW]
@@ -141,9 +143,9 @@ for k, ax in zip(BUSROW, xs_):
     tw_ = (len(n) + 1 + len(lbl)) * 10.0 - 2
     labs.append([ax - tw_ / 2, tw_, n, lbl])
 GAPL = 22
-labs[0][0] = max(labs[0][0], 92)
+labs[0][0] = max(labs[0][0], XS - 10)
 for i in range(1, len(labs)): labs[i][0] = max(labs[i][0], labs[i - 1][0] + labs[i - 1][1] + GAPL)
-labs[-1][0] = min(labs[-1][0], XM - labs[-1][1])
+labs[-1][0] = min(labs[-1][0], XR - labs[-1][1])
 for i in range(len(labs) - 2, -1, -1): labs[i][0] = min(labs[i][0], labs[i + 1][0] - labs[i][1] - GAPL)
 for lx, tw_, n, lbl in labs:
     add(text(lx, BUS1 + 30, n, 12, ACC, weight=500, ls=1.8) + text(lx + 27, BUS1 + 30, lbl, 12, INK, ls=1.8))
@@ -159,14 +161,14 @@ for k in LK:
     by = B(k) + (32 if k == 'plate' else 24)
     add(text(CXR - tw_ / 2, by, n, 12, ACC, weight=500, ls=1.8) + text(CXR - tw_ / 2 + 27, by, lbl, 12, INK, ls=1.8))
 
-# ---------------- key (names for the spine) ----------------
-ky = LENS_END - 4
-add(line([(1236, ky), (XR, ky)], sw=1))
-add(text(1236, ky + 24, 'KEY · BUS A', 9, SOFT, ls=2.2))
+# ---------------- key (names for the spine), bottom-left ----------------
+ky = B('shutter') + 26
+add(text(92, ky + 8, 'KEY · 01–14', 9, SOFT, ls=2.2))
+add(line([(92, ky + 18), (92 + KEYW, ky + 18)], sw=1))
 for i, k in enumerate(SPINE):
-    yy = ky + 44 + i * 17.5
-    add(text(1236, yy, f'{P[k]["num"]:02d}', 11.5, ACC, weight=500, ls=1.6) + text(1266, yy, P[k]['label'], 11.5, INK, ls=1.6))
-print('key bottom', ky + 44 + 13 * 17.5)
+    yy = ky + 40 + i * 16.2
+    add(text(92, yy, f'{P[k]["num"]:02d}', 11, ACC, weight=500, ls=1.4) + text(119, yy, P[k]['label'], 11, INK, ls=1.4))
+print('key bottom', ky + 40 + 13 * 16.2, 'shutter bottom', B('shutter'))
 
 # ---------------- footer: number, record strip, scale ----------------
 FY = 1830
@@ -190,7 +192,7 @@ for i in range(len(ks)):
         if a['x'] < b['x'] + b['bw'] + 12 and b['x'] < a['x'] + a['bw'] + 12 and a['y'] < b['y'] + b['bh'] + 12 and b['y'] < a['y'] + a['bh'] + 12:
             print('TIGHT', ks[i], ks[j])
 for k in ks:
-    if L(k) < 90 or R(k) > XR or B(k) > BUS1 - 10: print('EDGE', k, round(L(k)), round(R(k)), round(B(k)))
+    if L(k) < 90 or R(k) > XR or B(k) > BUS1 - 10 or (k in BUSROW and L(k) < XS - 1): print('EDGE', k, round(L(k)), round(R(k)), round(B(k)))
 print('rowE gap', round(g1, 1), 'rowD gap', round(gap, 1), 'lens end', round(LENS_END))
 
 svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">' + ''.join(out) + '</svg>'

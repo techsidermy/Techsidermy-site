@@ -51,8 +51,8 @@ window.SPECIMENS = [
       'The lens’s chrome bayonet; the red dot lines it up with the body.', 'Spring plate behind the bayonet that keeps the lens snug on the body.',
       'Rear lens group and the 11 gold contacts that talk to the body.', 'Circuit board inside the lens that runs focus and aperture.'],
     images: [
-      { src: 'assets/img/0002-blueprint.webp?v=3', alt: 'Specimen 0002 blueprint: every component outlined at 1:1' },
-      { src: 'assets/img/0002-plate.webp?v=5', alt: 'Specimen 0002 plate with all twenty-six PEN E-PL1 components mounted at 1:1' },
+      { src: 'assets/img/0002-blueprint.webp?v=4', alt: 'Specimen 0002 blueprint: every component outlined at 1:1' },
+      { src: 'assets/img/0002-plate.webp?v=6', alt: 'Specimen 0002 plate with all twenty-six PEN E-PL1 components mounted at 1:1' },
       { src: 'assets/img/0002-device.webp', alt: 'The PEN E-PL1 body as received' },
       { src: 'assets/img/0002-lens.webp', alt: 'The M.Zuiko 14–42mm lens as received' }
     ]
