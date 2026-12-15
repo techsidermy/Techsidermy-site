@@ -1,4 +1,5 @@
-/* Email sign-ups: "releases" (tell me when a piece is for sale) and "files" (tell me when the next Last Seen File is out).
+/* Email sign-ups: "releases" (tell me when a piece is for sale), "files" (the next Last Seen File) and "notes" (Bench Access:
+   early windows, member price, votes; each member gets a number from the bench_member_seq trigger, migration 20261216).
    POST { email, list, ref } → saved in Supabase `subscribers` (migration 20261214), a short confirmation email,
    and a ping in the lab inbox. Announcements themselves go out from deploy-succeeded.js. */
 const M = require('../lib/mail.js');
@@ -11,9 +12,9 @@ const COPY = {
   files: { subject: 'You’ll get the next File', eyebrow: 'Last Seen', title: 'You’ll get the next File',
     body: 'Each Last Seen File traces one device from launch to last sighting. When the next one is published, it lands in your inbox. One email per File, nothing else.',
     cta: { label: 'Read the Files', href: `${M.SITE}/last-seen` } },
-  notes: { subject: 'Lab notes: you’re in', eyebrow: 'Lab notes', title: 'You’re in',
-    body: 'Lab notes arrive once a month: what’s on the bench, what’s coming next, and a vote on what we take apart. Short, and never more than once a month.',
-    cta: { label: 'Visit the lab', href: `${M.SITE}/` } }
+  notes: { subject: 'You have Bench Access', eyebrow: 'Bench Access', title: 'You’re on the bench',
+    body: 'New pieces 48 hours early at the member price, a vote on what we take apart next, and one note a month from the bench.',
+    cta: { label: 'Suggest a specimen', href: `${M.SITE}/bench-access#suggest` } }
 };
 
 exports.handler = async (event) => {
@@ -42,15 +43,18 @@ exports.handler = async (event) => {
   const out = { ok: true, fresh };
   if (fresh) {
     const c = COPY[list], unsub = M.unsubUrl(email, list), address = await M.mailAddress();
+    let memberNo = null;
+    if (list === 'notes') { const [r] = await M.svc(`subscribers?email=eq.${encodeURIComponent(email)}&list=eq.notes&select=member_no`).catch(() => []); memberNo = r && r.member_no; out.member = memberNo; }
     // a first-ever sign-up gets welcome email 01 (with the wallpaper); 02 and 03 follow from email-cron.js
-    if (firstEver && await CP.claim(email, 'welcome1').catch(() => true)) out.mail = await M.send(CP.welcome1(email, list, address)).catch((e) => ({ error: String(e.message || e) }));
+    if (firstEver && await CP.claim(email, 'welcome1').catch(() => true)) out.mail = await M.send(CP.welcome1(email, list, address, memberNo)).catch((e) => ({ error: String(e.message || e) }));
+    else if (list === 'notes') out.mail = await M.send(CP.benchJoined(email, memberNo, address)).catch((e) => ({ error: String(e.message || e) }));
     else out.mail = await M.send({ to: email, subject: c.subject,
       headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
       html: M.layout({ preheader: c.body.slice(0, 90), eyebrow: c.eyebrow, title: c.title, body: M.p(c.body), cta: { label: c.cta.label, href: M.track(c.cta.href, email, 'confirm-' + list) }, unsub, address }),
       text: M.plain(c.title + '.', c.body, c.cta.href, 'Unsubscribe: ' + unsub) }).catch((e) => ({ error: String(e.message || e) }));
     await M.svc('lab_inbox?on_conflict=ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify({ kind: 'form', sender: email, subject: list === 'files' ? 'New reader for the next File' : list === 'notes' ? 'New Lab notes reader' : 'New release sign-up',
-        preview: ref ? `From ${ref}` : null, ref: `sub:${list}:${email}` }) }).catch(() => {});
+      body: JSON.stringify({ kind: 'form', sender: email, subject: list === 'files' ? 'New reader for the next File' : list === 'notes' ? 'New Bench Access member' : 'New release sign-up',
+        preview: [memberNo ? `Nº ${String(memberNo).padStart(4, '0')}` : '', ref ? `From ${ref}` : ''].filter(Boolean).join(' · ') || null, ref: `sub:${list}:${email}` }) }).catch(() => {});
   }
   return M.json(200, out);
 };

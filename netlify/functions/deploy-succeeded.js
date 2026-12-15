@@ -10,6 +10,7 @@
 const KEY = '8b9bb12c6384f030a171db63cc68bd9a';
 const SITE = 'https://techsidermy.store';
 const M = require('../lib/mail.js');
+const CP = require('../lib/campaigns.js');
 let LIVE = { pieces: [], files: [] };
 try { LIVE = require('../lib/announce.json'); } catch (e) { /* first build */ }
 
@@ -24,44 +25,10 @@ async function indexNow() {
   return { status: r.status, urls: urlList.length };
 }
 
-function pieceMail(x, email, address) {
-  const unsub = M.unsubUrl(email, 'releases'), c = 'drop-' + x.num;
-  const price = M.money(x.price);
-  const body = M.p(M.esc(x.summary || `${x.name} is now available in the Archive.`))
-    + M.facts([['Specimen', `Nº ${x.num}`], ['Device', x.device], ['Frame', x.size], ['Price', price + ' + shipping'],
-      ...(x.preorder && x.priceAfter ? [['After pre-order', M.money(x.priceAfter)]] : [])])
-    + M.p(x.preorder ? 'Pre-orders are one of one too: the first order takes it, and it ships the day it’s finished.' : 'It’s one of one. The first order takes it.')
-    + M.p('<span style="color:#7E8790">You’re seeing this first: the list hears about every piece before it’s posted anywhere else.</span>');
-  return { to: email, subject: `${x.preorder ? 'Pre-order open' : 'Now available'}: Nº ${x.num} · ${x.name}`,
-    headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-    html: M.layout({ preheader: `Nº ${x.num} · ${x.name} · ${M.money(x.price)}`, eyebrow: x.preorder ? `Pre-order · Nº ${x.num}` : `Now available · Nº ${x.num}`,
-      title: x.name, image: x.image, body, cta: { label: x.preorder ? 'Pre-order it' : 'See the piece', href: M.track(x.url, email, c) }, unsub, address }),
-    text: M.plain(`Nº ${x.num} · ${x.name} is ${x.preorder ? 'open for pre-order' : 'now available'}.`, `${price} + shipping`, x.url, 'Unsubscribe: ' + unsub) };
-}
-function fileMail(x, email, address) {
-  const unsub = M.unsubUrl(email, 'files'), c = 'file-' + x.file;
-  return { to: email, subject: `Last Seen · File ${String(x.file).padStart(2, '0')}: ${x.title}`,
-    headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-    html: M.layout({ preheader: x.dek, eyebrow: `Last Seen · File ${String(x.file).padStart(2, '0')}${x.read ? ' · ' + x.read + ' read' : ''}`, title: x.title, image: x.image,
-      body: M.p(M.esc(x.dek)) + (x.device ? M.facts([['Device', x.device]]) : ''), cta: { label: 'Read the File', href: M.track(x.url, email, c) }, unsub, address,
-      note: `Have one of these in a drawer? <a href="${M.track(M.SITE + '/submit', email, c)}" style="color:#0F1215">We’ll frame it for you</a>.` }),
-    text: M.plain(`Last Seen · File ${x.file}: ${x.title}`, x.dek, x.url, 'Unsubscribe: ' + unsub) };
-}
-
-async function sendBatch(msgs) {
-  const key = process.env.RESEND_API_KEY; if (!key) return { skipped: 'RESEND_API_KEY not set' };
-  let sent = 0;
-  for (let i = 0; i < msgs.length; i += 100) {
-    const chunk = msgs.slice(i, i + 100).map((m) => ({ from: 'Techsidermy Lab <lab@techsidermy.store>', reply_to: 'techsidermy@gmail.com', to: [m.to], subject: m.subject, html: m.html, text: m.text, headers: m.headers }));
-    const r = await fetch('https://api.resend.com/emails/batch', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(chunk) });
-    if (!r.ok) throw new Error('Resend batch ' + r.status + ' ' + (await r.text()).slice(0, 200));
-    sent += chunk.length;
-  }
-  return { sent };
-}
-
 async function announce() {
-  const items = [...(LIVE.pieces || []).map((x) => ({ x, list: 'releases', make: pieceMail })), ...(LIVE.files || []).map((x) => ({ x, list: 'files', make: fileMail }))];
+  // timed pieces (an early window / public release time) and Salvage Yard pieces go out from email-cron.js on schedule
+  const items = [...(LIVE.pieces || []).filter((x) => !x.benchOnly && !x.release && !x.early).map((x) => ({ x, list: 'releases', make: CP.dropMail })),
+    ...(LIVE.files || []).map((x) => ({ x, list: 'files', make: CP.fileMail }))];
   if (!items.length) return [];
   const done = new Set((await M.svc('announcements?select=key')).map((r) => r.key));
   const out = [];
@@ -71,7 +38,7 @@ async function announce() {
     if (!claimed || !claimed.length) continue;
     const subs = await M.svc(`subscribers?list=eq.${list}&unsubscribed_at=is.null&select=email`);
     const address = await M.mailAddress();
-    const res = subs.length ? await sendBatch(subs.map((s) => make(x, s.email, address))).catch((e) => ({ error: String(e.message || e) })) : { sent: 0 };
+    const res = subs.length ? await CP.sendBatch(subs.map((s) => make(x, s.email, address))).catch((e) => ({ error: String(e.message || e) })) : { sent: 0 };
     await M.svc(`announcements?key=eq.${encodeURIComponent(x.key)}`, { method: 'PATCH', body: JSON.stringify({ recipients: res.sent || 0 }) }).catch(() => {});
     await M.svc('lab_inbox?on_conflict=ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
       body: JSON.stringify({ kind: 'form', sender: 'lab@techsidermy.store', subject: `Announced: ${list === 'files' ? 'File ' + x.file : 'Nº ' + x.num}`,

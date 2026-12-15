@@ -7,14 +7,15 @@ const hdr = (unsub) => ({ 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Po
 const a = (href, label) => `<a href="${M.esc(href)}" style="color:#0F1215;text-decoration:underline;text-underline-offset:3px">${label}</a>`;
 
 /* 01 · day 0: who we are + the wallpaper (replaces the plain confirmation for a first sign-up) */
-function welcome1(email, list, address) {
-  const unsub = M.unsubUrl(email, list), c = 'welcome-1';
-  const what = { releases: 'You’ll hear about every new piece before it’s posted anywhere else.', files: 'Each new Last Seen File lands here the day it’s published.', notes: 'Lab notes arrive once a month: what’s on the bench and what’s next.' }[list];
-  const extra = list !== 'notes' ? M.p(`Want the monthly Lab notes too (what’s on the bench, what’s next, a vote on what we take apart)? ${a(M.track(M.joinUrl(email, 'notes'), email, c), 'Add me to Lab notes')}.`) : '';
+function welcome1(email, list, address, memberNo) {
+  const unsub = M.unsubUrl(email, list), c = 'welcome-1', no = memberNo ? String(memberNo).padStart(4, '0') : '';
+  const what = { releases: 'You’ll hear about every new piece before it’s posted anywhere else.', files: 'Each new Last Seen File lands here the day it’s published.', notes: 'You have Bench Access: new pieces 48 hours early at the member price, a vote on what we take apart next, and a monthly note from the bench.' }[list];
+  const extra = list !== 'notes' ? M.p(`One more thing: <b style="color:#0F1215">Bench Access</b> is free. Members see new pieces 48 hours before anyone else at the member price, vote on what we take apart next and suggest specimens. ${a(M.track(M.joinUrl(email, 'notes'), email, c), 'Get Bench Access')}.`) : '';
   return { to: email, subject: 'Welcome to the lab', headers: hdr(unsub),
-    html: M.layout({ preheader: 'A blueprint for your lock screen, and what happens next.', eyebrow: 'Welcome · 01 of 03', title: 'Welcome to the lab',
+    html: M.layout({ preheader: 'A blueprint for your lock screen, and what happens next.', eyebrow: no ? `Welcome · Bench Access Nº ${no}` : 'Welcome · 01 of 03', title: 'Welcome to the lab',
       body: M.p('Techsidermy takes apart the devices that defined a generation (phones, Game Boys, cameras, iPods) and preserves every part as a framed, numbered specimen at 1:1.')
         + M.p(what)
+        + (list === 'notes' ? M.facts([...(no ? [['Member', `Bench Access Nº ${no}`]] : []), ['Early window', '48 hours before the public'], ['Member price', 'The pre-order price, during the window'], ['Vote + suggest', 'What we take apart next']]) : '')
         + M.p(`A thank-you to start: the Nº 0002 blueprint, sized for your phone. ${a(M.track(W, email, c), 'Download the wallpaper')}.`)
         + extra,
       image: `${M.SITE}/assets/img/email/0002-blueprint.jpg`, cta: { label: 'See the specimens', href: M.track(`${M.SITE}/archive`, email, c) }, unsub, address }),
@@ -101,4 +102,54 @@ async function claim(email, kind, ref = '') {
   const rows = await M.svc('email_log?on_conflict=email,kind,ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body: JSON.stringify({ email: String(email).toLowerCase(), kind, ref }) });
   return !!(rows && rows.length);
 }
-module.exports = { welcome1, welcome2, welcome3, deliv1, deliv2, recover, reengage, sendBatch, claim, LISTNAME };
+const when = (ms) => new Date(ms).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }) + ' AZ';
+
+/* Bench Access: confirmation for a member who joins after another list (first-timers get welcome 01) */
+function benchJoined(email, memberNo, address) {
+  const unsub = M.unsubUrl(email, 'notes'), c = 'bench-joined', no = String(memberNo || '').padStart(4, '0');
+  return { to: email, subject: memberNo ? `Bench Access · Nº ${no}` : 'You have Bench Access', headers: hdr(unsub),
+    html: M.layout({ preheader: 'Early windows, member pricing, and a vote on what we take apart.', eyebrow: memberNo ? `Bench Access · Nº ${no}` : 'Bench Access', title: 'You’re on the bench',
+      body: M.p('Here’s what membership gets you:')
+        + M.facts([['Early window', 'New pieces 48 hours before the public'], ['Member price', 'The pre-order price during the window'], ['Vote', 'Pick what we take apart next'], ['Suggest', 'Send us the device you want to see framed'], ['Salvage Yard', 'Member-only B-stock pieces']])
+        + M.p('Keep an eye out for the Bench Access email. Its links unlock early checkout on any device you open them on.'),
+      cta: { label: 'Suggest a specimen', href: M.track(`${M.SITE}/bench-access#suggest`, email, c) }, unsub, address }),
+    text: M.plain('You’re on the bench' + (memberNo ? ` · Bench Access Nº ${no}` : '') + '.', 'Early windows, member price, votes, suggestions, Salvage Yard.', address, 'Unsubscribe: ' + unsub) };
+}
+/* Bench Access: the 48-hour early window (or a member-only Salvage Yard piece) */
+function benchDrop(x, sub, address) {
+  const email = sub.email, unsub = M.unsubUrl(email, 'notes'), c = 'bench-' + x.num;
+  const url = M.withKey(x.url, sub.member_no), salvage = !!x.benchOnly;
+  const rows = [['Specimen', `Nº ${x.num}`], ['Device', x.device], ['Frame', x.size], ['Member price', M.money(x.benchPrice || x.price) + ' + shipping']];
+  if (!salvage && x.benchPrice && x.benchPrice < x.price) rows.push(['Public price', M.money(x.price)]);
+  if (!salvage && x.release) rows.push(['Public on', when(x.release)]);
+  return { to: email, subject: salvage ? `Salvage Yard · Nº ${x.num} ${x.name}` : `Bench Access · Nº ${x.num} ${x.name}, 48 hours early`, headers: hdr(unsub),
+    html: M.layout({ preheader: salvage ? 'A member-only piece. Not listed anywhere else.' : `Yours to claim before anyone else, at ${M.money(x.benchPrice || x.price)}.`,
+      eyebrow: `${salvage ? 'Salvage Yard' : 'Bench Access · early window'}${sub.member_no ? ' · Nº ' + String(sub.member_no).padStart(4, '0') : ''}`, title: x.name, image: x.image,
+      body: M.p(M.esc(x.summary || '')) + M.facts(rows)
+        + M.p(salvage ? 'Salvage Yard pieces have a cosmetic flaw that keeps them out of the Archive. They’re only offered to Bench Access, and only once.' : 'It’s one of one. Until the public window opens, only Bench Access can check out, and the first member to do it takes it.'),
+      cta: { label: 'Claim it early', href: M.track(url, email, c) }, unsub, address }),
+    text: M.plain(`Bench Access: Nº ${x.num} ${x.name}, ${M.money(x.benchPrice || x.price)} + shipping.`, url, address, 'Unsubscribe: ' + unsub) };
+}
+/* release list: a piece is for sale (or open for pre-order) */
+function dropMail(x, email, address) {
+  const unsub = M.unsubUrl(email, 'releases'), c = 'drop-' + x.num;
+  const body = M.p(M.esc(x.summary || `${x.name} is now available in the Archive.`))
+    + M.facts([['Specimen', `Nº ${x.num}`], ['Device', x.device], ['Frame', x.size], ['Price', M.money(x.price) + ' + shipping'],
+      ...(x.preorder && x.priceAfter ? [['After pre-order', M.money(x.priceAfter)]] : [])])
+    + M.p(x.preorder ? 'Pre-orders are one of one too: the first order takes it, and it ships the day it’s finished.' : 'It’s one of one. The first order takes it.')
+    + M.p(`<span style="color:#7E8790">Want the next one 48 hours early, at the member price? ${a(M.track(M.joinUrl(email, 'notes'), email, c), 'Get Bench Access')}, free.</span>`);
+  return { to: email, subject: `${x.preorder ? 'Pre-order open' : 'Now available'}: Nº ${x.num} · ${x.name}`, headers: hdr(unsub),
+    html: M.layout({ preheader: `Nº ${x.num} · ${x.name} · ${M.money(x.price)}`, eyebrow: x.preorder ? `Pre-order · Nº ${x.num}` : `Now available · Nº ${x.num}`,
+      title: x.name, image: x.image, body, cta: { label: x.preorder ? 'Pre-order it' : 'See the piece', href: M.track(x.url, email, c) }, unsub, address }),
+    text: M.plain(`Nº ${x.num} · ${x.name} is ${x.preorder ? 'open for pre-order' : 'now available'}.`, `${M.money(x.price)} + shipping`, x.url, address, 'Unsubscribe: ' + unsub) };
+}
+/* Files list: a new Last Seen File */
+function fileMail(x, email, address) {
+  const unsub = M.unsubUrl(email, 'files'), c = 'file-' + x.file, n = String(x.file).padStart(2, '0');
+  return { to: email, subject: `Last Seen · File ${n}: ${x.title}`, headers: hdr(unsub),
+    html: M.layout({ preheader: x.dek, eyebrow: `Last Seen · File ${n}${x.read ? ' · ' + x.read + ' read' : ''}`, title: x.title, image: x.image,
+      body: M.p(M.esc(x.dek)) + (x.device ? M.facts([['Device', x.device]]) : ''), cta: { label: 'Read the File', href: M.track(x.url, email, c) }, unsub, address,
+      note: `Have one of these in a drawer? ${a(M.track(M.SITE + '/submit', email, c), 'We’ll frame it for you')}.` }),
+    text: M.plain(`Last Seen · File ${x.file}: ${x.title}`, x.dek, x.url, address, 'Unsubscribe: ' + unsub) };
+}
+module.exports = { benchJoined, benchDrop, dropMail, fileMail, when, welcome1, welcome2, welcome3, deliv1, deliv2, recover, reengage, sendBatch, claim, LISTNAME };

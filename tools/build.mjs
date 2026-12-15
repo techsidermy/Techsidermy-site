@@ -37,11 +37,17 @@ function shipFor(s) {
   const t = tiers.find((t) => String(t.frame).replace(/\s+/g, '') === dim);
   return t ? Number(t.ship) : Math.max(0, ...tiers.map((t) => Number(t.ship) || 0));
 }
+// Bench Access timing: `release` (public, Arizona time) opens to everyone; members get it 48 h earlier (or at `early`).
+// `benchOnly` = Salvage Yard (members only, never public). Member price = benchPrice, else the size's pre-order price.
+const azMs = (t) => (t ? Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(t) ? t : `${t}${String(t).length <= 10 ? 'T09:00' : ''}:00-07:00`) || null : null);
+const tierOf = (s) => { const T = (ctx.window.COMMISSION || {}).tiers || {}; return Object.values(T).find((t) => String(s.size || '').startsWith(t.frame)) || null; };
+const benchPriceOf = (s) => { if (s.benchPrice) return Number(s.benchPrice); const t = tierOf(s); return t && t.pre && t.pre < Number(s.price) ? t.pre : Number(s.price); };
+const benchOf = (s) => ({ release: azMs(s.release), early: azMs(s.early), benchOnly: !!s.benchOnly, benchPrice: (s.release || s.early || s.benchOnly) ? benchPriceOf(s) : null });
 // the shop catalogue for the server: what's for sale, at what price (netlify/functions/shop.js + stripe-webhook.js).
 // Stripe only ever charges these numbers, never what a browser sends.
 write('netlify/lib/shop.json', JSON.stringify(all.filter((s) => !s.hidden && /^\d+$/.test(s.num) && s.price).map((s) => ({
   num: s.num, name: s.name, device: s.device, status: s.status, preorder: !!s.preorder, price: Number(s.price), ship: shipFor(s), size: s.size || '',
-  image: s.images && s.images[0] ? s.images[0].src : null, checkout: s.checkout || '' })), null, 2) + '\n');
+  image: s.images && s.images[0] ? s.images[0].src : null, checkout: s.checkout || '', ...benchOf(s) })), null, 2) + '\n');
 // what's live right now, for the release and Files emails (netlify/functions/deploy-succeeded.js announces anything new)
 {
   const SITE = 'https://techsidermy.store', abs = (u) => (u ? SITE + '/' + String(u).replace(/^\//, '') : null);
@@ -52,7 +58,7 @@ write('netlify/lib/shop.json', JSON.stringify(all.filter((s) => !s.hidden && /^\
     pieces: all.filter((s) => !s.hidden && /^\d+$/.test(s.num) && s.status === 'available' && s.price).map((s) => ({
       key: 'piece:' + s.num, num: s.num, name: s.name, device: s.device || '', size: s.size || '', price: Number(s.price),
       priceAfter: s.priceAfter ? Number(s.priceAfter) : null, preorder: !!s.preorder, summary: s.summary || '',
-      url: `${SITE}/specimen-${s.num}`, image: emailImg((s.images && s.images[0] && s.images[0].src || '').split('?')[0]) })),
+      url: `${SITE}/specimen-${s.num}`, image: emailImg((s.images && s.images[0] && s.images[0].src || '').split('?')[0]), ...benchOf(s) })),
     files: (ctx.window.POSTS || []).filter((p) => p.date && p.date <= todayA).map((p) => ({
       key: 'file:' + p.file, file: p.file, title: p.title, device: p.device || '', dek: p.dek || '', read: p.read || '',
       url: `${SITE}/${String(p.url).replace(/\.html$/, '')}`, image: abs(p.image) }))
@@ -259,7 +265,7 @@ for (const s of specimens) {
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${url}">
+<link rel="canonical" href="${url}">${s.benchOnly ? '\n<meta name="robots" content="noindex">' : ''}
 <meta name="theme-color" content="#F7F7F5">
 <meta property="og:site_name" content="Techsidermy Lab">
 <meta property="og:type" content="${forSale(s) ? 'product' : 'article'}">
@@ -272,7 +278,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=58">
+<link rel="stylesheet" href="css/site.css?v=59">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -313,8 +319,8 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=44"></script>
-<script src="js/site.js?v=44"></script>
+<script src="js/data.js?v=45"></script>
+<script src="js/site.js?v=45"></script>
 </body>
 </html>
 `;
@@ -327,9 +333,10 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   const START = '<!-- shop:start -->', END = '<!-- shop:end -->';
   const price = (n) => '$' + Number(n).toLocaleString('en-US');
   const lowComm = Math.min(...Object.values(COMM.tiers || { x: { price: 175 } }).map((t) => t.price));
-  const sale = specimens.filter(forSale).sort((a, b) => (a.status === 'available' ? 0 : 1) - (b.status === 'available' ? 0 : 1));
+  const pub = specimens.filter((s) => !s.benchOnly);   // Salvage Yard pieces: their own page for members, nowhere public
+  const sale = pub.filter(forSale).sort((a, b) => (a.status === 'available' ? 0 : 1) - (b.status === 'available' ? 0 : 1));
   const rank = { dissection: 0, transit: 1, forthcoming: 3 };
-  const rest = specimens.filter((s) => !forSale(s)).sort((a, b) => (a.kind === 'commission') - (b.kind === 'commission') || (rank[a.status] ?? 2) - (rank[b.status] ?? 2) || parseInt(a.num, 10) - parseInt(b.num, 10));
+  const rest = pub.filter((s) => !forSale(s)).sort((a, b) => (a.kind === 'commission') - (b.kind === 'commission') || (rank[a.status] ?? 2) - (rank[b.status] ?? 2) || parseInt(a.num, 10) - parseInt(b.num, 10));
   const media = (s) => s.images[0]
     ? `<img src="${esc(s.images[0].src)}" alt="${esc(s.images[0].alt)}"${dims(s.images[0].src)} loading="lazy" decoding="async" class="${s.images[0].full ? 'full' : ''}">`
     : '<div class="schematic"><span class="label">Awaiting specimen</span></div>';
@@ -389,7 +396,7 @@ updateLd('archive.html', (g) => {
   const page = g.find((n) => n['@type'] === 'CollectionPage');
   if (!page) return;
   page.description = 'Shop one-of-one framed teardown art: obsolete devices dissected by hand, mounted at 1:1 in white shadowboxes and numbered.';
-  const ordered = [...specimens.filter(forSale), ...specimens.filter((s) => !forSale(s))];
+  const ordered = [...specimens.filter((s) => !s.benchOnly && forSale(s)), ...specimens.filter((s) => !s.benchOnly && !forSale(s))];
   page.mainEntity = { '@type': 'ItemList', numberOfItems: ordered.length, itemListElement: ordered.map((s, i) => ({
     '@type': 'ListItem', position: i + 1, url: `${BASE}/specimen-${s.num}`, name: `${s.name} · Specimen Nº ${s.num}` })) };
 });
@@ -437,7 +444,7 @@ updateLd('submit.html', (g) => {
 - [Commission your own device](${BASE}/submit): send in your phone, Game Boy, iPod or camera; from $${low} plus flat-rate insured return shipping, paid at submission
 
 ## Specimens
-${specimens.map((s) => `- [Nº ${s.num} · ${s.name}](${BASE}/specimen-${s.num}): ${s.device}${s.issued ? ', ' + s.issued : ''}; ${statusLine(s)}`).join('\n')}
+${specimens.filter((s) => !s.benchOnly).map((s) => `- [Nº ${s.num} · ${s.name}](${BASE}/specimen-${s.num}): ${s.device}${s.issued ? ', ' + s.issued : ''}; ${statusLine(s)}`).join('\n')}
 
 ## Policies
 - Shop pieces can be returned within ${RET.shopDays} days of delivery, buyer pays return shipping ([details](${BASE}/archive#returns)). Commissions are custom-made from the client's own device and are final ([details](${BASE}/submit#returns)).
@@ -460,10 +467,11 @@ const urls = [
   ['/archive', '0.9', lastmod('archive.html', 'js/data.js'), []],
   ['/submit', '0.9', lastmod('submit.html'), ['assets/img/0001-wall.jpg']],
   ['/practice', '0.6', lastmod('practice.html'), []],
+  ['/bench-access', '0.6', lastmod('bench-access.html'), []],
   ['/last-seen', '0.8', lastmod('last-seen.html'), []],
   ['/last-seen-virtual-boy', '0.7', lastmod('last-seen-virtual-boy.html'), ['assets/last-seen/01/cover-og.jpg']],
   ['/last-seen-sony-mavica', '0.7', lastmod('last-seen-sony-mavica.html'), ['assets/last-seen/02/cover-og.jpg', 'assets/last-seen/02/mavica-fd5.jpg']],
-  ...specimens.map((s) => [`/specimen-${s.num}`, forSale(s) ? '0.8' : '0.6', lastmod('js/data.js', ...s.images.map((im) => im.src)), s.images.map((im) => im.src)])];
+  ...specimens.filter((s) => !s.benchOnly).map((s) => [`/specimen-${s.num}`, forSale(s) ? '0.8' : '0.6', lastmod('js/data.js', ...s.images.map((im) => im.src)), s.images.map((im) => im.src)])];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${urls.map(([u, p, d, imgs]) => `  <url><loc>${BASE}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority>${imgs.filter((im) => fs.existsSync(path.join(root, im))).map((im) => `<image:image><image:loc>${BASE}/${im}</image:loc></image:image>`).join('')}</url>`).join('\n')}

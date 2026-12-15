@@ -1323,7 +1323,7 @@
     else if (route().sec === 'today' && days === 7) render();
     else if (route().sec === 'money' && route().sub === 'channels') render();
   }
-  /* ---------- EMAIL: lists, automations, mailing address, and a composer for Lab notes / owners / one-offs ---------- */
+  /* ---------- EMAIL: lists, automations, mailing address, and a composer for Bench Access / owners / one-offs ---------- */
   const EM = { data: null, loading: false, error: '', preview: '', busy: '' };
   const EM_DRAFT_KEY = 'tsd-email-draft';
   const emDraft = () => { try { return JSON.parse(localStorage.getItem(EM_DRAFT_KEY) || '{}'); } catch (e) { return {}; } };
@@ -1331,7 +1331,7 @@
     if (DEMO) {
       if (body.action === 'stats') return { lists: { releases: 14, files: 31, notes: 9, owners: 3, everyone: 42 }, new30: 18, unsub30: 1, active6m: 27,
         recent: [{ email: 'reader@example.com', list: 'files', ref: 'file-02', at: new Date().toISOString() }, { email: 'collector@example.com', list: 'releases', ref: '0002', at: new Date(Date.now() - 864e5).toISOString() }],
-        automations: { welcome1: 40, welcome2: 33, welcome3: 25, recover: 2, deliv1: 1 }, campaigns: [], announcements: [{ key: 'file:2', sent_at: new Date().toISOString(), recipients: 31 }], address: '' };
+        automations: { welcome1: 40, welcome2: 33, welcome3: 25, recover: 2, deliv1: 1 }, campaigns: [{ id: 'x', audience: 'notes', subject: 'Bench Access · November', sent_at: new Date().toISOString(), recipients: 9, poll: { question: 'What goes on the bench next?', options: ['Motorola RAZR V3', 'iPod classic', 'Nintendo DS Lite'] }, tally: [4, 2, 1] }], announcements: [{ key: 'file:2', sent_at: new Date().toISOString(), recipients: 31 }], address: '' };
       if (body.action === 'preview') return { html: '<p style="font:14px sans-serif;padding:20px">Preview renders on the live site.</p>', count: 9 };
       return { ok: true, demo: true };
     }
@@ -1346,6 +1346,12 @@
     try { EM.data = await emCall({ action: 'stats' }); } catch (e) { EM.error = e.message; }
     EM.loading = false; if (route().sec === 'email') render();
   }
+  /* poll results under a sent campaign: one bar per option, the leader marked */
+  function emTally(c) {
+    const t = c.tally || [], n = t.reduce((a, x) => a + x, 0), top = Math.max(...t, 0);
+    return `<li class="em-tally"><span class="label">${esc(c.poll.question)} · ${n} vote${n === 1 ? '' : 's'}</span>${c.poll.options.map((o, i) => { const p = n ? Math.round(((t[i] || 0) / n) * 100) : 0;
+      return `<div class="em-tr${n && t[i] === top ? ' lead' : ''}"><span>${esc(o)}</span><b><i style="width:${p}%"></i></b><span class="em-n">${t[i] || 0} · ${p}%</span></div>`; }).join('')}</li>`;
+  }
   function pageEmail() {
     const d = EM.data;
     const right = `<div class="an-head"><button class="lab-link" type="button" id="em-reload">Refresh</button></div>`;
@@ -1356,7 +1362,7 @@
       return;
     }
     const L = d.lists || {}, A = d.automations || {}, dr = emDraft();
-    const AUD = [['notes', 'Lab notes', L.notes], ['owners', 'Specimen owners', L.owners], ['releases', 'Release list', L.releases], ['files', 'Files readers', L.files], ['everyone', 'Everyone (all lists)', L.everyone]];
+    const AUD = [['notes', 'Bench Access', L.notes], ['owners', 'Specimen owners', L.owners], ['releases', 'Release list', L.releases], ['files', 'Files readers', L.files], ['everyone', 'Everyone (all lists)', L.everyone]];
     const when = (t) => t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
     const auto = [
       ['Welcome 01 · wallpaper', 'At sign-up', A.welcome1], ['Welcome 02 · how it’s made', '3 days later', A.welcome2], ['Welcome 03 · what’s in your drawer', '6 days after that', A.welcome3],
@@ -1366,22 +1372,26 @@
       ${head('Marketing', 'Email', right)}
       <dl class="books an-kpis">
         <div><dt class="label">On a list</dt><dd>${(L.everyone || 0).toLocaleString()}</dd><span class="an-d">${d.new30 || 0} new in 30 days</span></div>
-        <div><dt class="label">Lab notes</dt><dd>${L.notes || 0}</dd><span class="an-d">monthly</span></div>
+        <div><dt class="label">Bench Access</dt><dd>${L.notes || 0}</dd><span class="an-d">members</span></div>
         <div><dt class="label">Release list</dt><dd>${L.releases || 0}</dd><span class="an-d">${L.files || 0} Files readers</span></div>
         <div><dt class="label">Owners</dt><dd>${L.owners || 0}</dd><span class="an-d">${d.active6m || 0} clicked in 6 months</span></div>
       </dl>
-      ${d.address ? '' : `<p class="sub an-note em-warn">Add a mailing address below before sending Lab notes or owner emails. US law (CAN-SPAM) requires one in marketing emails; a PO box works. Automated emails start showing it as soon as it’s saved.</p>`}
+      ${d.address ? '' : `<p class="sub an-note em-warn">Add a mailing address below before sending Bench Access or owner emails. US law (CAN-SPAM) requires one in marketing emails; a PO box works. Automated emails start showing it as soon as it’s saved.</p>`}
       <div class="an-grid">
         <section class="an-card em-compose">
           <h2 class="label">Write an email</h2>
           <label class="em-f"><span>Audience</span><select id="em-aud">${AUD.map(([k, l, n]) => `<option value="${k}" ${dr.audience === k ? 'selected' : ''}>${l} · ${n || 0}</option>`).join('')}</select></label>
-          <label class="em-f"><span>Subject</span><input id="em-subject" maxlength="120" value="${esc(dr.subject || '')}" placeholder="Lab notes · December: a camera on the bench"></label>
+          <label class="em-f"><span>Subject</span><input id="em-subject" maxlength="120" value="${esc(dr.subject || '')}" placeholder="Bench Access · December: a camera on the bench"></label>
           <label class="em-f"><span>Preview text</span><input id="em-pre" maxlength="140" value="${esc(dr.preheader || '')}" placeholder="One line shown after the subject in the inbox"></label>
           <label class="em-f"><span>Headline</span><input id="em-title" maxlength="80" value="${esc(dr.title || '')}" placeholder="On the bench"></label>
           <label class="em-f"><span>Body</span><textarea id="em-body" rows="9" placeholder="Blank line = new paragraph. **bold** and [link text](https://techsidermy.store/archive) work.">${esc(dr.body || '')}</textarea></label>
           <label class="em-f"><span>Image (optional)</span><input id="em-image" value="${esc(dr.image || '')}" placeholder="assets/img/0002-plate.webp or a full URL"></label>
           <div class="em-two"><label class="em-f"><span>Button label</span><input id="em-cta-l" value="${esc(dr.cta_label || '')}" placeholder="See the piece"></label>
             <label class="em-f"><span>Button link</span><input id="em-cta-u" value="${esc(dr.cta_url || '')}" placeholder="archive or https://…"></label></div>
+          <details class="em-poll" ${dr.poll && dr.poll.question ? 'open' : ''}><summary class="label">Add a vote (optional)</summary>
+            <label class="em-f"><span>Question</span><input id="em-pq" maxlength="140" value="${esc((dr.poll || {}).question || '')}" placeholder="What goes on the bench next?"></label>
+            <div class="em-two">${[0, 1, 2, 3].map((i) => `<label class="em-f"><span>Option ${i + 1}${i > 1 ? ' · optional' : ''}</span><input class="em-po" maxlength="60" value="${esc(((dr.poll || {}).options || [])[i] || '')}" placeholder="${['Motorola RAZR V3', 'iPod classic', 'Nintendo DS Lite', 'PalmPilot'][i]}"></label>`).join('')}</div>
+            <p class="sub" style="margin:0">Each reader gets one-tap buttons; tapping again changes their vote. Results show under Sent campaigns.</p></details>
           <div class="em-acts"><button class="btn btn--ghost btn--sm" type="button" id="em-prev">Preview</button><button class="btn btn--ghost btn--sm" type="button" id="em-test">Send me a test</button>
             <button class="btn btn--sm" type="button" id="em-send">Send…</button></div>
           <div class="em-confirm" id="em-confirm" hidden></div>
@@ -1397,7 +1407,7 @@
         <section class="an-card">
           <h2 class="label">Automations · running hourly</h2>
           <ul class="em-list">${auto.map(([n, w, c]) => `<li><span><b>${n}</b><i>${w}</i></span><span class="em-n">${c || 0} sent</span></li>`).join('')}</ul>
-          <p class="sub" style="margin:0">Drops and new Files go out by themselves after each deploy (${(d.announcements || []).length ? 'last: ' + esc(d.announcements[0].key) + ' · ' + (d.announcements[0].recipients || 0) + ' people' : 'nothing new yet'}).</p>
+          <p class="sub" style="margin:0">Timed pieces (a <code>release</code> date in js/data.js) email Bench Access when the 48-hour window opens and the release list when it goes public. Other drops and new Files go out by themselves after each deploy (${(d.announcements || []).length ? 'last: ' + esc(d.announcements[0].key) + ' · ' + (d.announcements[0].recipients || 0) + ' people' : 'nothing new yet'}).</p>
         </section>
         <section class="an-card">
           <h2 class="label">Mailing address</h2>
@@ -1405,11 +1415,12 @@
           <h2 class="label" style="margin-top:6px">Latest sign-ups</h2>
           <ul class="em-list">${(d.recent || []).map((r) => `<li><span><b>${esc(r.email)}</b><i>${esc(r.list)}${r.ref ? ' · ' + esc(r.ref) : ''}</i></span><span class="em-n">${when(r.at)}</span></li>`).join('') || '<li><span><i>No sign-ups yet</i></span></li>'}</ul>
           <h2 class="label" style="margin-top:6px">Sent campaigns</h2>
-          <ul class="em-list">${(d.campaigns || []).map((c) => `<li><span><b>${esc(c.subject)}</b><i>${esc(c.audience)}</i></span><span class="em-n">${c.sent_at ? when(c.sent_at) + ' · ' + c.recipients : 'not sent'}</span></li>`).join('') || '<li><span><i>None yet</i></span></li>'}</ul>
+          <ul class="em-list">${(d.campaigns || []).map((c) => `<li><span><b>${esc(c.subject)}</b><i>${esc(c.audience === 'notes' ? 'Bench Access' : c.audience)}</i></span><span class="em-n">${c.sent_at ? when(c.sent_at) + ' · ' + c.recipients : 'not sent'}</span></li>${c.poll ? emTally(c) : ''}`).join('') || '<li><span><i>None yet</i></span></li>'}</ul>
         </section>
       </div>`;
     const val = () => ({ audience: $('#em-aud').value, subject: $('#em-subject').value.trim(), preheader: $('#em-pre').value.trim(), title: $('#em-title').value.trim(),
-      body: $('#em-body').value, image: $('#em-image').value.trim(), cta_label: $('#em-cta-l').value.trim(), cta_url: $('#em-cta-u').value.trim() });
+      body: $('#em-body').value, image: $('#em-image').value.trim(), cta_label: $('#em-cta-l').value.trim(), cta_url: $('#em-cta-u').value.trim(),
+      poll: { question: $('#em-pq').value.trim(), options: $$('.em-po').map((i) => i.value.trim()) } });
     const keep = () => { try { localStorage.setItem(EM_DRAFT_KEY, JSON.stringify(val())); } catch (e) { /* */ } };
     $$('.em-compose input, .em-compose textarea, .em-compose select').forEach((el) => el.addEventListener('input', keep));
     const msg = (t) => { $('#em-msg').textContent = t; };

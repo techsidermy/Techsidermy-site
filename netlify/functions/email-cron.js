@@ -3,6 +3,7 @@
    · after delivery: "How does it look?" ~10 days after a piece ships, a referral note ~24 days after
    · abandoned checkout: one note about an hour after a shop hold runs out unpaid (piece still unsold)
    · re-engagement: "Still want these?" after 6 months with no clicks; 30 days of silence after that → removed
+   · timed pieces: Bench Access early window (48 h before `release`), then the public drop; Salvage Yard pieces to members only
    Log in `email_log` (migration 20261215) makes every step idempotent. */
 const M = require('../lib/mail.js');
 const CP = require('../lib/campaigns.js');
@@ -61,6 +62,32 @@ async function abandoned(address, out) {
   }
 }
 
+/* timed pieces: Bench Access gets the early window (release − 48 h unless `early` is set), the release list gets the public drop.
+   Salvage Yard (benchOnly) pieces only ever go to Bench Access. Keys in `announcements`: bench:<num>, piece:<num>. */
+async function timed(address, out) {
+  let LIVE = { pieces: [] }; try { LIVE = require('../lib/announce.json'); } catch (e) { /* none */ }
+  for (const x of (LIVE.pieces || []).filter((p) => p.release || p.early || p.benchOnly)) {
+    const early = x.early || (x.release ? x.release - 2 * DAY : 0);
+    const claimKey = async (key) => { const r = await M.svc('announcements?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body: JSON.stringify({ key }) }); return r && r.length; };
+    if (now >= early && (!x.release || now < x.release || x.benchOnly) && await claimKey('bench:' + x.num)) {
+      const subs = await M.svc('subscribers?list=eq.notes&unsubscribed_at=is.null&select=email,member_no');
+      const r = subs.length ? await CP.sendBatch(subs.map((sb) => CP.benchDrop(x, sb, address))).catch((e) => ({ error: String(e.message || e) })) : { sent: 0 };
+      await M.svc(`announcements?key=eq.bench:${x.num}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ recipients: r.sent || 0 }) }).catch(() => {});
+      await inboxNote(`Bench Access window open: Nº ${x.num}`, r.error ? 'Send failed: ' + r.error : `Emailed ${r.sent || 0} members`, 'announce:bench:' + x.num);
+      out.push({ kind: 'bench-drop', num: x.num, ...r });
+    }
+    if (x.release && !x.benchOnly && now >= x.release && await claimKey('piece:' + x.num)) {
+      const subs = await M.svc('subscribers?list=eq.releases&unsubscribed_at=is.null&select=email');
+      const r = subs.length ? await CP.sendBatch(subs.map((sb) => CP.dropMail(x, sb.email, address))).catch((e) => ({ error: String(e.message || e) })) : { sent: 0 };
+      await M.svc(`announcements?key=eq.piece:${x.num}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ recipients: r.sent || 0 }) }).catch(() => {});
+      await inboxNote(`Public release: Nº ${x.num}`, r.error ? 'Send failed: ' + r.error : `Emailed ${r.sent || 0} subscribers`, 'announce:piece:' + x.num);
+      out.push({ kind: 'public-drop', num: x.num, ...r });
+    }
+  }
+}
+const inboxNote = (subject, preview, ref) => M.svc('lab_inbox?on_conflict=ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+  body: JSON.stringify({ kind: 'form', sender: 'lab@techsidermy.store', subject, preview, ref }) }).catch(() => {});
+
 async function reengage(address, out) {
   const old = await M.svc(`subscribers?unsubscribed_at=is.null&created_at=lt.${iso(now - 180 * DAY)}&or=(last_active.is.null,last_active.lt.${iso(now - 180 * DAY)})&select=email,list,last_active`);
   const people = new Map(); old.forEach((s) => { if (!people.has(s.email)) people.set(s.email, s); });
@@ -79,7 +106,7 @@ async function reengage(address, out) {
 
 exports.handler = async () => {
   const out = [], address = await M.mailAddress();
-  for (const [name, fn] of [['welcome', welcome], ['delivery', delivery], ['abandoned', abandoned], ['reengage', reengage]]) {
+  for (const [name, fn] of [['timed', timed], ['welcome', welcome], ['delivery', delivery], ['abandoned', abandoned], ['reengage', reengage]]) {
     try { await fn(address, out); } catch (e) { out.push({ step: name, error: String(e.message || e) }); }
   }
   console.log('email-cron', JSON.stringify(out));

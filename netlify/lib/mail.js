@@ -97,8 +97,12 @@ const track = (url, email, campaign) => {
   const u = String(url || SITE), e = String(email || '').toLowerCase(), c = String(campaign || 'email');
   return `${SITE}/.netlify/functions/go?u=${encodeURIComponent(u)}&e=${encodeURIComponent(e)}&c=${encodeURIComponent(c)}&t=${sign(u + '|' + e + '|' + c)}`;
 };
+/* Bench Access member key: "<member_no>.<signature>". Rides on site links as ?ba=…; the site keeps it, shop.js verifies it */
+const benchKey = (no) => `${no}.${sign('ba|' + no).slice(0, 16)}`;
+const benchCheck = (key) => { const m = /^(\d{1,7})\.([a-f0-9]{16})$/.exec(String(key || '')); return m && sign('ba|' + m[1]).slice(0, 16) === m[2] ? Number(m[1]) : null; };
+const withKey = (url, no) => { try { const u = new URL(url); if (no) u.searchParams.set('ba', benchKey(no)); return u.toString(); } catch (e) { return url; } };
 /* the mailing address marketing emails carry (CAN-SPAM); set it on the lab's Email page */
 async function mailAddress() {
   try { const [r] = await svc('lab_settings?id=eq.1&select=mail_address'); return (r && r.mail_address) || process.env.MAIL_ADDRESS || ''; } catch (e) { return process.env.MAIL_ADDRESS || ''; }
 }
-module.exports = { sign, track, joinUrl, mailAddress, unsubToken, unsubUrl, SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };
+module.exports = { benchKey, benchCheck, withKey, sign, track, joinUrl, mailAddress, unsubToken, unsubUrl, SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };

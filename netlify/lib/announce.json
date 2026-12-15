@@ -11,7 +11,11 @@
       "preorder": true,
       "summary": "Acquired in Arizona. A mirrorless camera and its kit zoom, twenty-six components, mounted at 1:1.",
       "url": "https://techsidermy.store/specimen-0002",
-      "image": "https://techsidermy.store/assets/img/email/0002-blueprint.jpg"
+      "image": "https://techsidermy.store/assets/img/email/0002-blueprint.jpg",
+      "release": null,
+      "early": null,
+      "benchOnly": false,
+      "benchPrice": null
     },
     {
       "key": "piece:0001",
@@ -24,7 +28,11 @@
       "preorder": true,
       "summary": "A second-generation iPhone SE, dissected into twelve components and mounted at 1:1.",
       "url": "https://techsidermy.store/specimen-0001",
-      "image": "https://techsidermy.store/assets/img/email/0001-blueprint.jpg"
+      "image": "https://techsidermy.store/assets/img/email/0001-blueprint.jpg",
+      "release": null,
+      "early": null,
+      "benchOnly": false,
+      "benchPrice": null
     }
   ],
   "files": [

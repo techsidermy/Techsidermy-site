@@ -52,7 +52,8 @@ async function shopSale(o) {
   const buyer = cd.name || cd.email || null;
   const sd = (o.collected_information && o.collected_information.shipping_details) || o.shipping_details;
   const today = new Date().toISOString().slice(0, 10);
-  const pieces = nums.map((n) => shop.find((p) => p.num === n) || { num: n });
+  const paid = String(m.prices || '').split(',').map(Number);   // Bench Access member prices, in nums order
+  const pieces = nums.map((n, i) => { const p = shop.find((x) => x.num === n) || { num: n }; return paid[i] > 0 ? { ...p, price: paid[i] } : p; });
   const known = pieces.reduce((a, p) => a + Number(p.price || 0) + Number(p.ship || 0), 0);
   const scale = known > 0 ? total / known : 1;   // a promo code lowers every line in proportion
   const lines = [];

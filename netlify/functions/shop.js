@@ -51,8 +51,20 @@ exports.handler = async (event) => {
   }
   // one piece (num) or a cart (nums): every piece must be for sale and free
   const nums = [...new Set([].concat(d.nums || d.num || []).map(String).filter((n) => NUM.test(n)))].slice(0, 10);
-  const pieces = nums.map((n) => SHOP.find((p) => p.num === n)).filter((p) => p && p.status === 'available');
+  let pieces = nums.map((n) => SHOP.find((p) => p.num === n)).filter((p) => p && p.status === 'available');
   if (!nums.length || pieces.length !== nums.length) return M.json(404, { error: 'not for sale', nums });
+  // Bench Access: before a piece's public release (and always for Salvage Yard pieces) only members can check out, at the member price
+  const now = Date.now();
+  const gated = (p) => p.benchOnly || (p.release && now < p.release);
+  let member = null;
+  if (pieces.some(gated)) {
+    const no = M.benchCheck(d.ba);
+    if (no) { const [m] = await M.svc(`subscribers?list=eq.notes&member_no=eq.${no}&unsubscribed_at=is.null&select=email,member_no`).catch(() => []); member = m || null; }
+    const early = (p) => p.early || (p.release ? p.release - 2 * 864e5 : 0);
+    const closed = pieces.filter((p) => gated(p) && (!member || now < early(p)));
+    if (closed.length) return M.json(403, { bench: true, member: !!member, nums: closed.map((p) => p.num), release: closed[0].release || null });
+    pieces = pieces.map((p) => (gated(p) ? { ...p, price: p.benchPrice || p.price, bench: true } : p));
+  }
   if (!S.ready()) return M.json(200, { offline: true });
 
   const rows = await orders(nums);
@@ -70,7 +82,7 @@ exports.handler = async (event) => {
 
   const embedded = d.ui === 'custom' && S.publishable();
   const label = pieces.length > 1 ? `${pieces.length} specimens` : `Specimen Nº ${pieces[0].num}`;
-  const meta = { kind: 'shop', num: pieces[0].num, nums: nums.join(',') };
+  const meta = { kind: 'shop', num: pieces[0].num, nums: nums.join(','), ...(member ? { bench: String(member.member_no), prices: pieces.map((p) => p.price).join(',') } : {}) };
   const expires = Math.floor(Date.now() / 1000) + HOLD_MIN * 60 + 30;
   const back = `${M.SITE}/specimen-${pieces[0].num}`;
   const shipTotal = pieces.reduce((a, p) => a + Number(p.ship || 0), 0);
@@ -80,7 +92,7 @@ exports.handler = async (event) => {
       mode: 'payment',
       line_items: [
         ...pieces.map((piece) => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: S.cents(piece.price),
-          product_data: { name: `${piece.name} · Specimen Nº ${piece.num}${piece.preorder ? ' (pre-order)' : ''}`, description: `${piece.preorder ? 'Pre-order: ships the day it’s finished. ' : ''}One of one. ${piece.device || ''}, dissected and framed${piece.size ? ' · ' + piece.size : ''}.`.trim(),
+          product_data: { name: `${piece.name} · Specimen Nº ${piece.num}${piece.preorder ? ' (pre-order)' : ''}${piece.bench ? ' · Bench Access price' : ''}`, description: `${piece.preorder ? 'Pre-order: ships the day it’s finished. ' : ''}One of one. ${piece.device || ''}, dissected and framed${piece.size ? ' · ' + piece.size : ''}.`.trim(),
             ...(piece.image ? { images: [`${M.SITE}/${piece.image}`] } : {}) } } })),
         ...(shipTotal ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: S.cents(shipTotal),
           product_data: { name: 'Insured shipping', description: `Double-boxed, corner-protected, tracked${pieces.length > 1 ? ` · ${pieces.length} pieces` : ''}.` } } }] : [])

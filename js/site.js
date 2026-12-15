@@ -89,7 +89,7 @@
     foot.innerHTML = `
       <div class="wrap">
         <form class="foot-notes" id="foot-notes" name="notes-signup" novalidate>
-          <div class="fn-copy"><span class="label label--accent">Lab notes</span><p>Once a month: what’s on the bench, what’s next, and a vote on what we take apart.</p></div>
+          <div class="fn-copy"><span class="label label--accent">Bench Access</span><p>New pieces 48 hours early at the member price, and a vote on what we take apart next. Free. <a href="bench-access.html">What you get</a></p></div>
           <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p><input type="hidden" name="ref" value="footer">
           <div class="fn-row"><label class="sr" for="fn-email">Email</label><input id="fn-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required><button class="btn btn--sm" type="submit">Join</button></div>
           <p class="fn-msg mono-sm" aria-live="polite"></p>
@@ -107,14 +107,14 @@
       </div>`;
   }
 
-  /* footer: Lab notes sign-up (list "notes"; TSD_SUBSCRIBE is defined further down, used at submit time) */
+  /* footer: Bench Access sign-up (list "notes"; TSD_SUBSCRIBE is defined further down, used at submit time) */
   const fn = $('#foot-notes');
   if (fn) fn.addEventListener('submit', async (e) => {
     e.preventDefault();
     const em = $('#fn-email', fn), msg = $('.fn-msg', fn), b = $('button', fn);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em.value.trim())) { msg.textContent = 'Enter a valid email.'; em.focus(); return; }
     b.disabled = true; msg.textContent = 'Saving…';
-    try { await window.TSD_SUBSCRIBE(fn, 'notes'); msg.textContent = 'You’re in. First Lab notes arrive next month.'; em.disabled = true; b.hidden = true; track('notes-signup'); }
+    try { await window.TSD_SUBSCRIBE(fn, 'notes'); msg.textContent = 'You’re on the bench. Your member number is on its way.'; em.disabled = true; b.hidden = true; track('notes-signup'); }
     catch (x) { b.disabled = false; msg.textContent = x.user ? x.message : 'Couldn’t save that. Try again.'; }
   });
 
@@ -418,7 +418,7 @@
   // home: pieces for sale, as a sliding row (the section stays hidden until something is available)
   const feat = $('#featured-grid');
   if (feat && window.SPECIMENS) {
-    const list = window.SPECIMENS.filter((sp) => !sp.hidden && sp.status === 'available' && sp.price && sp.images.length);
+    const list = window.SPECIMENS.filter((sp) => !sp.hidden && !sp.benchOnly && sp.status === 'available' && sp.price && sp.images.length);
     if (list.length) {
       feat.innerHTML = list.map((sp) => `<a class="card card--sale rv" href="specimen-${sp.num}.html" data-num="${sp.num}">
         <div class="media"><img src="${sp.images[0].src}" alt="${esc(sp.images[0].alt)}" loading="lazy" class="${sp.images[0].full ? 'full' : ''}"><span class="num">Nº ${sp.num}</span><span class="ghost-num" aria-hidden="true">${sp.num}</span>${sp.preorder ? '<span class="one one--pre">Pre-order</span>' : '<span class="one">1 of 1</span>'}</div>
@@ -434,6 +434,41 @@
       renumber();
       observeReveals();
     }
+  }
+
+  /* ---------- Bench Access ----------
+     Links in Bench Access emails carry ?ba=<member key>; it's kept on this device (localStorage 'tsd-ba') and sent with checkout,
+     where shop.js checks it. Timed pieces (release / early in js/data.js) open to members 48 h before the public, at the member
+     price; benchOnly pieces (Salvage Yard) are members-only. Everything here is display: the server decides. */
+  const BA = (() => {
+    try {
+      const u = new URL(location.href), k = u.searchParams.get('ba');
+      if (k && /^\d{1,7}\.[a-f0-9]{16}$/.test(k)) { localStorage.setItem('tsd-ba', k); u.searchParams.delete('ba'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+      return localStorage.getItem('tsd-ba') || '';
+    } catch (e) { return ''; }
+  })();
+  const azT = (t) => (t ? Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(t) ? t : `${String(t).replace(' ', 'T')}${String(t).length <= 10 ? 'T09:00' : ''}:00-07:00`) || 0 : 0);
+  const azWhen = (ms) => new Date(ms).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }) + ' AZ';
+  function benchOf(x) {
+    if (!x || x.kind === 'commission' || !(x.release || x.early || x.benchOnly)) return null;
+    const release = azT(x.release), early = azT(x.early) || (release ? release - 2 * 864e5 : 0), now = Date.now();
+    if (!x.benchOnly && release && now >= release) return null;   // public now
+    const tier = Object.values((window.COMMISSION || {}).tiers || {}).find((t) => String(x.size || '').startsWith(t.frame));
+    const price = Number(x.benchPrice) || (tier && tier.pre && tier.pre < Number(x.price) ? tier.pre : Number(x.price));
+    return { member: !!BA, open: now >= early, salvage: !!x.benchOnly, release, early, price, can: !!BA && now >= early };
+  }
+  window.TSD_BENCH = { key: () => BA, of: benchOf };
+  const benchJoin = (msg) => `<span class="ba-msg">${msg}</span>
+    <form class="ba-join" novalidate><div class="notify-row"><input type="email" name="email" required autocomplete="email" placeholder="you@email.com" aria-label="Email for Bench Access"><button class="btn btn--sm" type="submit">Get Bench Access</button></div>
+    <p class="notify-ok mono-sm" hidden>You’re in. Your welcome email has your member number; the next early window arrives the same way.</p></form>
+    <span class="ba-fine">Free. Already a member? Open this piece from your Bench Access email to unlock it on this device.</span>`;
+  function benchWire(root) {
+    $$('.ba-join', root).forEach((f) => f.addEventListener('submit', async (e) => {
+      e.preventDefault(); const i = $('input', f); if (!/^\S+@\S+\.\S+$/.test(i.value.trim())) { i.focus(); return; }
+      const b = $('button', f); b.disabled = true;
+      try { await window.TSD_SUBSCRIBE(f, 'notes'); $('.notify-row', f).hidden = true; $('.notify-ok', f).hidden = false; track('bench-join', { page: location.pathname }); }
+      catch (err) { b.disabled = false; i.focus(); }
+    }));
   }
 
   /* live availability: a piece sold or mid-checkout shows it everywhere at once, before js/data.js is updated */
@@ -476,6 +511,38 @@
     }).catch(() => { /* no live data: the page still sells; the server checks again at checkout */ });
   }
   checkLive();
+
+  /* Bench Access display: product page buy box, sticky bar and sale cards */
+  (function benchDisplay() {
+    saleCards.forEach((c) => {
+      const b = benchOf(pieceOf(c.dataset.num)); if (!b) return;
+      c.classList.add('is-bench');
+      const one = $('.one', c); if (one) { one.className = 'one one--ba'; one.textContent = b.salvage ? 'Salvage Yard' : b.can ? 'Bench Access · open' : 'Bench Access first'; }
+      const pr = $('.price', c); if (pr && b.can) pr.textContent = money(b.price);
+      const cta = $('.card-cta', c); if (cta) cta.textContent = b.can ? 'Claim early →' : b.release ? 'Public ' + azWhen(b.release).replace(/,.*$/, '') + ' →' : 'View →';
+    });
+    if (!buyBox) return;
+    const b = benchOf(pieceOf(buyBox.dataset.num)); if (!b) return;
+    buyBox.classList.add('is-bench');
+    const tag = $('.pb-tag', buyBox); if (tag) tag.innerHTML = `<i></i>${b.salvage ? 'Salvage Yard' : 'Bench Access'} · Nº ${buyBox.dataset.num}`;
+    const msg = $('.pp-live', buyBox), one = $('.pp-one', buyBox), bar = $('#pp-bar');
+    if (b.can) {
+      const p = $('.price-lg', buyBox), was = p.textContent;
+      p.textContent = money(b.price);
+      if (!b.salvage && money(b.price) !== was) p.insertAdjacentHTML('afterend', `<s class="pp-was">${was}</s>`);
+      if (one) one.textContent = b.salvage ? 'Members only, offered once. One of one.' : `Member price during the early window. Opens to everyone ${azWhen(b.release)} at ${was}.`;
+      $$('[data-buy]').forEach((x) => { x.textContent = x.closest('.pp-bar') ? 'Claim' : 'Claim it early'; });
+      if (bar) { const bp = $('.pp-bar-p', bar); if (bp) bp.textContent = money(b.price); }
+      return;
+    }
+    $$('[data-buy]').forEach((x) => { x.disabled = true; x.textContent = b.salvage ? 'Members only' : b.open ? `Public ${azWhen(b.release).replace(/,.*$/, '')}` : 'Coming soon'; });
+    $$('[data-cart]').forEach((x) => { x.hidden = true; x.style.display = 'none'; });
+    if (bar) bar.classList.add('off');
+    if (one) one.textContent = b.salvage ? 'A Salvage Yard piece: offered to Bench Access members only.'
+      : b.open ? `Bench Access members can claim it now, at ${money(b.price)}. Everyone else: ${azWhen(b.release)}.`
+      : `Bench Access opens ${azWhen(b.early)} at ${money(b.price)}. Public release ${azWhen(b.release)}.`;
+    msg.innerHTML = benchJoin(b.salvage ? 'Bench Access is free.' : 'See every new piece 48 hours early, at the member price.'); msg.hidden = false; benchWire(msg);
+  })();
 
   /* product page gallery: thumbs swap the main image */
   const stage = $('#pp-main');
@@ -582,7 +649,7 @@
   function coOpen(which, from) {
     const nums = (Array.isArray(which) ? which : [which]).filter((n, i, a) => pieceOf(n) && a.indexOf(n) === i);
     if (!nums.length) return;
-    const items = nums.map((n) => { const x = pieceOf(n); return PREVIEW || !x.price ? { ...x, price: previewPrice(x) } : x; });
+    const items = nums.map((n) => { const x = pieceOf(n); const b = benchOf(x); return PREVIEW || !x.price ? { ...x, price: previewPrice(x) } : b && b.can ? { ...x, price: b.price } : x; });
     const ship = items.reduce((a, x) => a + shipOf(x), 0);
     const p = { num: nums.join('+'), nums, items, price: items.reduce((a, x) => a + Number(x.price), 0), name: items.length > 1 ? `${items.length} pieces` : items[0].name, images: items[0].images, size: items[0].size };
     const num = p.num;
@@ -679,8 +746,14 @@
   addEventListener('pagehide', () => { if ($('#co') && $('#co').classList.contains('on')) coRelease(); });
   async function coStart(p, ship) {
     let hold = ''; try { hold = localStorage.getItem(holdKey(p.num)) || ''; } catch (e) { /* */ }
-    const call = (ui) => fetch(SHOP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nums: p.nums, ui, hold }) }).then((r) => r.json());
+    const call = (ui) => fetch(SHOP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nums: p.nums, ui, hold, ba: BA }) }).then((r) => r.json());
     let r = await call('custom');
+    if (r.bench) {   // a Bench Access piece this device can't buy yet
+      coClose();
+      cartSet(cartGet().filter((n) => !(r.nums || []).includes(n)));
+      cartToast(r.member ? 'Bench Access for this piece hasn’t opened yet.' : 'That piece is in its Bench Access window. Open it from your Bench Access email to claim it, or wait for the public release.');
+      return;
+    }
     if (r.sold || r.held) {
       coClose();
       const gone = [].concat(r.sold || [], r.held || []).filter((n) => typeof n === 'string');

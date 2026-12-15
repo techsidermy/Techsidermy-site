@@ -10,6 +10,14 @@
              rate for the same frame size, e.g. 11 × 14 in → $28).
    checkout: only for 'reserve' pieces: a Stripe Payment Link for the deposit.
              Leave '' otherwise.
+   BENCH ACCESS (optional, for a new piece):
+   release:  '2027-01-20 09:00' (Arizona time) = when it opens to everyone. Bench
+             Access members get it 48 hours earlier, at the member price, and
+             get an email with their own link when that window opens; the
+             release list gets the drop email at release. Deploy any time before.
+   early:    override the members' start, same format (default release − 48 h).
+   benchPrice: member price (default: the pre-order price for the frame size).
+   benchOnly: true = Salvage Yard: members only, never listed publicly or in search.
    images:   first image is the card cover. Add `full: true` for photos that
              should fill the frame (wall shots, plates) instead of cut-outs.
    ========================================================================== */

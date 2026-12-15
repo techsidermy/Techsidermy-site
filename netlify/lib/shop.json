@@ -9,7 +9,11 @@
     "ship": 38,
     "size": "16 × 20 in · white wood",
     "image": "assets/img/0002-blueprint.webp?v=5",
-    "checkout": ""
+    "checkout": "",
+    "release": null,
+    "early": null,
+    "benchOnly": false,
+    "benchPrice": null
   },
   {
     "num": "0001",
@@ -21,6 +25,10 @@
     "ship": 28,
     "size": "11 × 14 in · white wood",
     "image": "assets/img/0001-blueprint.webp",
-    "checkout": ""
+    "checkout": "",
+    "release": null,
+    "early": null,
+    "benchOnly": false,
+    "benchPrice": null
   }
 ]
