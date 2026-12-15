@@ -21,27 +21,31 @@ function welcome1(email, list, address, memberNo) {
       image: `${M.SITE}/assets/img/email/0002-blueprint.jpg`, cta: { label: 'See the specimens', href: M.track(`${M.SITE}/archive`, email, c) }, unsub, address }),
     text: M.plain('Welcome to the lab.', what, `Your wallpaper: ${W}`, `Shop: ${M.SITE}/archive`, address, 'Unsubscribe: ' + unsub) };
 }
-/* 02 · day 3: how a specimen is made */
+/* 02 · day 3: how it's made: the device in layers, then the frame (animated GIF of the home study; Outlook shows the first, exploded frame) */
 function welcome2(email, list, address) {
   const unsub = M.unsubUrl(email, list), c = 'welcome-2';
   return { to: email, subject: 'How a device becomes a specimen', headers: hdr(unsub),
-    html: M.layout({ preheader: 'Six layers, one device, every part kept.', eyebrow: 'Welcome · 02 of 03', title: 'How a specimen is made',
-      body: M.p('Every piece starts the same way: a device nobody could throw away.')
-        + M.facts([['01 · Intake', 'Measured, photographed, numbered'], ['02 · Dissection', 'Taken apart by hand, every screw kept'], ['03 · Blueprint', 'Each part drawn and labelled at 1:1'], ['04 · Mounting', 'Parts set on the printed plate'], ['05 · Frame', 'UV acrylic, white wood, signed and numbered']])
-        + M.p('Nothing is replaced and nothing is thrown away. What you see on the wall is exactly what was inside.'),
-      image: `${M.SITE}/assets/img/email/0002-plate.jpg`, cta: { label: 'Take one apart', href: M.track(`${M.SITE}/#study`, email, c) }, unsub, address }),
-    text: M.plain('How a specimen is made: intake, dissection, blueprint, mounting, frame.', `${M.SITE}/#study`, address, 'Unsubscribe: ' + unsub) };
+    html: M.layout({ preheader: 'Every layer, every part, framed at 1:1.', eyebrow: 'Welcome · 02 of 03', title: 'How a specimen is made',
+      body: M.p('Every device is built in layers: a lens over a shell, a shell over the boards, the boards over the batteries. We take it apart in the same order it was put together, and nothing gets thrown away.')
+        + M.facts([['01 · Dissect', 'Opened by hand, layer by layer, every screw kept'], ['02 · Catalogue', 'Each component measured, numbered and named'], ['03 · Mount', 'Parts set at true 1:1 on a plate drawn for that device'], ['04 · Frame', 'UV-filtering acrylic in a white wood shadowbox'], ['05 · Number', 'Signed, numbered and entered into the Archive']])
+        + M.p('What you see on the wall is exactly what was inside. On the site you can pull three of them apart yourself.'),
+      image: `${M.SITE}/assets/img/email/study-explode.gif`, cta: { label: 'Take one apart', href: M.track(`${M.SITE}/#study`, email, c) }, unsub, address }),
+    text: M.plain('How a specimen is made: dissect, catalogue, mount, frame, number.', `${M.SITE}/#study`, address, 'Unsubscribe: ' + unsub) };
 }
-/* 03 · day 9: the ask */
+/* 03 · day 9: what's in your drawer: commission it, donate it, or sell it to us */
 function welcome3(email, list, address) {
   const unsub = M.unsubUrl(email, list), c = 'welcome-3';
+  const mail = (subj, label) => a(`mailto:techsidermy@gmail.com?subject=${encodeURIComponent(subj)}`, label);
   return { to: email, subject: 'What’s in your drawer?', headers: hdr(unsub),
-    html: M.layout({ preheader: 'The device you never threw away.', eyebrow: 'Welcome · 03 of 03', title: 'What’s in your drawer?',
+    html: M.layout({ preheader: 'Frame it, donate it, or sell it to us.', eyebrow: 'Welcome · 03 of 03', title: 'What’s in your drawer?',
       body: M.p('Almost everyone has one: the first phone, the Game Boy from a birthday, the camera from a trip that mattered. It doesn’t work anymore, and it never left.')
-        + M.p('Hit reply and tell us what yours is. We read every answer, and a few become the next Files.')
-        + M.p('Or send it in. We’ll dissect it, mount every part at 1:1 and frame it with your note on the plate. Commissions start at $199.'),
+        + M.p('There are three ways it can leave the drawer:')
+        + M.facts([['Keep it', 'Commission it: dissected, mounted at 1:1, framed with your note on the plate. From $199.'],
+          ['Donate it', 'If it becomes a specimen, your quote goes on the plate and you’re credited as its donor when it’s listed.'],
+          ['Sell it', 'Tell us what it is and we’ll make you a fair market offer.']])
+        + M.p(`To donate or sell, ${mail('Donating a device', 'reply with what you have')} and a photo, and we’ll tell you how to send it. Not sure which? Just tell us what it is.`),
       cta: { label: 'Commission your own', href: M.track(`${M.SITE}/submit`, email, c) }, unsub, address }),
-    text: M.plain('What’s in your drawer? Reply and tell us. Or commission it: ' + M.SITE + '/submit', address, 'Unsubscribe: ' + unsub) };
+    text: M.plain('What’s in your drawer?', 'Keep it: commission it from $199 at ' + M.SITE + '/submit', 'Donate it: your quote on the plate and credit as donor when it’s listed.', 'Sell it: reply with what it is and a photo for a fair market offer.', address, 'Unsubscribe: ' + unsub) };
 }
 /* after delivery · ~10 days after it ships */
 function deliv1(x, address) {

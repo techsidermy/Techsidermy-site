@@ -18,6 +18,8 @@
    early:    override the members' start, same format (default release − 48 h).
    benchPrice: member price (default: the pre-order price for the frame size).
    benchOnly: true = Salvage Yard: members only, never listed publicly or in search.
+   donor:    name of the person who donated the device (optional). Their quote goes
+             in `note`; the page credits them as donor in the record and under the quote.
    images:   first image is the card cover. Add `full: true` for photos that
              should fill the frame (wall shots, plates) instead of cut-outs.
    ========================================================================== */

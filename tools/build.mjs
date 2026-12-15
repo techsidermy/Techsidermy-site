@@ -154,7 +154,7 @@ for (const s of specimens) {
     : base.length <= 155 ? base : base.slice(0, 152).replace(/\s+\S*$/, '') + '…';
   const img0 = s.images[0];
   const imgUrl = (im) => `${BASE}/${im.src}`;
-  const record = [['Device', s.device], ['Issued', s.issued], ['Origin', s.origin], ['Received', s.received], ['Format', s.size], ['Edition', s.edition], ['Series', s.series]]
+  const record = [['Device', s.device], ['Issued', s.issued], ['Origin', s.origin], ['Donated by', s.donor], ['Received', s.received], ['Format', s.size], ['Edition', s.edition], ['Series', s.series]]
     .filter(([, v]) => v);
 
   const art = {
@@ -242,7 +242,7 @@ for (const s of specimens) {
   const facts = `<div class="pp-facts">
             <section aria-labelledby="f-dev"><h2 class="pp-h" id="f-dev">The device</h2><dl class="quad">${deviceQuad}</dl></section>
             <section aria-labelledby="f-frm"><h2 class="pp-h" id="f-frm">The frame</h2><dl class="quad">${frameQuad}</dl></section>
-            ${s.note ? `<figure class="pp-quote"><blockquote class="note">“${esc(s.note)}”</blockquote><figcaption class="label">${s.kind === 'commission' ? 'Client note' : 'Lab note'}${s.received ? ' · received ' + esc(s.received) : ''}</figcaption></figure>` : ''}
+            ${s.note ? `<figure class="pp-quote"><blockquote class="note">“${esc(s.note)}”</blockquote><figcaption class="label">${s.donor ? 'Donated by ' + esc(s.donor) : s.kind === 'commission' ? 'Client note' : 'Lab note'}${s.received ? ' · received ' + esc(s.received) : ''}</figcaption></figure>` : ''}
             ${forSale(s) ? `<section class="pp-qa" aria-labelledby="f-qa"><h2 class="pp-h" id="f-qa">Good to know</h2>
               <details><summary>When will it arrive?</summary><p>${s.preorder ? 'It’s still being finished on the bench, so it ships the day it’s done,' : 'It ships within 5 days,'} double-boxed, insured and tracked. Most US orders arrive 2–6 days after that. You get tracking by email the day it ships.</p></details>
               <details><summary>Can I return it?</summary><p>Yes, within ${RET.shopDays} days of delivery. Email us with the specimen number; you cover return shipping.</p></details>
