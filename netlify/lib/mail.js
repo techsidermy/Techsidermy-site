@@ -55,7 +55,7 @@ async function isLabAdmin(email) {
 }
 
 /* --- the look: white, quiet, mono labels, one orange mark --- */
-function layout({ preheader = '', eyebrow, title, body, cta, image, unsub }) {
+function layout({ preheader = '', eyebrow, title, body, cta, image, unsub, address, note }) {
   const row = cta ? `<tr><td style="padding:8px 0 4px"><a href="${esc(cta.href)}" style="display:inline-block;background:#0F1215;color:#ffffff;text-decoration:none;font:600 12px/1 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;padding:14px 18px"><span style="display:inline-block;width:7px;height:7px;background:#E4531B;margin-right:10px;vertical-align:1px"></span>${esc(cta.label)} &rarr;</a></td></tr>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:#F3F5F6">
@@ -70,9 +70,10 @@ function layout({ preheader = '', eyebrow, title, body, cta, image, unsub }) {
       <tr><td style="font:700 26px/1.15 'IBM Plex Sans',Helvetica,Arial,sans-serif;text-transform:uppercase;letter-spacing:-.01em;color:#0F1215;padding-bottom:18px">${esc(title)}<span style="color:#E4531B">.</span></td></tr>
       <tr><td style="font:400 15px/1.6 'IBM Plex Sans',Helvetica,Arial,sans-serif;color:#47505A">${body}</td></tr>
       ${row}
+      ${note ? `<tr><td style="padding:22px 0 0;font:400 13px/1.6 'IBM Plex Mono',Menlo,Consolas,monospace;color:#7E8790">${note}</td></tr>` : ''}
     </table>
   </td></tr>
-  <tr><td style="padding:18px 2px 0;font:400 11px/1.6 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.08em;color:#7E8790">Specimens of obsolete technology · Arizona<br>Reply to this email to reach the lab. <a href="${SITE}" style="color:#7E8790">techsidermy.store</a>${unsub ? `<br><a href="${esc(unsub)}" style="color:#7E8790">Unsubscribe</a>` : ''}</td></tr>
+  <tr><td style="padding:18px 2px 0;font:400 11px/1.6 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.08em;color:#7E8790">Specimens of obsolete technology · Arizona<br>Reply to this email to reach the lab. <a href="${SITE}" style="color:#7E8790">techsidermy.store</a>${address ? `<br>${esc(address)}` : ''}${unsub ? `<br><a href="${esc(unsub)}" style="color:#7E8790">Unsubscribe</a>` : ''}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 const p = (t) => `<p style="margin:0 0 14px">${t}</p>`;
@@ -87,6 +88,17 @@ const json = (code, obj) => ({ statusCode: code, headers: { 'Content-Type': 'app
 
 /* signed unsubscribe links (no login needed, can't be guessed) */
 const crypto = require('crypto');
-const unsubToken = (email, list) => crypto.createHmac('sha256', process.env.SUPABASE_SERVICE_ROLE_KEY || 'tsd').update(String(email).toLowerCase() + '|' + list).digest('hex').slice(0, 32);
+const sign = (s) => crypto.createHmac('sha256', process.env.SUPABASE_SERVICE_ROLE_KEY || 'tsd').update(s).digest('hex').slice(0, 32);
+const unsubToken = (email, list) => sign(String(email).toLowerCase() + '|' + list);
 const unsubUrl = (email, list) => `${SITE}/.netlify/functions/unsubscribe?e=${encodeURIComponent(String(email).toLowerCase())}&l=${list}&t=${unsubToken(email, list)}`;
-module.exports = { unsubToken, unsubUrl, SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };
+const joinUrl = (email, list) => `${SITE}/.netlify/functions/unsubscribe?a=join&e=${encodeURIComponent(String(email).toLowerCase())}&l=${list}&t=${unsubToken(email, list)}`;
+/* every link in a marketing email goes through /go: it marks the reader active (re-engagement) and adds UTM tags for Umami */
+const track = (url, email, campaign) => {
+  const u = String(url || SITE), e = String(email || '').toLowerCase(), c = String(campaign || 'email');
+  return `${SITE}/.netlify/functions/go?u=${encodeURIComponent(u)}&e=${encodeURIComponent(e)}&c=${encodeURIComponent(c)}&t=${sign(u + '|' + e + '|' + c)}`;
+};
+/* the mailing address marketing emails carry (CAN-SPAM); set it on the lab's Email page */
+async function mailAddress() {
+  try { const [r] = await svc('lab_settings?id=eq.1&select=mail_address'); return (r && r.mail_address) || process.env.MAIL_ADDRESS || ''; } catch (e) { return process.env.MAIL_ADDRESS || ''; }
+}
+module.exports = { sign, track, joinUrl, mailAddress, unsubToken, unsubUrl, SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };

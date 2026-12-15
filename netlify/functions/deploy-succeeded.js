@@ -24,25 +24,27 @@ async function indexNow() {
   return { status: r.status, urls: urlList.length };
 }
 
-function pieceMail(x, email) {
-  const unsub = M.unsubUrl(email, 'releases');
+function pieceMail(x, email, address) {
+  const unsub = M.unsubUrl(email, 'releases'), c = 'drop-' + x.num;
   const price = M.money(x.price);
   const body = M.p(M.esc(x.summary || `${x.name} is now available in the Archive.`))
     + M.facts([['Specimen', `Nº ${x.num}`], ['Device', x.device], ['Frame', x.size], ['Price', price + ' + shipping'],
       ...(x.preorder && x.priceAfter ? [['After pre-order', M.money(x.priceAfter)]] : [])])
-    + M.p(x.preorder ? 'Pre-orders are one of one too: the first order takes it, and it ships the day it’s finished.' : 'It’s one of one. The first order takes it.');
+    + M.p(x.preorder ? 'Pre-orders are one of one too: the first order takes it, and it ships the day it’s finished.' : 'It’s one of one. The first order takes it.')
+    + M.p('<span style="color:#7E8790">You’re seeing this first: the list hears about every piece before it’s posted anywhere else.</span>');
   return { to: email, subject: `${x.preorder ? 'Pre-order open' : 'Now available'}: Nº ${x.num} · ${x.name}`,
     headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     html: M.layout({ preheader: `Nº ${x.num} · ${x.name} · ${M.money(x.price)}`, eyebrow: x.preorder ? `Pre-order · Nº ${x.num}` : `Now available · Nº ${x.num}`,
-      title: x.name, image: x.image, body, cta: { label: x.preorder ? 'Pre-order it' : 'See the piece', href: x.url }, unsub }),
+      title: x.name, image: x.image, body, cta: { label: x.preorder ? 'Pre-order it' : 'See the piece', href: M.track(x.url, email, c) }, unsub, address }),
     text: M.plain(`Nº ${x.num} · ${x.name} is ${x.preorder ? 'open for pre-order' : 'now available'}.`, `${price} + shipping`, x.url, 'Unsubscribe: ' + unsub) };
 }
-function fileMail(x, email) {
-  const unsub = M.unsubUrl(email, 'files');
+function fileMail(x, email, address) {
+  const unsub = M.unsubUrl(email, 'files'), c = 'file-' + x.file;
   return { to: email, subject: `Last Seen · File ${String(x.file).padStart(2, '0')}: ${x.title}`,
     headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     html: M.layout({ preheader: x.dek, eyebrow: `Last Seen · File ${String(x.file).padStart(2, '0')}${x.read ? ' · ' + x.read + ' read' : ''}`, title: x.title, image: x.image,
-      body: M.p(M.esc(x.dek)) + (x.device ? M.facts([['Device', x.device]]) : ''), cta: { label: 'Read the File', href: x.url }, unsub }),
+      body: M.p(M.esc(x.dek)) + (x.device ? M.facts([['Device', x.device]]) : ''), cta: { label: 'Read the File', href: M.track(x.url, email, c) }, unsub, address,
+      note: `Have one of these in a drawer? <a href="${M.track(M.SITE + '/submit', email, c)}" style="color:#0F1215">We’ll frame it for you</a>.` }),
     text: M.plain(`Last Seen · File ${x.file}: ${x.title}`, x.dek, x.url, 'Unsubscribe: ' + unsub) };
 }
 
@@ -68,7 +70,8 @@ async function announce() {
     const claimed = await M.svc('announcements?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body: JSON.stringify({ key: x.key }) });
     if (!claimed || !claimed.length) continue;
     const subs = await M.svc(`subscribers?list=eq.${list}&unsubscribed_at=is.null&select=email`);
-    const res = subs.length ? await sendBatch(subs.map((s) => make(x, s.email))).catch((e) => ({ error: String(e.message || e) })) : { sent: 0 };
+    const address = await M.mailAddress();
+    const res = subs.length ? await sendBatch(subs.map((s) => make(x, s.email, address))).catch((e) => ({ error: String(e.message || e) })) : { sent: 0 };
     await M.svc(`announcements?key=eq.${encodeURIComponent(x.key)}`, { method: 'PATCH', body: JSON.stringify({ recipients: res.sent || 0 }) }).catch(() => {});
     await M.svc('lab_inbox?on_conflict=ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
       body: JSON.stringify({ kind: 'form', sender: 'lab@techsidermy.store', subject: `Announced: ${list === 'files' ? 'File ' + x.file : 'Nº ' + x.num}`,

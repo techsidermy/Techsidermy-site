@@ -46,11 +46,13 @@ write('netlify/lib/shop.json', JSON.stringify(all.filter((s) => !s.hidden && /^\
 {
   const SITE = 'https://techsidermy.store', abs = (u) => (u ? SITE + '/' + String(u).replace(/^\//, '') : null);
   const todayA = new Date().toISOString().slice(0, 10);
+  // email-safe image: a JPG copy in assets/img/email/ when there is one (Outlook doesn't show WebP)
+  const emailImg = (src) => { const jpg = String(src).replace(/^assets\/img\/(.+)\.webp$/, 'assets/img/email/$1.jpg'); return abs(fs.existsSync(path.join(root, jpg)) ? jpg : src); };
   write('netlify/lib/announce.json', JSON.stringify({
     pieces: all.filter((s) => !s.hidden && /^\d+$/.test(s.num) && s.status === 'available' && s.price).map((s) => ({
       key: 'piece:' + s.num, num: s.num, name: s.name, device: s.device || '', size: s.size || '', price: Number(s.price),
       priceAfter: s.priceAfter ? Number(s.priceAfter) : null, preorder: !!s.preorder, summary: s.summary || '',
-      url: `${SITE}/specimen-${s.num}`, image: abs((s.images && s.images[0] && s.images[0].src || '').split('?')[0]) })),
+      url: `${SITE}/specimen-${s.num}`, image: emailImg((s.images && s.images[0] && s.images[0].src || '').split('?')[0]) })),
     files: (ctx.window.POSTS || []).filter((p) => p.date && p.date <= todayA).map((p) => ({
       key: 'file:' + p.file, file: p.file, title: p.title, device: p.device || '', dek: p.dek || '', read: p.read || '',
       url: `${SITE}/${String(p.url).replace(/\.html$/, '')}`, image: abs(p.image) }))
@@ -270,7 +272,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=57">
+<link rel="stylesheet" href="css/site.css?v=58">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -312,7 +314,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=44"></script>
-<script src="js/site.js?v=43"></script>
+<script src="js/site.js?v=44"></script>
 </body>
 </html>
 `;

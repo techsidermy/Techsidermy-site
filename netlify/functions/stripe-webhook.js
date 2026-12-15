@@ -68,7 +68,9 @@ async function shopSale(o) {
       specimen_id: x ? x.id : null, item: x ? null : (piece.num ? label : 'Shop purchase (tag the piece)'), channel: 'site',
       sold_on: today, price: itemPrice, shipping_charged: ship, fees: fee, buyer, order_ref: `${ref}:${piece.num || 'x'}`,
       note: [cd.email, fmtAddr(sd), cd.phone].filter(Boolean).join(' · ') || null, source: 'stripe' }) }).catch((e) => console.error('sale row', e));
-    if (x) await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ sale_status: 'sold', sold_price: itemPrice, sold_on: today, ship_charged: ship, buyer }) }).catch(() => null);
+    // buyer details on the piece too, so the after-delivery emails (email-cron.js) find them once it's marked shipped
+    if (x) await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ sale_status: 'sold', sold_price: itemPrice, sold_on: today, ship_charged: ship, buyer,
+      ...(x.customer_email || !cd.email ? {} : { customer_email: cd.email, customer_name: cd.name || null }) }) }).catch(() => null);
   }
   await M.svc(`shop_orders?session_id=eq.${encodeURIComponent(o.id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
     body: JSON.stringify({ status: 'paid', paid_at: new Date().toISOString(), email: cd.email || null }) }).catch(() => null);

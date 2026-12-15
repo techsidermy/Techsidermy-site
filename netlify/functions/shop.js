@@ -34,6 +34,12 @@ exports.handler = async (event) => {
   }
   if (event.httpMethod !== 'POST') return M.json(405, { error: 'GET or POST' });
   let d; try { d = JSON.parse((event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body) || '{}'); } catch (e) { return M.json(400, { error: 'bad json' }); }
+  // the buyer typed their email in checkout: keep it on the hold, so an unfinished checkout can get one follow-up (email-cron.js)
+  if (d.email && /^cs_[A-Za-z0-9_]+$/.test(d.session || '') && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(d.email).trim())) {
+    await M.svc(`shop_orders?session_id=eq.${encodeURIComponent(d.session)}&status=eq.pending`, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ email: String(d.email).trim().toLowerCase() }) }).catch(() => null);
+    return M.json(200, { ok: true });
+  }
   // the buyer closed checkout without paying: free the piece right away (only the session's owner knows its id)
   if (d.release && /^cs_[A-Za-z0-9_]+$/.test(d.release)) {
     const rows = await M.svc(`shop_orders?session_id=eq.${encodeURIComponent(d.release)}&status=eq.pending&select=session_id`).catch(() => []);

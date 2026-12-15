@@ -74,6 +74,10 @@
 [functions."device-reminders"]
   schedule = "@daily"
 
+# Hourly marketing automations: welcome series, after-delivery, abandoned checkout, re-engagement
+[functions."email-cron"]
+  schedule = "@hourly"
+
 # Keep function source out of the public site
 [[redirects]]
   from = "/netlify/*"

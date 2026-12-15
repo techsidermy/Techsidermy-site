@@ -88,6 +88,12 @@
     foot.className = 'site-foot';
     foot.innerHTML = `
       <div class="wrap">
+        <form class="foot-notes" id="foot-notes" name="notes-signup" novalidate>
+          <div class="fn-copy"><span class="label label--accent">Lab notes</span><p>Once a month: what’s on the bench, what’s next, and a vote on what we take apart.</p></div>
+          <p class="hp" hidden><label>Leave empty <input name="bot-field"></label></p><input type="hidden" name="ref" value="footer">
+          <div class="fn-row"><label class="sr" for="fn-email">Email</label><input id="fn-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required><button class="btn btn--sm" type="submit">Join</button></div>
+          <p class="fn-msg mono-sm" aria-live="polite"></p>
+        </form>
         <div class="foot-grid">
           <div>
             <a href="index.html" class="wordmark"><b>TECHSIDERMY</b><i>LAB</i></a>
@@ -100,6 +106,17 @@
         <div class="foot-base"><span class="label">© ${new Date().getFullYear()} Techsidermy Lab</span><span class="label">Specimens of obsolete technology</span></div>
       </div>`;
   }
+
+  /* footer: Lab notes sign-up (list "notes"; TSD_SUBSCRIBE is defined further down, used at submit time) */
+  const fn = $('#foot-notes');
+  if (fn) fn.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const em = $('#fn-email', fn), msg = $('.fn-msg', fn), b = $('button', fn);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em.value.trim())) { msg.textContent = 'Enter a valid email.'; em.focus(); return; }
+    b.disabled = true; msg.textContent = 'Saving…';
+    try { await window.TSD_SUBSCRIBE(fn, 'notes'); msg.textContent = 'You’re in. First Lab notes arrive next month.'; em.disabled = true; b.hidden = true; track('notes-signup'); }
+    catch (x) { b.disabled = false; msg.textContent = x.user ? x.message : 'Couldn’t save that. Try again.'; }
+  });
 
   /* ---------- route trace: a line draws across the top before navigating ---------- */
   const trace = document.createElement('div');
@@ -624,6 +641,14 @@
     const e = $('#co-email'); if (!e) return;
     const f = () => coStep(1, /^\S+@\S+\.\S+$/.test(e.value.trim()));
     e.addEventListener('input', f); f();
+    /* keep the email on the hold, so an unfinished checkout can get one gentle follow-up */
+    let sentFor = '';
+    e.addEventListener('change', () => {
+      const v = e.value.trim().toLowerCase();
+      if (!co || !co.session || PREVIEW || v === sentFor || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return;
+      sentFor = v;
+      fetch('/.netlify/functions/shop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session: co.session, email: v }), keepalive: true }).catch(() => {});
+    });
   }
   const setPay = (t) => { const sp = $('#co-go span'); if (sp) sp.textContent = t; };
   /* preview: the same drawer with stand-in fields (Stripe's real ones only load for a real piece); Pay shows the confirmation */

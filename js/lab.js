@@ -239,7 +239,8 @@
     ['pipeline', 'Pipeline', () => submissions().length + onBench().length, () => waitingDevice().some(deviceMissing) || dated().some((x) => daysFrom(x.due_on) < 0)],
     ['supplies', 'Supplies', () => lowStock().length || '', () => lowStock().length > 0],
     ['money',    'Money',    () => owedTotal() ? money(owedTotal()) : '', () => false],
-    ['traffic',  'Analytics', () => '', () => false]
+    ['traffic',  'Analytics', () => '', () => false],
+    ['email',    'Email',    () => (EM.data && EM.data.lists ? EM.data.lists.everyone : ''), () => false]
   ];
   const SUBS = {
     calendar: [['month', 'Month'], ['week', 'Week']],
@@ -267,14 +268,15 @@
     pipeline: '<path d="M1 4h4v8H1z M6 4h4v8H6z M11 4h4v8h-4z"/>',
     traffic: '<path d="M2 14V9h3v5 M7 14V5h3v9 M12 14V2h3v12"/>',
     supplies: '<path d="M2 5h12v9H2z M2 5l2-3h8l2 3 M6 8h4"/>',
-    money: '<path d="M1 4h14v8H1z M8 6v4 M4 8h0 M12 8h0"/>'
+    money: '<path d="M1 4h14v8H1z M8 6v4 M4 8h0 M12 8h0"/>',
+    email: '<path d="M1 3h14v10H1z M1 3l7 6 7-6"/>'
   };
   const icon = (k) => `<svg class="side-ico" viewBox="0 0 16 16" aria-hidden="true">${ICON[k] || ''}</svg>`;
   const openGroups = new Set();
   function nav() {
     const { sec, sub } = route();
     openGroups.add(sec);
-    const order = ['today', 'pipeline', 'calendar', 'content', 'traffic', 'money', 'supplies'];
+    const order = ['today', 'pipeline', 'calendar', 'content', 'traffic', 'email', 'money', 'supplies'];
     const list = order.map((k) => SECTIONS.find((x) => x[0] === k)).filter(Boolean);
     $('#lab-nav').innerHTML = `
       <div class="rail-top"><a href="index.html" class="wordmark" aria-label="Techsidermy Lab, public site"><b>TECHSIDERMY</b><i>LAB</i></a><span class="rail-sub">Command center</span></div>
@@ -358,7 +360,8 @@
       pipeline: () => sub === 'due' ? pageDue() : sub === 'board' ? pagePipeline() : pageFlow(),
       supplies: () => sub === 'parts' ? pageParts() : pageInventory(),
       money: () => sub === 'archive' ? pageArchive() : sub === 'channels' ? pageChannels() : pageBooks(),
-      traffic: () => pageAnalytics()
+      traffic: () => pageAnalytics(),
+      email: () => pageEmail()
     })[sec]();
     bindCommon();
     } catch (e) {
@@ -1320,6 +1323,118 @@
     else if (route().sec === 'today' && days === 7) render();
     else if (route().sec === 'money' && route().sub === 'channels') render();
   }
+  /* ---------- EMAIL: lists, automations, mailing address, and a composer for Lab notes / owners / one-offs ---------- */
+  const EM = { data: null, loading: false, error: '', preview: '', busy: '' };
+  const EM_DRAFT_KEY = 'tsd-email-draft';
+  const emDraft = () => { try { return JSON.parse(localStorage.getItem(EM_DRAFT_KEY) || '{}'); } catch (e) { return {}; } };
+  async function emCall(body) {
+    if (DEMO) {
+      if (body.action === 'stats') return { lists: { releases: 14, files: 31, notes: 9, owners: 3, everyone: 42 }, new30: 18, unsub30: 1, active6m: 27,
+        recent: [{ email: 'reader@example.com', list: 'files', ref: 'file-02', at: new Date().toISOString() }, { email: 'collector@example.com', list: 'releases', ref: '0002', at: new Date(Date.now() - 864e5).toISOString() }],
+        automations: { welcome1: 40, welcome2: 33, welcome3: 25, recover: 2, deliv1: 1 }, campaigns: [], announcements: [{ key: 'file:2', sent_at: new Date().toISOString(), recipients: 31 }], address: '' };
+      if (body.action === 'preview') return { html: '<p style="font:14px sans-serif;padding:20px">Preview renders on the live site.</p>', count: 9 };
+      return { ok: true, demo: true };
+    }
+    const { data } = await db.auth.getSession();
+    const r = await fetch('/.netlify/functions/lab-campaign', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session && data.session.access_token}` }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    return j;
+  }
+  async function loadEmail() {
+    EM.loading = true; EM.error = '';
+    try { EM.data = await emCall({ action: 'stats' }); } catch (e) { EM.error = e.message; }
+    EM.loading = false; if (route().sec === 'email') render();
+  }
+  function pageEmail() {
+    const d = EM.data;
+    const right = `<div class="an-head"><button class="lab-link" type="button" id="em-reload">Refresh</button></div>`;
+    if (!d) {
+      $('#view').innerHTML = `${head('Marketing', 'Email', right)}<p class="empty">${EM.error ? `Couldn’t load email stats: ${esc(EM.error)}. <button class="lab-link" type="button" id="em-retry">Try again</button>` : 'Loading lists…'}</p>`;
+      const r = $('#em-retry'); if (r) r.addEventListener('click', () => { EM.error = ''; render(); });
+      if (!EM.loading && !EM.error) loadEmail();
+      return;
+    }
+    const L = d.lists || {}, A = d.automations || {}, dr = emDraft();
+    const AUD = [['notes', 'Lab notes', L.notes], ['owners', 'Specimen owners', L.owners], ['releases', 'Release list', L.releases], ['files', 'Files readers', L.files], ['everyone', 'Everyone (all lists)', L.everyone]];
+    const when = (t) => t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
+    const auto = [
+      ['Welcome 01 · wallpaper', 'At sign-up', A.welcome1], ['Welcome 02 · how it’s made', '3 days later', A.welcome2], ['Welcome 03 · what’s in your drawer', '6 days after that', A.welcome3],
+      ['Abandoned checkout', '~1 h after a hold runs out', A.recover], ['After delivery · how does it look', '10 days after shipping', A.deliv1], ['After delivery · referral', '24 days after shipping', A.deliv2],
+      ['Re-engagement', 'after 6 months with no clicks', A.reengage]];
+    $('#view').innerHTML = `
+      ${head('Marketing', 'Email', right)}
+      <dl class="books an-kpis">
+        <div><dt class="label">On a list</dt><dd>${(L.everyone || 0).toLocaleString()}</dd><span class="an-d">${d.new30 || 0} new in 30 days</span></div>
+        <div><dt class="label">Lab notes</dt><dd>${L.notes || 0}</dd><span class="an-d">monthly</span></div>
+        <div><dt class="label">Release list</dt><dd>${L.releases || 0}</dd><span class="an-d">${L.files || 0} Files readers</span></div>
+        <div><dt class="label">Owners</dt><dd>${L.owners || 0}</dd><span class="an-d">${d.active6m || 0} clicked in 6 months</span></div>
+      </dl>
+      ${d.address ? '' : `<p class="sub an-note em-warn">Add a mailing address below before sending Lab notes or owner emails. US law (CAN-SPAM) requires one in marketing emails; a PO box works. Automated emails start showing it as soon as it’s saved.</p>`}
+      <div class="an-grid">
+        <section class="an-card em-compose">
+          <h2 class="label">Write an email</h2>
+          <label class="em-f"><span>Audience</span><select id="em-aud">${AUD.map(([k, l, n]) => `<option value="${k}" ${dr.audience === k ? 'selected' : ''}>${l} · ${n || 0}</option>`).join('')}</select></label>
+          <label class="em-f"><span>Subject</span><input id="em-subject" maxlength="120" value="${esc(dr.subject || '')}" placeholder="Lab notes · December: a camera on the bench"></label>
+          <label class="em-f"><span>Preview text</span><input id="em-pre" maxlength="140" value="${esc(dr.preheader || '')}" placeholder="One line shown after the subject in the inbox"></label>
+          <label class="em-f"><span>Headline</span><input id="em-title" maxlength="80" value="${esc(dr.title || '')}" placeholder="On the bench"></label>
+          <label class="em-f"><span>Body</span><textarea id="em-body" rows="9" placeholder="Blank line = new paragraph. **bold** and [link text](https://techsidermy.store/archive) work.">${esc(dr.body || '')}</textarea></label>
+          <label class="em-f"><span>Image (optional)</span><input id="em-image" value="${esc(dr.image || '')}" placeholder="assets/img/0002-plate.webp or a full URL"></label>
+          <div class="em-two"><label class="em-f"><span>Button label</span><input id="em-cta-l" value="${esc(dr.cta_label || '')}" placeholder="See the piece"></label>
+            <label class="em-f"><span>Button link</span><input id="em-cta-u" value="${esc(dr.cta_url || '')}" placeholder="archive or https://…"></label></div>
+          <div class="em-acts"><button class="btn btn--ghost btn--sm" type="button" id="em-prev">Preview</button><button class="btn btn--ghost btn--sm" type="button" id="em-test">Send me a test</button>
+            <button class="btn btn--sm" type="button" id="em-send">Send…</button></div>
+          <div class="em-confirm" id="em-confirm" hidden></div>
+          <p class="em-msg mono-sm" id="em-msg" aria-live="polite"></p>
+          <p class="sub" style="margin:0">Links are tracked automatically (clicks keep people active and show up in Analytics as utm_campaign). Unsubscribe and your address are added to the footer.</p>
+        </section>
+        <section class="an-card em-side">
+          <h2 class="label">Preview</h2>
+          <div class="em-preview">${EM.preview ? `<iframe title="Email preview" id="em-frame"></iframe>` : '<p class="empty" style="margin:0">Write something, then Preview.</p>'}</div>
+        </section>
+      </div>
+      <div class="an-grid">
+        <section class="an-card">
+          <h2 class="label">Automations · running hourly</h2>
+          <ul class="em-list">${auto.map(([n, w, c]) => `<li><span><b>${n}</b><i>${w}</i></span><span class="em-n">${c || 0} sent</span></li>`).join('')}</ul>
+          <p class="sub" style="margin:0">Drops and new Files go out by themselves after each deploy (${(d.announcements || []).length ? 'last: ' + esc(d.announcements[0].key) + ' · ' + (d.announcements[0].recipients || 0) + ' people' : 'nothing new yet'}).</p>
+        </section>
+        <section class="an-card">
+          <h2 class="label">Mailing address</h2>
+          <div class="em-two em-addr"><input id="em-address" value="${esc(d.address || '')}" placeholder="PO Box 0000, Flagstaff, AZ 86001"><button class="btn btn--sm" type="button" id="em-addr-save">Save</button></div>
+          <h2 class="label" style="margin-top:6px">Latest sign-ups</h2>
+          <ul class="em-list">${(d.recent || []).map((r) => `<li><span><b>${esc(r.email)}</b><i>${esc(r.list)}${r.ref ? ' · ' + esc(r.ref) : ''}</i></span><span class="em-n">${when(r.at)}</span></li>`).join('') || '<li><span><i>No sign-ups yet</i></span></li>'}</ul>
+          <h2 class="label" style="margin-top:6px">Sent campaigns</h2>
+          <ul class="em-list">${(d.campaigns || []).map((c) => `<li><span><b>${esc(c.subject)}</b><i>${esc(c.audience)}</i></span><span class="em-n">${c.sent_at ? when(c.sent_at) + ' · ' + c.recipients : 'not sent'}</span></li>`).join('') || '<li><span><i>None yet</i></span></li>'}</ul>
+        </section>
+      </div>`;
+    const val = () => ({ audience: $('#em-aud').value, subject: $('#em-subject').value.trim(), preheader: $('#em-pre').value.trim(), title: $('#em-title').value.trim(),
+      body: $('#em-body').value, image: $('#em-image').value.trim(), cta_label: $('#em-cta-l').value.trim(), cta_url: $('#em-cta-u').value.trim() });
+    const keep = () => { try { localStorage.setItem(EM_DRAFT_KEY, JSON.stringify(val())); } catch (e) { /* */ } };
+    $$('.em-compose input, .em-compose textarea, .em-compose select').forEach((el) => el.addEventListener('input', keep));
+    const msg = (t) => { $('#em-msg').textContent = t; };
+    if (EM.preview) { const fr = $('#em-frame'); fr.srcdoc = EM.preview; }
+    $('#em-reload').addEventListener('click', () => { EM.data = null; render(); });
+    $('#em-prev').addEventListener('click', async () => { msg('Building preview…'); try { const r = await emCall({ action: 'preview', c: val() }); EM.preview = r.html; keep(); render(); setTimeout(() => { const m = $('#em-msg'); if (m) m.textContent = `Goes to ${r.count} ${r.count === 1 ? 'person' : 'people'}.`; }, 0); } catch (e) { msg(e.message); } });
+    $('#em-test').addEventListener('click', async () => { msg('Sending a test…'); try { const r = await emCall({ action: 'test', c: val() }); msg(r.demo ? 'Demo: nothing sent.' : `Test sent to ${r.to}.`); } catch (e) { msg(e.message); } });
+    $('#em-send').addEventListener('click', () => {
+      const v = val(), aud = AUD.find((a) => a[0] === v.audience), box = $('#em-confirm');
+      if (!v.subject) { msg('Add a subject line.'); return; }
+      box.hidden = false;
+      box.innerHTML = `<p>Send “${esc(v.subject)}” to <b>${aud[1]}</b> (${aud[2] || 0} ${aud[2] === 1 ? 'person' : 'people'})? This can’t be undone.</p><div class="em-acts"><button class="btn btn--sm" type="button" id="em-go">Send now</button><button class="btn btn--ghost btn--sm" type="button" id="em-no">Cancel</button></div>`;
+      $('#em-no').addEventListener('click', () => { box.hidden = true; });
+      $('#em-go').addEventListener('click', async () => {
+        box.hidden = true; msg('Sending…');
+        try { const r = await emCall({ action: 'send', c: v }); msg(r.demo ? 'Demo: nothing sent.' : `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}.`); if (!r.demo) { try { localStorage.removeItem(EM_DRAFT_KEY); } catch (e) { /* */ } EM.preview = ''; EM.data = null; setTimeout(render, 1600); } }
+        catch (e) { msg(e.message); }
+      });
+    });
+    $('#em-addr-save').addEventListener('click', async () => {
+      const a = $('#em-address').value.trim();
+      try { await emCall({ action: 'address', address: a }); d.address = a; toast(a ? 'Mailing address saved.' : 'Mailing address cleared.'); render(); } catch (e) { toast(e.message); }
+    });
+  }
+
   function pageAnalytics() {
     const d = AN.data[AN.days];
     const segs = [7, 30, 90].map((n) => `<a href="#traffic" data-days="${n}" role="tab" aria-selected="${n === AN.days}">${n} days</a>`).join('');
