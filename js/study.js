@@ -232,7 +232,7 @@
   ];
 
   /* ---------- markup ---------- */
-  let dev = 0, sel = -1, auto = null, touched = false, forced = null, scrollE = 0;
+  let dev = 0, sel = -1, auto = null, touched = false, forced = null, scrollE = 0, hoverT = null, hoverWant = -1, hoverLock = 0;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const STEP = 3000;
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -339,7 +339,14 @@
       svg.setAttribute('aria-label', `Exploded view of the ${d.name} ${d.model}: ${d.layers.map((l) => l[1]).reverse().join(', ')}.`);
       $$('.study-svg .ly').forEach((g) => {
         const i = d.layers.length - 1 - d.layers.findIndex((l) => l[0] === g.dataset.p);
-        g.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) pick(i, true); });
+        /* hover intent: the pointer has to settle on a layer briefly, and a fresh pick holds for a moment,
+           so layers that sit close together don't flicker as the picked one lifts */
+        g.addEventListener('mouseenter', () => {
+          if (!matchMedia('(hover: hover)').matches) return;
+          hoverWant = i; clearTimeout(hoverT);
+          hoverT = setTimeout(() => { if (hoverWant === i && sel !== i && Date.now() > hoverLock) { pick(i, true); hoverLock = Date.now() + 420; } }, 150);
+        });
+        g.addEventListener('mouseleave', () => { if (hoverWant === i) hoverWant = -1; });
         g.addEventListener('click', () => { pick(i, true); buzz(); });
       });
       /* a new device arrives assembled, then comes apart */

@@ -230,7 +230,7 @@
     if (tiersEl) tiersEl.innerHTML = Object.entries(T).map(([z, t]) => `
       <div class="tier"><span class="tz">${z}</span><span class="tf">${t.frame}</span>
         <span class="tp">${money(t.price)}</span></div>`).join('');
-    $$('[data-z]').forEach((el) => { const t = T[el.dataset.z]; if (t) el.textContent = `${t.frame} · ${money(t.price)}${t.ship ? ` + ${money(t.ship)} ship` : ''}`; });
+    $$('[data-z]').forEach((el) => { const t = T[el.dataset.z]; if (t) el.textContent = `${t.frame} · ${money(t.price)}`; });
   }
 
   /* ---------- SUBMIT: multi-step intake form ---------- */
@@ -476,13 +476,27 @@
       .observe(buyBox);
   }
 
-  /* release sign-ups (Netlify form "release-notify"; it pings the lab inbox) */
+  /* email lists: "releases" (pieces for sale) and "files" (new Last Seen Files) → netlify/functions/subscribe.js
+     (saves the address, sends a confirmation, pings the lab inbox). The Netlify form is only a fallback. */
+  window.TSD_SUBSCRIBE = async (f, list) => {
+    const fd = new FormData(f), email = String(fd.get('email') || '').trim();
+    if (fd.get('bot-field')) return true;
+    try {
+      const r = await fetch('/.netlify/functions/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, list, ref: String(fd.get('num') || fd.get('ref') || '') }) });
+      if (r.ok) return true;
+      if (r.status === 400) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.error || 'bad'), { user: true }); }
+    } catch (x) { if (x.user) throw x; }
+    const r2 = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fd).toString() });
+    if (!r2.ok) throw new Error(r2.status);
+    return true;
+  };
   $$('form.notify').forEach((f) => f.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (f.classList.contains('notify--panel')) return;
     const b = $('button', f); b.disabled = true; b.textContent = 'Saving…';
     try {
-      const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)).toString() });
-      if (!r.ok) throw new Error(r.status);
+      await window.TSD_SUBSCRIBE(f, 'releases');
       $('.notify-row', f).hidden = true; $('.notify-ok', f).hidden = false;
       track('notify-signup', { num: f.elements.num ? f.elements.num.value : '' });
     } catch (x) { b.disabled = false; b.textContent = 'Try again'; }
@@ -518,8 +532,7 @@
         if (!/^\S+@\S+\.\S+$/.test(em.value.trim())) { em.focus(); return; }
         b.disabled = true; b.textContent = 'Saving…';
         try {
-          const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)).toString() });
-          if (!r.ok) throw new Error(r.status);
+          await window.TSD_SUBSCRIBE(f, 'releases');
           $('.notify-row', f).hidden = true; $('.notify-ok', f).hidden = false; track('notify-signup', { num: f.elements.num.value });
           try { localStorage.setItem('tsd-notify', '1'); } catch (x) { /* */ }
           setTimeout(() => { set(false); tab.remove(); }, 2600);
@@ -567,7 +580,7 @@
         <div class="co-thumb">${items.slice(0, 3).map((x, i) => x.images[0] ? `<img src="${x.images[0].src}" alt="" style="--i:${i}">` : '').join('')}<span class="br tl"></span><span class="br br_"></span></div>
         <div class="co-what"><span class="co-num">${items.length > 1 ? items.map((x) => 'Nº ' + x.num).join(' · ') : `Nº ${num} · one of one`}</span><b>${esc(p.name)}</b>
           <span class="co-size">${items.length > 1 ? 'Each one of one, framed' : esc(String(p.size || '').split('·')[0].trim()) + ', framed'}</span>
-          <span class="co-big" id="co-big">${money(p.price + ship)}</span></div></div>
+          <span class="co-big" id="co-big">${money(p.price)}</span></div></div>
       <div class="co-load" id="co-load"><span class="co-l">Opening secure checkout</span><i></i></div>
       <form class="co-form" id="co-form" hidden novalidate>
         <ol class="co-steps" id="co-steps"><i class="co-trace" aria-hidden="true"><i id="co-trace-fill"></i></i>
@@ -685,7 +698,7 @@
         ${disc ? `<div class="pb-row pb-disc"><span>Promo code</span><span>−${esc(String(disc).replace(/^-/, ''))}</span></div>` : ''}
         <div class="pb-row pb-total"><span>Total</span><span>${esc(total)}</span></div>`;
       if (!co.busy) setPay(`Pay ${total}`);
-      const big = $('#co-big'); if (big) big.textContent = total;
+      /* the hero keeps the piece price; shipping and the total sit in the summary right above Pay */
     };
     render(actions.getSession());
     if (typeof checkout.on === 'function') checkout.on('change', render);
@@ -911,9 +924,8 @@
       const ship = t.ship || 0;
       box.innerHTML = `
         <div class="pb-row"><span>Commission · size ${v('frame_size')} (${t.frame})</span><span>${money(t.price)}</span></div>
-        <div class="pb-row"><span>Insured return shipping · flat rate</span><span>${money(ship)}</span></div>
-        <div class="pb-row pb-total"><span>Total, paid once today</span><span>${money(t.price + ship)}</span></div>
-        <p class="pb-note">You'll pay on the next step, secured by Stripe. No deposit, nothing due later. If we can't take your device, you're refunded in full; if it needs a different frame size, we ask before charging the difference.</p>`;
+        <div class="pb-row"><span>Insured return shipping</span><span>Next step</span></div>
+        <p class="pb-note">Your return address and the shipping to it come on the payment step, with the final total before you pay. One payment, secured by Stripe; nothing due later. If we can't take your device, you're refunded in full; if it needs a different frame size, we ask before charging the difference.</p>`;
     }
 
     function buildPreview() {

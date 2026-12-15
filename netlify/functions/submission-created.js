@@ -19,6 +19,11 @@ exports.handler = async (event) => {
   if (payload.form_name !== 'intake') {
     const f = payload.data || {};
     if (f['bot-field']) return M.json(200, { ignored: 'honeypot' });
+    // list sign-ups that fell back to Netlify Forms: keep the address on the list too
+    if ((payload.form_name === 'release-notify' || payload.form_name === 'files-notify') && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(f.email || '').trim())) {
+      await M.svc('subscribers?on_conflict=email,list', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify({ email: String(f.email).trim().toLowerCase(), list: payload.form_name === 'files-notify' ? 'files' : 'releases', ref: f.num || f.ref || null }) }).catch(() => {});
+    }
     const body = f.message || f.note || f.body || '';
     await M.svc('lab_inbox?on_conflict=ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
       body: JSON.stringify({ kind: 'form', sender: f.email || null, sender_name: f.name || null,

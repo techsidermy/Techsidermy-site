@@ -16,13 +16,13 @@ const LAB_TO = () => process.env.LAB_NOTIFY_TO || 'techsidermy@gmail.com';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => (n == null || n === '' ? '' : '$' + Number(n).toFixed(Number(n) % 1 ? 2 : 0));
 
-async function send({ to, subject, html, text }) {
+async function send({ to, subject, html, text, headers }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { skipped: 'RESEND_API_KEY not set' };
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: FROM, reply_to: REPLY_TO, to: Array.isArray(to) ? to : [to], subject, html, text })
+    body: JSON.stringify({ from: FROM, reply_to: REPLY_TO, to: Array.isArray(to) ? to : [to], subject, html, text, ...(headers ? { headers } : {}) })
   });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Resend ${r.status}: ${body.message || JSON.stringify(body)}`);
@@ -55,7 +55,7 @@ async function isLabAdmin(email) {
 }
 
 /* --- the look: white, quiet, mono labels, one orange mark --- */
-function layout({ preheader = '', eyebrow, title, body, cta }) {
+function layout({ preheader = '', eyebrow, title, body, cta, image, unsub }) {
   const row = cta ? `<tr><td style="padding:8px 0 4px"><a href="${esc(cta.href)}" style="display:inline-block;background:#0F1215;color:#ffffff;text-decoration:none;font:600 12px/1 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;padding:14px 18px"><span style="display:inline-block;width:7px;height:7px;background:#E4531B;margin-right:10px;vertical-align:1px"></span>${esc(cta.label)} &rarr;</a></td></tr>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:#F3F5F6">
@@ -65,13 +65,14 @@ function layout({ preheader = '', eyebrow, title, body, cta }) {
   <tr><td style="padding:0 0 18px;font:600 15px/1 'IBM Plex Sans Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.32em;color:#0F1215">TECHSIDERMY<span style="font-size:9px;letter-spacing:.2em;margin-left:4px">LAB</span></td></tr>
   <tr><td style="background:#ffffff;border:1px solid #DCE1E4;padding:32px 30px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      ${image ? `<tr><td style="padding:0 0 22px"><a href="${esc((cta && cta.href) || SITE)}"><img src="${esc(image)}" width="498" alt="" style="display:block;width:100%;max-width:498px;height:auto;border:1px solid #DCE1E4;background:#F3F5F6"></a></td></tr>` : ''}
       <tr><td style="font:500 11px/1.4 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:#7E8790;padding-bottom:12px">${esc(eyebrow)}</td></tr>
       <tr><td style="font:700 26px/1.15 'IBM Plex Sans',Helvetica,Arial,sans-serif;text-transform:uppercase;letter-spacing:-.01em;color:#0F1215;padding-bottom:18px">${esc(title)}<span style="color:#E4531B">.</span></td></tr>
       <tr><td style="font:400 15px/1.6 'IBM Plex Sans',Helvetica,Arial,sans-serif;color:#47505A">${body}</td></tr>
       ${row}
     </table>
   </td></tr>
-  <tr><td style="padding:18px 2px 0;font:400 11px/1.6 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.08em;color:#7E8790">Specimens of obsolete technology · Arizona<br>Reply to this email to reach the lab. <a href="${SITE}" style="color:#7E8790">techsidermy.store</a></td></tr>
+  <tr><td style="padding:18px 2px 0;font:400 11px/1.6 'IBM Plex Mono',Menlo,Consolas,monospace;letter-spacing:.08em;color:#7E8790">Specimens of obsolete technology · Arizona<br>Reply to this email to reach the lab. <a href="${SITE}" style="color:#7E8790">techsidermy.store</a>${unsub ? `<br><a href="${esc(unsub)}" style="color:#7E8790">Unsubscribe</a>` : ''}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 const p = (t) => `<p style="margin:0 0 14px">${t}</p>`;
@@ -84,4 +85,8 @@ const plain = (...lines) => lines.filter(Boolean).join('\n\n') + '\n\n— Techsi
 
 const json = (code, obj) => ({ statusCode: code, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 
-module.exports = { SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };
+/* signed unsubscribe links (no login needed, can't be guessed) */
+const crypto = require('crypto');
+const unsubToken = (email, list) => crypto.createHmac('sha256', process.env.SUPABASE_SERVICE_ROLE_KEY || 'tsd').update(String(email).toLowerCase() + '|' + list).digest('hex').slice(0, 32);
+const unsubUrl = (email, list) => `${SITE}/.netlify/functions/unsubscribe?e=${encodeURIComponent(String(email).toLowerCase())}&l=${list}&t=${unsubToken(email, list)}`;
+module.exports = { unsubToken, unsubUrl, SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };
