@@ -12,7 +12,7 @@ function welcome1(email, list, address, memberNo) {
   const what = { releases: 'You’ll hear about every new piece before it’s posted anywhere else.', files: 'Each new Last Seen File lands here the day it’s published.', notes: 'You have Bench Access: new pieces 48 hours early at the member price, a vote on what we take apart next, and a monthly note from the bench.' }[list];
   const extra = list !== 'notes' ? M.p(`One more thing: <b style="color:#0F1215">Bench Access</b> is free. Members see new pieces 48 hours before anyone else at the member price, vote on what we take apart next and suggest specimens. ${a(M.track(M.joinUrl(email, 'notes'), email, c), 'Get Bench Access')}.`) : '';
   return { to: email, subject: 'Welcome to the lab', headers: hdr(unsub),
-    html: M.layout({ preheader: 'A blueprint for your lock screen, and what happens next.', eyebrow: no ? `Welcome · Bench Access Nº ${no}` : 'Welcome · 01 of 03', title: 'Welcome to the lab',
+    html: M.layout({ preheader: 'A blueprint for your lock screen, and what happens next.', eyebrow: no ? `Welcome · Member Nº ${no}` : 'Welcome · 01 of 03', title: 'Welcome to the lab',
       body: M.p('Techsidermy takes apart the devices that defined a generation (phones, Game Boys, cameras, iPods) and preserves every part as a framed, numbered specimen at 1:1.')
         + M.p(what)
         + (list === 'notes' ? M.facts([...(no ? [['Member', `Bench Access Nº ${no}`]] : []), ['Early window', '48 hours before the public'], ['Member price', 'The pre-order price, during the window'], ['Vote + suggest', 'What we take apart next']]) : '')
@@ -124,10 +124,10 @@ function benchDrop(x, sub, address) {
   if (!salvage && x.release) rows.push(['Public on', when(x.release)]);
   return { to: email, subject: salvage ? `Salvage Yard · Nº ${x.num} ${x.name}` : `Bench Access · Nº ${x.num} ${x.name}, 48 hours early`, headers: hdr(unsub),
     html: M.layout({ preheader: salvage ? 'A member-only piece. Not listed anywhere else.' : `Yours to claim before anyone else, at ${M.money(x.benchPrice || x.price)}.`,
-      eyebrow: `${salvage ? 'Salvage Yard' : 'Bench Access · early window'}${sub.member_no ? ' · Nº ' + String(sub.member_no).padStart(4, '0') : ''}`, title: x.name, image: x.image,
+      eyebrow: `${salvage ? 'Salvage Yard' : 'Bench Access · early window'}${sub.member_no ? ' · Member Nº ' + String(sub.member_no).padStart(4, '0') : ''}`, title: x.name, image: x.image,
       body: M.p(M.esc(x.summary || '')) + M.facts(rows)
         + M.p(salvage ? 'Salvage Yard pieces have a cosmetic flaw that keeps them out of the Archive. They’re only offered to Bench Access, and only once.' : 'It’s one of one. Until the public window opens, only Bench Access can check out, and the first member to do it takes it.'),
-      cta: { label: 'Claim it early', href: M.track(url, email, c) }, unsub, address }),
+      cta: { label: salvage ? 'Claim it' : 'Claim it early', href: M.track(url, email, c) }, unsub, address }),
     text: M.plain(`Bench Access: Nº ${x.num} ${x.name}, ${M.money(x.benchPrice || x.price)} + shipping.`, url, address, 'Unsubscribe: ' + unsub) };
 }
 /* release list: a piece is for sale (or open for pre-order) */
