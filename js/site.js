@@ -976,7 +976,7 @@
     async function mountPayment(r) {
       const Stripe = await within(loadStripe(), 8000);
       const stripe = Stripe(r.publishableKey);
-      const checkout = stripe.initCheckout({ clientSecret: r.clientSecret, elementsOptions: { appearance: APPEARANCE, fonts: FONTS, loader: 'auto' } });
+      const checkout = stripe.initCheckout({ clientSecret: r.clientSecret, elementsOptions: { appearance: APPEARANCE_SHOP, fonts: FONTS, loader: 'auto' } });
       const go2 = $('#pay-go'), perr = $('#pay-err');
       go2.disabled = true; go2.textContent = 'Loading…'; perr.textContent = '';
       $('#ship-el').innerHTML = ''; $('#pay-el').innerHTML = '';

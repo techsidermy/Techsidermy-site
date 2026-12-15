@@ -262,12 +262,27 @@
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
   const svg = $('.study-svg');
   svg.style.setProperty('--gap', GAP + 'px');
-  if (window.innerWidth > 900) $('.study-rec').open = true;
+  if (window.innerWidth > 900 && window.innerHeight >= 880) $('.study-rec').open = true;
 
   /* the label column sits right of the drawing; the floor grid and shadow sit under it */
+  /* the whole study (tabs, specimen, layer card) should fit one screen: the explode gap is sized to the screen height */
+  let FIT_VH = window.innerHeight, FIT_W = window.innerWidth;
+  function fitH() {
+    if (window.innerWidth > 900) return Math.max(380, Math.min(620, FIT_VH - 250));
+    return Math.max(250, Math.min(520, FIT_VH - 420));
+  }
   function build(d) {
     const n = d.layers.length;
-    S = d.s || 2.05; GAP = window.innerWidth <= 620 ? 64 : 84; svg.style.setProperty('--gap', GAP + 'px');
+    S = d.s || 2.05;
+    {
+      const ox = d.H * C * S + 30, lx = ox + d.W * C * S + 40, w0 = window.innerWidth <= 620 ? lx - 20 : lx + 250;
+      const h0 = 26 + d.ztop * S + (d.W + d.H) * 0.5 * S + 8 * S + 30;
+      const wr = (svg.parentElement && svg.parentElement.clientWidth) || Math.min(window.innerWidth - 32, 600);
+      const sc = wr / w0, hmax = fitH();
+      GAP = Math.max(30, Math.min(84, (hmax / sc - h0) / (n - 1)));
+      svg.style.maxHeight = ((h0 + (n - 1) * GAP) * sc > hmax + 2) ? hmax + 'px' : '';
+    }
+    svg.style.setProperty('--gap', GAP + 'px');
     OX = d.H * C * S + 30;
     OY = 26 + (n - 1) * GAP + d.ztop * S;
     const LX = OX + d.W * C * S + 40;
@@ -309,7 +324,11 @@
   }
   let ticking = false;
   window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; onScroll(); }); } }, { passive: true });
-  window.addEventListener('resize', onScroll);
+  window.addEventListener('resize', () => {
+    onScroll();
+    /* rebuild only when the width really changes (rotation, window resize), not when a phone's address bar slides */
+    if (Math.abs(window.innerWidth - FIT_W) > 40) { FIT_W = window.innerWidth; FIT_VH = window.innerHeight; clearTimeout(window.__studyFit); window.__studyFit = setTimeout(draw, 200); }
+  });
 
   function draw() {
     const d = STUDY[dev];

@@ -1797,3 +1797,81 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
   .is-dragging a, .is-dragging img { pointer-events: none; }
 }
 img { -webkit-user-drag: none; }
+
+/* ---------- specimen study: fits one screen (explode gap sized in study.js) ---------- */
+.study-svg { display: block; margin: 0 auto; }
+@media (max-width: 900px) { .study-svg { max-height: none; } }
+@media (min-width: 901px) {
+  .study-panel [data-title] { margin: 0 0 10px; font-size: clamp(30px, 3vw, 42px); }
+  .study-parts { margin-top: 10px; }
+  .study-parts button, .study-parts li:nth-child(even) button { min-height: 35px; }
+  .study-sheet { margin-top: 12px; }
+  .study-panel .record, .study-rec { margin-top: 12px; }
+}
+@media (max-width: 900px) {
+  .study-panel [data-title] { margin: 4px 0 6px; }
+}
+
+/* ==========================================================================
+   SUBMIT INTAKE: same look as the checkout (graph paper, white cards, mono labels)
+   ========================================================================== */
+.form-shell { border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; background: #EEF1F3;
+  background-image: linear-gradient(rgba(15,18,21,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(15,18,21,.045) 1px, transparent 1px);
+  background-size: 24px 24px; box-shadow: 0 1px 2px rgba(15,18,21,.04), 0 24px 48px -36px rgba(15,18,21,.3); }
+.form-rail { background: rgba(238,241,243,.9); border-right: 1px solid var(--rule); }
+.form-rail > .label { color: var(--ink-3); }
+.form-rail li { font: 600 12px/1 var(--f-display); letter-spacing: .14em; color: var(--ink-3); counter-increment: fr; }
+.form-rail ol { counter-reset: fr; }
+.form-rail li span::before { content: counter(fr, decimal-leading-zero); display: inline-block; width: 30px; font: 400 11px/1 var(--f-mono); letter-spacing: .14em; color: var(--ink-3); }
+.form-rail li::before { background: #EEF1F3; border-color: var(--ink-3); }
+.form-rail li.on { color: var(--ink); }
+.form-rail li.on::before { background: #fff; border-color: var(--ink); box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 6px var(--accent); }
+.form-rail li.done { color: var(--ink); }
+.form-rail li.done::before { background: var(--accent); border-color: var(--accent); box-shadow: none; }
+.form-rail li.done span::before, .form-rail li.on span::before { color: var(--accent); }
+.form-rail .mono-sm { color: var(--ink-3); }
+.form-main { background: transparent; }
+/* step header: number + name, like the checkout's step rows */
+.panel-step.on, .pay-step:not([hidden]) { gap: 16px; }
+.panel-step > div:first-child .label, .pay-step > div:first-child .label { font: 400 11px/1 var(--f-mono); letter-spacing: .2em; color: var(--accent); }
+.panel-step > div:first-child .h3, .pay-step > div:first-child .h3 { margin-top: 8px; font: 600 22px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: -.005em; }
+/* every group of questions sits on a white card */
+.panel-step > .field, .panel-step > .fields, .panel-step > .size-pick, .panel-step > div[style*="grid"], .pay-step > .pay-block, .pay-step > .promo {
+  padding: 18px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r);
+  box-shadow: 0 1px 2px rgba(15,18,21,.03); }
+.panel-step > .size-pick { margin-top: 0; }
+.pay-step > .promo { margin-top: 0; padding: 12px 18px; }
+.field label, .field .lab, .pay-lab { font: 400 10.5px/1.2 var(--f-mono); letter-spacing: .2em; color: var(--ink-3); }
+.field input, .field select, .field textarea { background: #F6F8F9; border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 11px 12px; font-family: var(--f-mono); font-size: 15px; }
+.field input:focus, .field select:focus, .field textarea:focus { background: #fff; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(15,18,21,.06); }
+.field textarea.note-in { font: italic 400 19px/1.45 var(--f-type); }
+.field input[type="file"] { border: 1px dashed var(--rule); background: #F6F8F9; }
+.choices label { background: #F6F8F9; border: 1px solid var(--rule); border-radius: var(--r-sm); color: var(--ink-2); transition: background .15s, border-color .15s, color .15s; }
+.choices label:hover { border-color: var(--ink-3); color: var(--ink); }
+.choices input:checked + label { background: #fff; border-color: var(--ink); color: var(--ink); box-shadow: 0 1px 2px rgba(15,18,21,.06); }
+.size-pick { background: var(--panel); }
+.check input { border-radius: 3px; background: #F6F8F9; }
+.check input:checked { box-shadow: inset 0 0 0 2.5px #F6F8F9; }
+/* review: record and total look like the checkout summary */
+.preview-tag { border: 1px solid var(--rule); border-radius: var(--r); background: var(--panel); overflow: hidden; }
+.preview-tag header { border-bottom: 1px solid var(--rule); background: #F6F8F9; }
+.price-break { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); padding: 14px 16px; }
+.price-break .pb-row { font-size: 13.5px; }
+.price-break .pb-total { border-top: 1px solid var(--rule); font-weight: 500; font-size: 15px; }
+/* nav: quiet back link, full-width dark continue with the orange pad */
+.form-nav { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 16px; padding-top: 22px; }
+.form-nav .err { grid-column: 1 / -1; grid-row: 2; order: 3; }
+.form-nav .btn--ghost { height: 56px; padding: 0 18px; background: var(--panel); border: 1px solid var(--rule); color: var(--ink-2); }
+.form-nav .btn--ghost:hover { border-color: var(--ink); color: var(--ink); }
+.form-nav .btn:not(.btn--ghost) { justify-content: center; width: 100%; height: 56px; background: var(--ink); color: #fff; border-color: var(--ink); font-size: 12.5px; }
+.form-nav .btn:not(.btn--ghost):hover { background: #1E2328; }
+.pay-fine { text-align: center; font: 400 11.5px/1.6 var(--f-mono); color: var(--ink-3); }
+@media (max-width: 860px) {
+  .form-rail { padding: 16px 18px; }
+  .form-rail li span::before { display: none; }
+  .form-main { padding: 18px 14px 22px; }
+  .panel-step > .field, .panel-step > .fields, .panel-step > .size-pick, .panel-step > div[style*="grid"], .pay-step > .pay-block { padding: 14px; }
+}
+.field { align-content: start; }
+.field .check input, .field input[type=checkbox] { width: 16px; height: 16px; padding: 0; border: 1.5px solid var(--ink); border-radius: 3px; background: #F6F8F9; box-shadow: none; }
+.field .check input:checked, .field input[type=checkbox]:checked { background: var(--accent); box-shadow: inset 0 0 0 2.5px #F6F8F9; }
