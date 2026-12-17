@@ -13,7 +13,7 @@ function welcome1(email, list, address, memberNo) {
   const extra = list !== 'notes' ? M.p(`One more thing: <b style="color:#0F1215">Bench Access</b> is free. Members see new pieces 48 hours before anyone else at the member price, vote on what we take apart next and suggest specimens. ${a(M.track(M.joinUrl(email, 'notes'), email, c), 'Get Bench Access')}.`) : '';
   return { to: email, subject: 'Welcome to the lab', headers: hdr(unsub),
     html: M.layout({ preheader: 'A blueprint for your lock screen, and what happens next.', eyebrow: no ? `Welcome · Member Nº ${no}` : 'Welcome · 01 of 03', title: 'Welcome to the lab',
-      body: M.p('Techsidermy takes apart the devices that defined a generation (phones, Game Boys, cameras, iPods) and preserves every part as a framed, numbered specimen at 1:1.')
+      body: M.p('Techsidermy takes apart the devices that defined a generation (phones, Game Boys, cameras, iPods) and preserves them as framed, numbered specimens at 1:1.')
         + M.p(what)
         + (list === 'notes' ? M.facts([...(no ? [['Member', `Bench Access Nº ${no}`]] : []), ['Early window', '48 hours before the public'], ['Member price', 'The pre-order price, during the window'], ['Vote + suggest', 'What we take apart next']]) : '')
         + M.p(`A thank-you to start: the Nº 0002 blueprint, sized for your phone. ${a(M.track(W, email, c), 'Download the wallpaper')}.`)

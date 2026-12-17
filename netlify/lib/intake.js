@@ -18,6 +18,7 @@ function rowFromForm(d) {
     d.ship_from && `Ships from: ${d.ship_from}`,
     d.needed_by && `Needed by: ${d.needed_by}`,
     d.plate_proof && `Plate proof: ${d.plate_proof}`,
+    d.return_parts && 'Return spare parts: YES, pack unmounted parts with the piece',
     d.recipient && `Recipient: ${d.recipient}`,
     d.suggested_size && d.suggested_size !== size && `Suggested size was ${d.suggested_size}`,
     d.heard && `Heard about us: ${d.heard}`

@@ -1,6 +1,6 @@
 # Techsidermy Lab
 
-> Techsidermy Lab (techsidermy.store) is an online store and studio in Arizona that sells framed teardown art. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, every component mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
+> Techsidermy Lab (techsidermy.store) is an online store and studio in Arizona that sells framed teardown art. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, their components mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
 
 ## Shop
 - [Shop the Archive](https://techsidermy.store/archive): one-of-one framed specimens; pieces marked for sale can be bought on their page

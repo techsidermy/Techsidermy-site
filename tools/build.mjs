@@ -235,7 +235,7 @@ for (const s of specimens) {
   const partsPanel = s.parts.length ? `<aside class="cp" id="cp" aria-hidden="true" aria-labelledby="cp-h">
     <div class="cp-head"><span class="label label--accent" id="cp-h">Components · ${s.parts.length} · Nº ${s.num}</span><button class="close" type="button" data-cp-close>Close</button></div>
     <ol class="cp-list">${s.parts.map((p, k) => `<li><b>${String(k + 1).padStart(2, '0')}</b><div><span class="cp-n">${esc(p)}</span>${(s.partNotes || [])[k] ? `<p>${esc(s.partNotes[k])}</p>` : ''}</div></li>`).join('')}</ol>
-    <p class="cp-foot mono-sm">Every part is mounted at 1:1 on clear standoffs, in the order it came out.</p>
+    <p class="cp-foot mono-sm">Each part is mounted at 1:1 on clear standoffs.</p>
   </aside><div class="scrim" id="cp-scrim"></div>` : '';
   const frameQuad = [cell('Size', dimTxt), cell('Frame', frameBits.length ? frameBits.map((b) => b[0].toUpperCase() + b.slice(1)).join(', ') + ' shadowbox' : 'Shadowbox'),
     cell('Mounted', 'At 1:1 on clear standoffs over a printed plate'), cell('Edition', s.edition ? `${s.edition} · Nº ${s.num}` : `Nº ${s.num}`)].join('');
@@ -320,7 +320,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=45"></script>
-<script src="js/site.js?v=45"></script>
+<script src="js/site.js?v=46"></script>
 </body>
 </html>
 `;
@@ -422,7 +422,7 @@ updateLd('submit.html', (g) => {
   const product = {
     '@type': 'Product', '@id': BASE + '/submit#commission',
     name: 'Custom Framed Teardown of Your Device (Commission)',
-    description: 'Send in your old phone, Game Boy, iPod or camera. It is dissected by hand, every component mounted at true 1:1 scale above a custom printed plate, framed in a white wood shadowbox and numbered, with your note on the plate.',
+    description: 'Send in your old phone, Game Boy, iPod or camera. It is dissected by hand, its components mounted at true 1:1 scale above a custom printed plate, framed in a white wood shadowbox and numbered, with your note on the plate.',
     brand: { '@type': 'Brand', name: 'Techsidermy Lab' }, category: 'Framed wall art',
     image: [BASE + '/assets/img/0001-wall.jpg', BASE + '/assets/img/0001-plate.webp', BASE + '/assets/img/0001-blueprint.webp'],
     url: BASE + '/submit', offers
@@ -437,7 +437,7 @@ updateLd('submit.html', (g) => {
   const statusLine = (s) => forSale(s) ? `for sale, $${Number(s.price).toLocaleString('en-US')}` : s.kind === 'commission' ? 'private commission' : (s.statusLabel || 'lab specimen').toLowerCase();
   write('llms.txt', `# Techsidermy Lab
 
-> Techsidermy Lab (techsidermy.store) is an online store and studio in Arizona that sells framed teardown art. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, every component mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
+> Techsidermy Lab (techsidermy.store) is an online store and studio in Arizona that sells framed teardown art. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, their components mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
 
 ## Shop
 - [Shop the Archive](${BASE}/archive): one-of-one framed specimens; pieces marked for sale can be bought on their page

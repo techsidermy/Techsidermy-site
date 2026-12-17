@@ -989,10 +989,9 @@
       $$('.choices--size label', form).forEach((l) => l.classList.toggle('sug', !!s && l.previousElementSibling.value === s));
       note.classList.remove('warn');
       if (!c) { note.textContent = ''; return; }
-      if (!s || c === s) { note.textContent = 'Final size is confirmed at intake, once we see every part.'; return; }
+      if (!s || c === s) { note.textContent = 'Your pick. We lay the specimen out to suit this frame.'; return; }
       if (ORDER.indexOf(c) < ORDER.indexOf(s)) {
-        note.classList.add('warn');
-        note.textContent = 'Going smaller means curating. If not every part fits, we choose the ones that tell its story best. Want to sign off on the selection? Request a plate proof in the next step.';
+        note.textContent = 'A tighter composition: we choose the parts that read best at this size. Want to see the layout first? Request a plate proof in the next step.';
       } else {
         note.textContent = 'Going bigger gives the parts more room to breathe: a gallery-style float with open space around the specimen.';
       }
@@ -1013,7 +1012,7 @@
     const sizeLine = () => {
       const c = v('frame_size'); if (!c || !TIERS[c]) return '';
       const s = sugIn ? sugIn.value : '';
-      return `${c} · ${TIERS[c].frame}${s && s !== c ? ` (suggested ${s})` : ''}`;
+      return `${c} · ${TIERS[c].frame}`;
     };
     function buildPrice() {
       const box = $('#price-break'), t = TIERS[v('frame_size')];
@@ -1023,7 +1022,7 @@
       box.innerHTML = `
         <div class="pb-row"><span>Commission · size ${v('frame_size')} (${t.frame})</span><span>${money(t.price)}</span></div>
         <div class="pb-row"><span>Insured return shipping</span><span>Next step</span></div>
-        <p class="pb-note">Your return address and the shipping to it come on the payment step, with the final total before you pay. One payment, secured by Stripe; nothing due later. If we can't take your device, you're refunded in full; if it needs a different frame size, we ask before charging the difference.</p>`;
+        <p class="pb-note">Your return address and the shipping to it come on the payment step, with the final total before you pay. One payment, secured by Stripe; nothing due later. If we can't take your device, you're refunded in full; if it truly needs a bigger frame, we ask before charging anything more.</p>`;
     }
 
     function buildPreview() {
@@ -1035,7 +1034,8 @@
         ['Origin', v('ship_from')],
         ['From', v('name')],
         ['For', v('recipient')],
-        ['Proof', form.elements.plate_proof && form.elements.plate_proof.checked ? 'Plate proof requested' : '']
+        ['Proof', form.elements.plate_proof && form.elements.plate_proof.checked ? 'Plate proof requested' : ''],
+        ['Spare parts', form.elements.return_parts && form.elements.return_parts.checked ? 'Send back with the piece' : '']
       ].filter(([, x]) => x);
       $('#preview').innerHTML = `
         <header><span class="label">Intake record · draft</span><span class="label label--accent">Nº pending</span></header>

@@ -83,8 +83,8 @@ exports.handler = async (event) => {
         row = await patch({ stripe_session: s.id, pay_url: s.url });
         const sent = await mail({
           subject: `Size change for your ${x.device}`,
-          html: M.layout({ preheader: `${M.money(diff)} difference for size ${q.size}.`, eyebrow: 'Size change', title: `Moving up to size ${q.size}`,
-            body: M.p(`Hi ${M.esc(first)}, once we laid out every part of your ${M.esc(x.device)}, it needs more room than a size ${M.esc(was)} frame gives it. We’re moving it to <b style="color:#0F1215">size ${M.esc(q.size)} (${M.esc(t.frame)})</b>.`)
+          html: M.layout({ preheader: `${M.money(diff)} difference for size ${q.size}.`, eyebrow: 'Size change', title: `A bigger frame for your ${M.esc(x.device)}`,
+            body: M.p(`Hi ${M.esc(first)}, once we laid out your ${M.esc(x.device)}, it truly needs more room than a size ${M.esc(was)} frame gives it. We’d move it to <b style="color:#0F1215">size ${M.esc(q.size)} (${M.esc(t.frame)})</b>.`)
               + M.facts([['Size ' + q.size + ' with shipping', M.money(newTotal)], ['Already paid', M.money(x.paid)], ['Difference', M.money(diff)]])
               + M.p('Rather keep the smaller frame? Reply to this email and we’ll curate the parts to fit instead.'),
             cta: { label: `Pay ${M.money(diff)}`, href: s.url } }),
