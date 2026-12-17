@@ -69,8 +69,8 @@ def page(slug, title, desc, ogt, label, h1, lede, summary, secs, other):
 </main>
 
 <footer data-site-foot></footer>
-<script src="js/data.js?v=45"></script>
-<script src="js/site.js?v=47"></script>
+<script src="js/data.js?v=46"></script>
+<script src="js/site.js?v=48"></script>
 </body>
 </html>
 '''
@@ -99,7 +99,7 @@ terms=[
  '<b>Frame size is your choice.</b> If a device truly can’t fit the size you picked, we’ll ask you before changing anything, and you decide whether to move up or keep the smaller frame with a tighter layout.',
  '<b>Composition.</b> Not every part has to be mounted. We lay each specimen out for how it reads on the wall, and every part is catalogued either way. If you want to approve the layout, request a plate proof.',
  '<b>Unmounted parts</b> stay with us and become our property, unless you ticked the box at intake asking for them back. If you did, we pack them with your finished piece.',
- '<b>Timelines</b> are estimates. Work is scheduled in the order devices arrive. If you need it by a date, tell us at intake and we’ll tell you honestly whether we can make it.',
+ '<b>Timelines</b> are estimates. Work is scheduled in the order devices arrive. If you need it by a date, reply to your confirmation email and we’ll tell you honestly whether we can make it.',
  '<b>Your note</b> is printed on the plate as you wrote it, up to 80 characters. We may decline a note that is unlawful, hateful or infringes someone else’s rights, and we’ll ask you for another.',
  '<b>We may decline</b> any device before work starts, for any reason, including safety, condition or doubts about ownership. If we do, you’re refunded in full and we return the device at our cost.')),
 ('ownership','Ownership of the device you send', P(
@@ -151,7 +151,7 @@ privacy=[
  '<b>Contact details:</b> your name and email address.',
  '<b>Order details:</b> what you bought or commissioned, prices, and your shipping address and phone number if you give one at checkout.',
  '<b>Payments:</b> handled by Stripe. We see the amount, the last four digits and the card brand. We never see or store your full card number.',
- '<b>Commission details:</b> your device and its condition, optional serial number or IMEI, photos you upload, your story, the note for your plate, who it’s for and messages you send us from your status page.',
+ '<b>Commission details:</b> your device and its condition, optional serial number or IMEI, a photo if you upload one, the note for your plate and messages you send us from your status page.',
  '<b>Records of what you confirmed:</b> when you submit a device, we record that you accepted these terms and confirmed ownership, with the date and time and the network address your submission came from.',
  '<b>Email activity:</b> which lists you’re on, when you joined, and when you click a link in one of our emails, so we can stop emailing people who aren’t interested.',
  '<b>Site visits:</b> we use Umami, a privacy-friendly analytics service that doesn’t use cookies or track you across sites. It counts visits, pages and anonymous events like “added to cart”.',

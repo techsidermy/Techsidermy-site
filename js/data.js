@@ -37,7 +37,7 @@ window.SPECIMENS = [
     statusLabel: 'Pre-order',
     preorder: true,         // still on the bench: sells now, ships when finished. Remove this line (and set statusLabel 'For sale') once it's done
     kind: 'edition',
-    price: 249,             // pre-order price; shipping $38 from the frame size (16 × 20 in)
+    price: 249,             // pre-order price; shipping $25 from the frame size (16 × 20 in)
     priceAfter: 299,        // retail once finished: when it's done set price: 299 and remove preorder + priceAfter
     size: '16 × 20 in · white wood',
     edition: '1 of 1',
@@ -107,7 +107,7 @@ window.SPECIMENS = [
     statusLabel: 'Pre-order',
     preorder: true,         // still on the bench: sells now, ships when finished
     kind: 'edition',
-    price: 179,             // pre-order price; shipping $28 from the frame size (11 × 14 in)
+    price: 179,             // pre-order price; shipping $16 from the frame size (11 × 14 in)
     priceAfter: 199,        // retail once finished: set price: 199 and remove preorder + priceAfter
     size: '11 × 14 in · white wood',
     edition: '1 of 1',
@@ -208,10 +208,10 @@ window.COMMISSION = {
   // ship = insured return shipping, charged on top of price as its own line at checkout.
   // These numbers are also what Stripe charges: the build copies them to netlify/lib/pricing.json.
   tiers: {
-    S:  { frame: '8 × 10 in',  price: 199, shop: 149, pre: 139, ship: 20 },
-    M:  { frame: '11 × 14 in', price: 249, shop: 199, pre: 179, ship: 28 },
-    L:  { frame: '16 × 20 in', price: 349, shop: 299, pre: 249, ship: 38 },
-    XL: { frame: '22 × 28 in', price: 549, shop: 459, pre: 429, ship: 55 }
+    S:  { frame: '8 × 10 in',  price: 199, shop: 149, pre: 139, ship: 12 },
+    M:  { frame: '11 × 14 in', price: 249, shop: 199, pre: 179, ship: 16 },
+    L:  { frame: '16 × 20 in', price: 349, shop: 299, pre: 249, ship: 25 },
+    XL: { frame: '22 × 28 in', price: 549, shop: 459, pre: 429, ship: 39 }
   },
   // Suggested size per device type (keys match the form's device_type values). null = sized at intake.
   types: {

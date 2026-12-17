@@ -1039,10 +1039,9 @@
         ['Frame', sizeLine()],
         ['Issued', v('year')],
         ['Serial', v('serial')],
-        ['Condition', [v('powers_on'), v('battery')].filter(Boolean).join(' · ')],
+        ['Condition', v('powers_on')],
         ['Origin', v('ship_from')],
         ['From', v('name')],
-        ['For', v('recipient')],
         ['Proof', form.elements.plate_proof && form.elements.plate_proof.checked ? 'Plate proof requested' : ''],
         ['Spare parts', form.elements.return_parts && form.elements.return_parts.checked ? 'Send back with the piece' : '']
       ].filter(([, x]) => x);

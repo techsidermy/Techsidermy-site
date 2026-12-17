@@ -3,22 +3,22 @@
     "S": {
       "frame": "8 × 10 in",
       "price": 199,
-      "ship": 20
+      "ship": 12
     },
     "M": {
       "frame": "11 × 14 in",
       "price": 249,
-      "ship": 28
+      "ship": 16
     },
     "L": {
       "frame": "16 × 20 in",
       "price": 349,
-      "ship": 38
+      "ship": 25
     },
     "XL": {
       "frame": "22 × 28 in",
       "price": 549,
-      "ship": 55
+      "ship": 39
     }
   },
   "deviceGraceDays": 14
