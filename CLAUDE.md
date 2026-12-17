@@ -4,6 +4,12 @@ Techsidermy dissects obsolete devices and preserves them as framed, numbered spe
 wood shadowboxes; larger series pieces at 24 × 36). Tagline: "Specimens of obsolete technology."
 Tone: clinical, museum-meets-gallery, quiet confidence. Based in Arizona.
 
+## Deploys cost credits (read first)
+Netlify bills 15 credits per production deploy (every push to `main`); the Personal plan has 1,000 credits/month (~66 deploys)
+and the whole site, checkout and functions pause when they run out (happened Dec 17, 2026). Commit to `redesign` locally, test
+locally, and merge + push to `main` in batches: at most about once a day, and only when Chase OKs a batch. Never push to main
+for a one-line tweak on its own.
+
 ## Stack
 Static HTML/CSS/JS. No framework. The only build step is `node tools/build.mjs` (no dependencies), run by
 Netlify on deploy: it writes `specimen-<num>.html` pages, the Archive catalogue index and `sitemap.xml`
