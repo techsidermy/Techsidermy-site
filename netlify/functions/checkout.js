@@ -33,7 +33,9 @@ exports.handler = async (event) => {
   /* ----- new submission ----- */
   if (!UUID.test(d.intake_id || '')) return M.json(400, { error: 'missing intake id' });
   if (!d.email || !/^\S+@\S+\.\S+$/.test(d.email)) return M.json(400, { error: 'email required' });
-  const row = { id: d.intake_id, ...rowFromForm(d) };
+  const h = event.headers || {};
+  const ip = h['x-nf-client-connection-ip'] || String(h['x-forwarded-for'] || '').split(',')[0].trim() || null;
+  const row = { id: d.intake_id, ...rowFromForm(d, ip) };
   if (!row.frame_size) return M.json(400, { error: 'pick a frame size' });
 
   // Save first. If the form is resubmitted (double tap, back button) the same id just updates.

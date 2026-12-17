@@ -46,7 +46,7 @@ exports.handler = async (event) => {
   // 2 · save it here if it never arrived
   if (!x) {
     try {
-      [x] = await M.svc('specimens', { method: 'POST', body: JSON.stringify({ ...(id ? { id } : {}), ...rowFromForm(d), photo_url: photo }) });
+      [x] = await M.svc('specimens', { method: 'POST', body: JSON.stringify({ ...(id ? { id } : {}), ...rowFromForm(d, d.ip || null), photo_url: photo }) });
       out.savedHere = true;
     } catch (e) { out.saveError = String(e.message || e); }
   } else if (photo && !x.photo_url) {

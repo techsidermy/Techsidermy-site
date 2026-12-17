@@ -23,7 +23,7 @@
 <!-- /seo -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=59">
+<link rel="stylesheet" href="css/site.css?v=60">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -149,6 +149,8 @@
               <div class="fields">
                 <div class="field"><label for="model">Make and model</label><input id="model" name="model" placeholder="e.g. Game Boy Color, iPod Classic" required></div>
                 <div class="field"><label for="year">Year, roughly</label><input id="year" name="year" placeholder="e.g. 1998" inputmode="numeric"></div>
+                <div class="field full"><label for="serial">Serial number or IMEI (optional)</label><input id="serial" name="serial" maxlength="40" autocomplete="off" placeholder="Usually under the battery or in Settings → About">
+                  <span class="hint">Helps us confirm it’s yours when it arrives.</span></div>
                 <div class="field"><span class="lab">Does it power on?</span>
                   <div class="choices">
                     <input type="radio" id="p1" name="powers_on" value="Powers on"><label for="p1">Yes</label>
@@ -205,7 +207,8 @@
               <div style="display:grid; gap:14px">
                 <label class="check"><input type="checkbox" name="ack_data" required><span>I'll factory-reset the device and remove any accounts or locks before shipping.</span></label>
                 <label class="check"><input type="checkbox" name="ack_risk" required><span>I understand older devices can be brittle, and any part that breaks during dissection is mounted as-is.</span></label>
-                <label class="check"><input type="checkbox" name="ack_terms" required><span>I'm paying the full price now and understand commissions are final. If the lab can't take my device, I'm refunded in full. If it truly needs a bigger frame, I'm asked first.</span></label>
+                <label class="check"><input type="checkbox" name="ack_owner" required><span>I'm 18 or older and I own this device, or have the owner's permission to have it dissected. It isn't lost, stolen or under an unpaid carrier contract, and I understand dissection is permanent.</span></label>
+                <label class="check"><input type="checkbox" name="ack_terms" required><span>I'm paying the full price now and understand commissions are final. If the lab can't take my device, I'm refunded in full. If it truly needs a bigger frame, I'm asked first. I agree to the <a href="terms.html#commissions" target="_blank" rel="noopener"><u>Terms</u></a> and <a href="privacy.html" target="_blank" rel="noopener"><u>Privacy Policy</u></a>.</span></label>
               </div>
             </div>
 
@@ -310,6 +313,6 @@
 
 <footer data-site-foot></footer>
 <script src="js/data.js?v=45"></script>
-<script src="js/site.js?v=46"></script>
+<script src="js/site.js?v=47"></script>
 </body>
 </html>

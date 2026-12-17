@@ -103,9 +103,16 @@
           <div><h4>Submissions</h4><a href="submit.html">Submit a specimen</a><a href="submit.html#process">The process</a><a href="status.html">Track your specimen</a><a href="submit.html#protocols">Protocols</a></div>
           <div><h4>Contact</h4><a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">@techsidermy.lab</a><a href="mailto:techsidermy@gmail.com">techsidermy@gmail.com</a><p>Arizona</p></div>
         </div>
-        <div class="foot-base"><span class="label">© ${new Date().getFullYear()} Techsidermy Lab</span><span class="label">Specimens of obsolete technology</span></div>
+        <div class="foot-base"><span class="label">© ${new Date().getFullYear()} Techsidermy Lab</span><nav class="foot-legal" aria-label="Legal"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="archive.html#returns">Returns</a></nav></div>
       </div>`;
   }
+
+  /* legal pages: highlight the section being read in the contents */
+  (function () {
+    const links = $$('.lg-toc a'); if (!links.length || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-30% 0px -60% 0px' });
+    $$('.lg-sec').forEach((x) => io.observe(x));
+  })();
 
   /* footer: Bench Access sign-up (list "notes"; TSD_SUBSCRIBE is defined further down, used at submit time) */
   const fn = $('#foot-notes');
@@ -686,6 +693,7 @@
         <button type="submit" class="co-pay" id="co-go" disabled><i></i><span>Pay ${money(p.price + ship)}</span></button>
         <p class="co-err" id="co-err" role="alert"></p>
         <p class="co-trust">Secured by Stripe · ships framed and insured · ${(window.RETURNS || {}).shopDays || 7}-day returns</p>
+        <p class="co-legal">By paying you agree to our <a href="terms.html#shop" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>
       </form>`;
     paintEta();
     $('#co-scrim').classList.add('on');
@@ -1030,6 +1038,7 @@
         ['Device', [v('device_type'), v('model')].filter(Boolean).join(' · ')],
         ['Frame', sizeLine()],
         ['Issued', v('year')],
+        ['Serial', v('serial')],
         ['Condition', [v('powers_on'), v('battery')].filter(Boolean).join(' · ')],
         ['Origin', v('ship_from')],
         ['From', v('name')],

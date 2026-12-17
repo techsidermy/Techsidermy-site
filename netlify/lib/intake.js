@@ -9,7 +9,14 @@ function deviceName(d) {
   return [clip(d.model, 200), d.year ? `(${clip(d.year, 20)})` : ''].filter(Boolean).join(' ') || clip(d.device_type, 100) || 'Device';
 }
 
-function rowFromForm(d) {
+/* the legal record: what the client confirmed at intake, when and from where (Terms › Ownership) */
+const TERMS_VERSION = '2026-12-17';
+function ackLine(d, ip) {
+  const yes = (v) => v === true || v === 'on' || v === 'true' || v === 'Yes';
+  const got = [yes(d.ack_owner) && 'owner + not stolen + 18+', yes(d.ack_data) && 'data removed', yes(d.ack_risk) && 'breakage', yes(d.ack_terms) && `terms ${TERMS_VERSION}`].filter(Boolean);
+  return got.length ? `Confirmed at intake: ${got.join(', ')} · ${new Date().toISOString()}${ip ? ' · ' + ip : ''}` : null;
+}
+function rowFromForm(d, ip) {
   const size = tier(d.frame_size) ? d.frame_size : null;
   const t = size ? tier(size) : null;
   const internal = [
@@ -17,12 +24,14 @@ function rowFromForm(d) {
     d.battery && `Battery: ${d.battery}`,
     d.ship_from && `Ships from: ${d.ship_from}`,
     d.needed_by && `Needed by: ${d.needed_by}`,
+    d.serial && `Serial/IMEI: ${d.serial}`,
     d.plate_proof && `Plate proof: ${d.plate_proof}`,
     d.return_parts && 'Return spare parts: YES, pack unmounted parts with the piece',
     d.recipient && `Recipient: ${d.recipient}`,
     d.suggested_size && d.suggested_size !== size && `Suggested size was ${d.suggested_size}`,
-    d.heard && `Heard about us: ${d.heard}`
-  ].filter(Boolean).map((s) => clip(s, 300)).join('\n');
+    d.heard && `Heard about us: ${d.heard}`,
+    ackLine(d, ip)
+  ].filter(Boolean).map((s) => clip(s, 400)).join('\n');
   return {
     device: deviceName(d), kind: 'commission', stage: 'submitted',
     customer_name: clip(d.name, 120), customer_email: clip(d.email, 200),
