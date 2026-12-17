@@ -60,7 +60,6 @@ def page(slug, title, desc, ogt, label, h1, lede, summary, secs, other):
     <div class="wrap lg-grid">
       <nav class="lg-toc" aria-label="Sections"><span class="label">Contents</span>{toc}</nav>
       <article class="lg-doc">
-        <div class="lg-short"><span class="label">The short version</span><ul>{summ}</ul><p class="mono-sm">The full text below is what applies.</p></div>
         {body}
         <p class="lg-end mono-sm">Techsidermy Lab · {ADDR} · {M}</p>
       </article>
@@ -78,131 +77,99 @@ P=lambda *x: ''.join(f'<p>{s}</p>' for s in x)
 UL=lambda *x: '<ul>'+''.join(f'<li>{s}</li>' for s in x)+'</ul>'
 
 terms=[
-('who','Who we are and these terms', P(
- f'Techsidermy Lab (“Techsidermy”, “we”, “us”) dissects obsolete electronic devices and preserves them as framed specimens. We’re based in Flagstaff, Arizona. Our mailing address is {ADDR} and you can reach us at {M}.',
- 'These terms apply when you use techsidermy.store, buy a piece from the Archive, commission a specimen from your own device, donate or sell a device to us, or join one of our email lists. By doing any of those things you agree to them. If you don’t agree, please don’t use the site or our services.',
- 'You must be at least 18 years old to buy from us, commission a specimen or send us a device.')),
-('shop','Buying from the Archive', P(
- 'Every piece in the Archive is one of one. A piece is yours once your payment is confirmed; adding it to your cart doesn’t reserve it, and an open checkout holds it for 30 minutes.',
- 'Prices are in US dollars. Insured shipping is added as its own line at checkout, before you pay. Sales tax is charged where the law requires it. If a price is clearly wrong because of an error, we may cancel the order and refund you in full.',
- '<b>Pre-orders.</b> A pre-order piece is paid for now and ships when it’s finished. Delivery dates are estimates. If we can’t finish it, you’re refunded in full.',
- '<b>Bench Access pricing.</b> During an early window, members may buy at a member price. Member links are personal; we may cancel orders placed through a shared or misused link and refund them.')),
-('shipping','Shipping, delivery and damage', P(
- 'Finished pieces ship from Arizona, double-boxed, corner-protected and insured, with tracking. We ship within the United States. Risk of loss passes to you when the carrier delivers the package to the address you gave us.',
- f'If a piece arrives damaged, email {M} within 48 hours of delivery with photos of the piece and the packaging, and keep everything until the claim is settled. We’ll repair, replace or refund it, depending on what’s possible for a one-of-one piece.',
- 'If a package is returned to us as undeliverable, we’ll contact you to arrange reshipping at your cost. If we can’t reach you within 90 days, we may treat the piece as abandoned.')),
+('agreement','Agreement', P(
+ f'These Terms of Service and Sale (“Terms”) govern your use of techsidermy.store (the “Site”) and every purchase, commission, donation, sale and email subscription with Techsidermy Lab (“Techsidermy,” “we,” “us”), {ADDR}. By using the Site or our services you accept these Terms. If you do not accept them, do not use the Site or our services.',
+ 'You must be at least 18 years old to make a purchase, place a commission or send us a device.')),
+('shop','Archive purchases', P(
+ 'Each piece in the Archive is unique. A sale is complete when payment is confirmed. Items in a cart are not reserved; an open checkout holds a piece for 30 minutes.',
+ 'Prices are in US dollars. Shipping is charged separately at checkout, and sales tax where required by law. We may cancel any order placed at an erroneous price and refund it in full.',
+ 'Pre-order pieces are paid for at purchase and ship on completion. Delivery dates are estimates. If we cannot complete a pre-order piece, the purchase price is refunded in full.',
+ 'Bench Access member pricing is personal to the member. Orders placed through a shared or misused member link may be cancelled and refunded.')),
+('shipping','Shipping and risk of loss', P(
+ 'We ship insured, with tracking, within the United States. Risk of loss passes to you on delivery by the carrier to the address you provided.',
+ f'Damage in transit must be reported to {M} within 48 hours of delivery, with photographs of the piece and packaging, which must be retained until the claim is resolved. We will, at our option, repair, replace or refund the piece.',
+ 'Packages returned as undeliverable will be reshipped at your expense. A piece unclaimed 90 days after we attempt to contact you is deemed abandoned.')),
 ('returns','Returns and cancellations', P(
- f'<b>Shop pieces</b> can be returned within 7 days of delivery, in the condition they arrived. Email {M} with your specimen number to start a return. You pay return shipping, and the piece must be packed as it was shipped. We refund the purchase price once it arrives back undamaged; original shipping isn’t refunded.',
- '<b>Commissions are final.</b> Each one is built by hand from your own device, so it can’t be returned, exchanged or cancelled once dissection has started. Before your device arrives, you can cancel and we’ll refund what you paid, less any payment-processing fees we can’t recover.')),
-('commissions','Commissions', P(
- 'When you commission a specimen, you pay in full at submission and send us your device. We dissect it by hand, mount its components on a plate made for it and frame it in the size you chose.')+UL(
- '<b>Frame size is your choice.</b> If a device truly can’t fit the size you picked, we’ll ask you before changing anything, and you decide whether to move up or keep the smaller frame with a tighter layout.',
- '<b>Composition.</b> Not every part has to be mounted. We lay each specimen out for how it reads on the wall, and every part is catalogued either way. If you want to approve the layout, request a plate proof.',
- '<b>Unmounted parts</b> stay with us and become our property, unless you ticked the box at intake asking for them back. If you did, we pack them with your finished piece.',
- '<b>Timelines</b> are estimates. Work is scheduled in the order devices arrive. If you need it by a date, reply to your confirmation email and we’ll tell you honestly whether we can make it.',
- '<b>Your note</b> is printed on the plate as you wrote it, up to 80 characters. We may decline a note that is unlawful, hateful or infringes someone else’s rights, and we’ll ask you for another.',
- '<b>We may decline</b> any device before work starts, for any reason, including safety, condition or doubts about ownership. If we do, you’re refunded in full and we return the device at our cost.')),
-('ownership','Ownership of the device you send', P(
- 'This section protects you, us and the device’s rightful owner. When you send us a device, for a commission, a donation or a sale, you confirm that:')+UL(
- 'you own it outright, or you have the owner’s permission to have it dissected and you can show it;',
- 'it isn’t lost, stolen or reported as either, and hasn’t been obtained by fraud;',
- 'it isn’t subject to an unpaid carrier contract, financing agreement, lease, lien or insurance claim;',
- 'it isn’t evidence in any investigation or legal matter, and isn’t subject to any legal hold; and',
- 'you understand that dissection permanently destroys it as a working device. It can’t be restored or reassembled.')+P(
- '<b>Checks.</b> We may check a device’s serial number or IMEI against lost-and-stolen databases before work starts, and we may ask you for proof of ownership.',
- '<b>If a device is reported lost or stolen</b>, appears in a lost-and-stolen database, or someone with a better claim to it contacts us, we will stop work, keep the device secure, and may release it to law enforcement or its rightful owner. We cooperate with lawful requests from law enforcement and may share the information you gave us with them. In that case your commission is cancelled. Any refund is at our discretion and may be reduced by the costs we’ve incurred, or withheld where we reasonably believe the device was obtained unlawfully.',
- '<b>Responsibility.</b> If what you confirmed above turns out not to be true, you are responsible for any claim, loss or cost that follows, and you agree to cover them for us (see “Your responsibility to us”). Reporting a device stolen after asking us to dissect it doesn’t make us responsible for its loss.')),
-('data','Your data on the device', P(
- 'Before you ship, please back up anything you want to keep, sign out of every account, turn off Find My, activation and other locks, and factory-reset the device. Remove SIM and memory cards.',
- 'We never power on, unlock, access, copy or recover data from submitted devices. Storage chips are mounted as components and are never read. Because the device is permanently dismantled, any data left on it can’t be returned to you, and we aren’t responsible for its loss. If a device arrives locked or with accounts still signed in, we may pause until you remove them remotely.')),
-('safety','Batteries, hazards and breakage', P(
- 'Every battery is fully discharged and its terminals sealed before mounting. Swollen, leaking or damaged batteries can’t be shipped or mounted; if one arrives, we recycle it responsibly and note it on the plate as removed for safety. Please don’t ship a device with a damaged battery; follow your carrier’s rules for shipping lithium batteries.',
- 'Old plastic, glass and ribbon cables can be brittle. We work slowly and carefully, but parts can break during dissection. A broken part is preserved and mounted as-is, as part of the specimen’s record, and doesn’t entitle you to a refund.',
- 'Specimens are framed art, not toys and not working electronics. They contain small parts and should be kept out of reach of young children and pets. Hang them securely on hardware rated for their weight, away from direct sun, heat and moisture.')),
-('donations','Donating or selling a device to us', P(
- 'If you donate a device, you give us full ownership of it. If it becomes a specimen and you’d like, we print your quote on its plate and credit you as its donor, by the name you give us, when it’s listed. We aren’t obliged to make every donated device into a specimen.',
- 'If you’d like to sell us a device, we’ll make you an offer based on fair market value. You’re free to decline it; we’re free not to make one. Ownership passes to us when we pay you.',
- 'Everything in “Ownership of the device you send” applies to donated and sold devices too.')),
-('ip','Our work, your piece and other brands', P(
- 'The site, our photographs, plate designs, blueprints, diagrams, writing and the Techsidermy name are ours. Please don’t copy or reuse them without permission.',
- 'You own the physical piece you buy or commission. You’re welcome to photograph it and share it. Buying it doesn’t give you rights to reproduce our designs commercially.',
- 'We may photograph commissioned pieces and share them in the Archive, on social media and in our emails, along with your note and first name. If you’d rather we didn’t, tell us at intake or by email and we’ll keep it private.',
- 'Device names and brands, such as Nintendo, Apple, Sony and Olympus, belong to their owners. We use them only to say what a specimen is. Techsidermy isn’t affiliated with or endorsed by any manufacturer.')),
+ f'Archive pieces may be returned within 7 days of delivery in their original condition and packaging. Contact {M} with the specimen number before returning. Return shipping is at your expense. The purchase price is refunded on receipt of the undamaged piece; shipping charges are not refunded.',
+ 'Commissions are final and may not be returned, exchanged or cancelled once dissection has begun. A commission cancelled before we receive the device is refunded less non-recoverable payment-processing fees.')),
+('commissions','Commissions', UL(
+ '<b>Frame size</b> is selected by you. If a device cannot physically fit the selected size, we will contact you before making any change or charge.',
+ '<b>Composition</b> is at our discretion. Not every component is necessarily mounted. A plate proof may be requested at intake.',
+ '<b>Unmounted components</b> become our property unless you request their return at intake, in which case they are shipped with the finished piece.',
+ '<b>Timelines</b> are estimates only.',
+ '<b>Plate notes</b> are printed as submitted, up to 80 characters. We may refuse a note that is unlawful, offensive or infringes the rights of others.',
+ '<b>Refusal.</b> We may decline any device before work begins. A declined commission is refunded in full and the device returned at our expense.')),
+('ownership','Ownership of devices', P('By sending us a device for a commission, donation or sale, you represent and warrant that:')+UL(
+ 'you are its lawful owner, or are authorized in writing by its owner to have it dissected;',
+ 'it is not lost or stolen, has not been reported as such, and was not obtained by fraud;',
+ 'it is not subject to any unpaid carrier contract, financing agreement, lease, lien or insurance claim;',
+ 'it is not subject to any investigation, legal proceeding or legal hold; and',
+ 'you understand that dissection is permanent and the device cannot be restored.')+P(
+ 'We may verify serial numbers or IMEIs against lost-and-stolen databases and may require proof of ownership.',
+ 'If a device is reported lost or stolen, is listed in such a database, or is claimed by a third party with a superior right, we may suspend work, retain the device, and release it to law enforcement or its rightful owner. We cooperate with lawful requests from law enforcement and may disclose information you provided. The commission is then cancelled; any refund is at our sole discretion and may be reduced by costs incurred or withheld where we reasonably believe the device was obtained unlawfully.',
+ 'You are solely responsible for the accuracy of these representations. A report of loss or theft made after a device is delivered to us does not make us liable for its dissection.')),
+('data','Data on devices', P(
+ 'You are responsible for backing up, removing and erasing all data, accounts, locks and removable media before shipping. We do not power on, access, copy or recover data from devices, and storage components are not read. We are not liable for any data remaining on a device. Work on a device that arrives locked or signed in may be suspended until it is released.')),
+('safety','Batteries, breakage and use', P(
+ 'Batteries are discharged and their terminals sealed before mounting. Swollen, leaking or damaged batteries are removed and recycled and are not mounted. You must comply with carrier regulations for shipping lithium batteries.',
+ 'Components may break during dissection because of age or condition. Broken components are mounted as-is; breakage is not grounds for a refund.',
+ 'Pieces are decorative art. They are not toys, are not functional electronics, and contain small parts. Keep them away from young children and pets and mount them on hardware rated for their weight.')),
+('donations','Donations and sales to us', P(
+ 'A donated device becomes our property on receipt. If it is made into a specimen, the donor may be credited by name and quoted on the plate, at the donor’s option. We are not obligated to use any donated device.',
+ 'For a device offered for sale, we may make an offer based on fair market value. Neither party is obligated to complete the sale. Title passes to us on payment.',
+ 'The “Ownership of devices” section applies to all donations and sales.')),
+('ip','Intellectual property', P(
+ 'The Site and its content, including photographs, plate designs, blueprints, diagrams, text and the Techsidermy name, are owned by us and may not be reproduced without permission.',
+ 'Purchase of a piece conveys ownership of the physical piece only, not any right to reproduce our designs. You may photograph and share your piece for non-commercial purposes.',
+ 'We may photograph commissioned pieces and publish them, with the plate note and the client’s first name, unless the client asks us not to at intake or in writing.',
+ 'Product names and brands belong to their respective owners and are used only to identify the devices. We are not affiliated with or endorsed by any manufacturer.')),
 ('lists','Email lists and Bench Access', P(
- 'Joining a list or Bench Access is free and optional. You can leave any time with the link at the bottom of every email. Bench Access perks, including early windows, member prices, Salvage Yard pieces and votes, may change or end at any time.',
- 'Votes and suggestions help us decide what to dissect next, but they aren’t binding. If you send us a suggestion, idea or feedback, we may use it freely, without owing you anything, and we may credit you by first name or member number.')),
-('liability','Disclaimers and limits of liability', P(
- 'Our pieces are handmade from used devices. Natural variation, wear from the device’s life and small imperfections are part of each specimen and aren’t defects. Photos and diagrams on the site are representative.',
- 'Apart from what we promise in these terms, our site and services are provided “as is”. To the fullest extent the law allows, we disclaim all other warranties, including merchantability and fitness for a particular purpose.',
- 'To the fullest extent the law allows, we aren’t liable for indirect, incidental, special or consequential losses, including loss of data, sentimental value or profits. Our total liability for any claim relating to a purchase, commission or device is limited to the amount you paid us for it. Nothing in these terms limits any liability that can’t be limited by law.')),
-('indemnity','Your responsibility to us', P(
- 'You agree to cover any claim, loss, damage or cost, including reasonable legal fees, that we face because you broke these terms, because something you confirmed about a device you sent us wasn’t true, or because the note, photo or material you gave us infringes someone else’s rights.')),
-('law','Disputes and governing law', P(
- f'If something goes wrong, please email {M} first. Most problems can be fixed quickly that way, and we’ll try in good faith for 30 days before either of us takes it further.',
- 'These terms are governed by the laws of the State of Arizona, without regard to its conflict-of-law rules. Any dispute that isn’t resolved informally will be heard in the state or federal courts located in Coconino County, Arizona, and you and we both agree to that venue. Either of us may bring a qualifying claim in small claims court instead.')),
-('changes','Changes and everything else', P(
- 'We may update these terms. The version in effect when you place an order or submit a device is the one that applies to it. We’ll note the effective date at the top.',
- 'If any part of these terms can’t be enforced, the rest still applies. Not enforcing a part right away doesn’t waive it. These terms, our Privacy Policy and anything you confirmed at checkout or intake are the whole agreement between us.')),
+ 'Subscriptions, including Bench Access, are free and may be cancelled at any time through the link in each email. Membership benefits may be changed or discontinued at any time. Votes are advisory only. Suggestions and feedback you submit may be used by us without restriction or compensation.')),
+('liability','Disclaimers and limitation of liability', P(
+ 'Pieces are handmade from used devices; wear, variation and minor imperfections are not defects. Images on the Site are representative.',
+ 'Except as expressly stated in these Terms, the Site and our services are provided “as is,” and we disclaim all other warranties, express or implied, including merchantability and fitness for a particular purpose, to the extent permitted by law.',
+ 'To the extent permitted by law, we are not liable for any indirect, incidental, special or consequential damages, including loss of data, profits or sentimental value. Our total liability for any claim arising from a purchase, commission or device shall not exceed the amount you paid us for it.')),
+('indemnity','Indemnification', P(
+ 'You agree to indemnify and hold us harmless from any claim, loss, damage or expense, including reasonable attorneys’ fees, arising from your breach of these Terms, any inaccuracy in your representations regarding a device, or any material you provide that infringes the rights of others.')),
+('law','Governing law and disputes', P(
+ f'These Terms are governed by the laws of the State of Arizona, without regard to conflict-of-law principles. Before filing any claim, you agree to notify us at {M} and allow 30 days for informal resolution. Any unresolved dispute shall be brought exclusively in the state or federal courts located in Coconino County, Arizona, except that either party may bring an eligible claim in small claims court.')),
+('general','General', P(
+ 'We may amend these Terms at any time by posting the revised version with a new effective date. The version in effect when you place an order or submit a device applies to that transaction.',
+ 'If any provision is held unenforceable, the remaining provisions remain in effect. Failure to enforce any provision is not a waiver. These Terms, the Privacy Policy and any confirmations you make at checkout or intake constitute the entire agreement between you and us.')),
 ]
 privacy=[
-('scope','What this covers', P(
- f'This policy explains what Techsidermy Lab (“we”) collects when you use techsidermy.store, buy from us, commission a specimen, send us a device or join an email list, and what we do with it. Questions go to {M} or {ADDR}.')),
-('collect','What we collect', UL(
- '<b>Contact details:</b> your name and email address.',
- '<b>Order details:</b> what you bought or commissioned, prices, and your shipping address and phone number if you give one at checkout.',
- '<b>Payments:</b> handled by Stripe. We see the amount, the last four digits and the card brand. We never see or store your full card number.',
- '<b>Commission details:</b> your device and its condition, a photo if you upload one, the note for your plate and messages you send us from your status page.',
- '<b>Records of what you confirmed:</b> when you submit a device, we record that you accepted these terms and confirmed ownership, with the date and time and the network address your submission came from.',
- '<b>Email activity:</b> which lists you’re on, when you joined, and when you click a link in one of our emails, so we can stop emailing people who aren’t interested.',
- '<b>Site visits:</b> we use Umami, a privacy-friendly analytics service that doesn’t use cookies or track you across sites. It counts visits, pages and anonymous events like “added to cart”.',
- '<b>On your browser:</b> your cart, an email draft and, for Bench Access members, a member key are kept in your browser’s local storage. They stay on your device and you can clear them any time.')+P(
- 'We don’t collect anything from the devices you send us. We never power them on or read their storage.')),
-('use','How we use it', UL(
- 'to take payment, build and ship your order or commission and keep you updated;',
- 'to answer your messages and handle returns, refunds and claims;',
- 'to send the emails you signed up for, and service emails about your order;',
- 'to check that a device isn’t lost or stolen and to protect against fraud;',
- 'to understand, in aggregate, how the site is used, so we can improve it;',
- 'to meet legal, tax and accounting obligations.')+P('We don’t sell your personal information, and we don’t share it for cross-context advertising.')),
-('share','Who we share it with', P('Only the services we need to run the lab, each of which handles your information on our behalf:')+UL(
- '<b>Stripe</b>: payments and checkout;',
- '<b>Netlify</b>: hosting the site and its forms;',
- '<b>Supabase</b>: our order and customer database;',
- '<b>Resend</b>: sending our emails;',
- '<b>Umami</b>: anonymous site analytics;',
- '<b>shipping carriers</b>: your name, address and phone number, to deliver your piece.')+P(
- 'We may also share information when the law requires it, to respond to a lawful request from law enforcement, including about a device reported lost or stolen, or to protect our rights, our customers or the rightful owner of a device. If the business is ever sold or transferred, your information goes with it under this policy.')),
-('emails','Emails and your choices', P(
- 'We only send marketing emails to people who signed up, or who bought from us and can opt out. Every marketing email has a one-click unsubscribe link and our mailing address. Order and service emails about something you bought are sent even if you’ve unsubscribed from marketing.',
- f'You can ask us to see, correct or delete the personal information we hold about you by emailing {M}. We’ll answer within 30 days. We may keep what we need for legal, tax or fraud-prevention reasons, such as order records and the ownership confirmation for a device you sent us. Depending on where you live, you may have further rights under your state’s privacy law; we’ll honor them.')),
-('keep','How long we keep it', UL(
- 'order, payment and commission records: 7 years, for tax and legal reasons;',
- 'ownership confirmations for devices you sent us: 7 years;',
- 'uploaded photos and messages: for as long as your commission is active and up to 2 years after it ships;',
- 'email list records: until you unsubscribe, then a short record so we don’t email you again;',
- 'analytics: anonymous and aggregate, kept by Umami.')),
+('scope','Scope', P(
+ f'This Privacy Policy describes how Techsidermy Lab (“we,” “us”) collects, uses and shares personal information through techsidermy.store and our services. Contact: {M}, {ADDR}.')),
+('collect','Information we collect', UL(
+ '<b>Contact information:</b> name and email address.',
+ '<b>Order information:</b> items purchased or commissioned, prices, and shipping address and phone number provided at checkout.',
+ '<b>Payment information:</b> processed by Stripe. We receive the amount, card brand and last four digits only.',
+ '<b>Commission information:</b> device details and condition, uploaded photos, plate notes and messages sent through the status page.',
+ '<b>Intake confirmations:</b> the representations you accept when submitting a device, with date, time and IP address.',
+ '<b>Email activity:</b> list membership, sign-up date and link clicks.',
+ '<b>Site analytics:</b> anonymous, cookieless usage data collected by Umami.',
+ '<b>Local storage:</b> your cart and, for Bench Access members, a member key, stored in your browser only.')+P(
+ 'We do not access or collect data stored on devices sent to us.')),
+('use','How we use information', P(
+ 'We use personal information to process payments and orders, build and ship commissions, communicate with you, send emails you have subscribed to, verify device ownership and prevent fraud, analyze Site usage in aggregate, and comply with legal, tax and accounting obligations. We do not sell personal information or share it for cross-context behavioral advertising.')),
+('share','Disclosure', P(
+ 'We share personal information only with service providers acting on our behalf: Stripe (payments), Netlify (hosting and forms), Supabase (database), Resend (email), Umami (analytics) and shipping carriers (delivery). We may also disclose information when required by law, in response to lawful requests from law enforcement, including regarding devices reported lost or stolen, to protect our rights or the rights of others, or in connection with a sale or transfer of the business.')),
+('emails','Email and your rights', P(
+ 'Marketing emails are sent only to subscribers and customers and include a one-click unsubscribe link. Transactional emails regarding orders are sent regardless of marketing preferences.',
+ f'You may request access to, correction of or deletion of your personal information by emailing {M}. We respond within 30 days. We may retain information required for legal, tax or fraud-prevention purposes, including order records and intake confirmations. Residents of certain states may have additional rights under applicable law, which we honor.')),
+('keep','Retention', P(
+ 'Order, payment, commission and intake records are retained for seven years. Uploaded photos and messages are retained for up to two years after a commission ships. Email list records are retained until you unsubscribe, after which a suppression record is kept. Analytics data is anonymous.')),
 ('security','Security', P(
- 'Your information is stored with the providers above, over encrypted connections. Access to our order database is limited to the lab. No system is perfectly secure, but we take reasonable steps to protect what you give us, and we’ll tell you if a breach affects your information as the law requires.')),
+ 'Information is stored with the providers listed above and transmitted over encrypted connections. Database access is restricted. No system is completely secure; we will notify affected individuals of a breach as required by law.')),
 ('children','Children', P(
- 'Our services are for adults. You must be 18 or older to buy, commission or send us a device. We don’t knowingly collect information from children under 13; if you believe we have, contact us and we’ll delete it.')),
-('changes','Changes to this policy', P(
- 'If we change this policy, we’ll update the effective date at the top. If a change is significant, we’ll tell you by email or on the site before it takes effect.')),
+ 'Our services are intended for adults. We do not knowingly collect personal information from children under 13 and will delete any such information brought to our attention.')),
+('changes','Changes', P(
+ 'We may update this Privacy Policy by posting a revised version with a new effective date. Material changes will be communicated by email or on the Site.')),
 ]
-open('terms.html','w').write(page('terms','Terms of Service and Sale | Techsidermy','The terms for buying from the Archive, commissioning a specimen, sending us a device and joining our email lists.','Terms','Legal','Terms',
- 'The rules for buying a piece, commissioning a specimen and sending us a device, written to be read.',
- ['Shop pieces can be returned within 7 days; commissions are final once dissection starts.',
-  'You must own any device you send us, or have the owner’s permission. It can’t be lost, stolen or under an unpaid contract.',
-  'If a device is reported stolen, we stop work, hold it and cooperate with law enforcement.',
-  'Reset and remove your data first. We never read your device, and dissection is permanent.',
-  'Frame size is your choice. Unmounted parts stay with us unless you ask for them back.',
-  'Our liability is limited to what you paid us. Arizona law applies.'],
- terms, ('privacy.html','Privacy Policy')))
-open('privacy.html','w').write(page('privacy','Privacy Policy | Techsidermy','What Techsidermy collects when you shop, commission a specimen or join a list, how it is used and shared, and the choices you have.','Privacy Policy','Legal','Privacy',
- 'What we collect, why, who we share it with, and how to change your mind.',
- ['We collect what we need to sell, build and ship your piece, and to email you if you asked.',
-  'Payments go through Stripe; we never see your full card number.',
-  'Analytics are cookieless and anonymous.',
-  'We never read the devices you send us.',
-  'We don’t sell your information. Email us to see or delete it.'],
- privacy, ('terms.html','Terms')))
+open('terms.html','w').write(page('terms','Terms of Service and Sale | Techsidermy','Terms governing purchases from the Archive, commissions, device ownership, returns and email subscriptions with Techsidermy Lab.','Terms','Legal','Terms',
+ 'Terms of Service and Sale for techsidermy.store, Archive purchases, commissions and devices sent to Techsidermy Lab.',
+ [], terms, ('privacy.html','Privacy Policy')))
+open('privacy.html','w').write(page('privacy','Privacy Policy | Techsidermy','How Techsidermy Lab collects, uses, shares and retains personal information, and the rights you have over it.','Privacy Policy','Legal','Privacy',
+ 'How Techsidermy Lab collects, uses, shares and retains personal information.',
+ [], privacy, ('terms.html','Terms')))
 print('ok')
