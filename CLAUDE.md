@@ -8,7 +8,9 @@ Tone: clinical, museum-meets-gallery, quiet confidence. Based in Arizona.
 Netlify bills 15 credits per production deploy (every push to `main`); the Personal plan has 1,000 credits/month (~66 deploys)
 and the whole site, checkout and functions pause when they run out (happened Dec 17, 2026). Commit to `redesign` locally, test
 locally, and merge + push to `main` in batches: at most about once a day, and only when Chase OKs a batch. Never push to main
-for a one-line tweak on its own.
+for a one-line tweak on its own. Ship only with `tools/ship.sh` (`--dry` first: lists the batch, builds, syntax-checks).
+netlify.toml `ignore` skips builds (0 credits) for pushes that only touch *.md, supabase/ or tooling.
+At the end of a working session, list what's waiting on `redesign` and ask Chase whether to ship it.
 
 ## Stack
 Static HTML/CSS/JS. No framework. The only build step is `node tools/build.mjs` (no dependencies), run by
