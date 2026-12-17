@@ -21,16 +21,21 @@ function welcome1(email, list, address, memberNo) {
       image: `${M.SITE}/assets/img/email/0002-blueprint.jpg`, cta: { label: 'See the specimens', href: M.track(`${M.SITE}/archive`, email, c) }, unsub, address }),
     text: M.plain('Welcome to the lab.', what, `Your wallpaper: ${W}`, `Shop: ${M.SITE}/archive`, address, 'Unsubscribe: ' + unsub) };
 }
-/* 02 · day 3: how it's made: the device in layers, then the frame (animated GIF of the home study; Outlook shows the first, exploded frame) */
+/* 02 · day 3: how it's made. Lead image: the frame in six layers (animated GIF of the home page anatomy; Outlook shows the first,
+   exploded frame). Second image: the Game Boy from the home study, still, to show what "components" means. */
 function welcome2(email, list, address) {
   const unsub = M.unsubUrl(email, list), c = 'welcome-2';
+  const fig = (src, alt, cap) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px"><tr><td>
+    <img src="${src}" width="498" alt="${M.esc(alt)}" style="display:block;width:100%;max-width:498px;height:auto;border:1px solid #DCE1E4;background:#F3F5F6"></td></tr>
+    <tr><td style="padding:8px 0 0;font:500 11px/1.5 'IBM Plex Mono',Menlo,monospace;letter-spacing:.08em;color:#7E8790">${cap}</td></tr></table>`;
   return { to: email, subject: 'How a device becomes a specimen', headers: hdr(unsub),
-    html: M.layout({ preheader: 'Every layer, every part, framed at 1:1.', eyebrow: 'Welcome · 02 of 03', title: 'How a specimen is made',
-      body: M.p('Every device is built in layers: a lens over a shell, a shell over the boards, the boards over the batteries. We take it apart in the same order it was put together, and nothing gets thrown away.')
-        + M.facts([['01 · Dissect', 'Opened by hand, layer by layer, every screw kept'], ['02 · Catalogue', 'Each component measured, numbered and named'], ['03 · Mount', 'Parts set at true 1:1 on a plate drawn for that device'], ['04 · Frame', 'UV-filtering acrylic in a white wood shadowbox'], ['05 · Number', 'Signed, numbered and entered into the Archive']])
-        + M.p('What you see on the wall is exactly what was inside. On the site you can pull three of them apart yourself.'),
-      image: `${M.SITE}/assets/img/email/study-explode.gif`, cta: { label: 'Take one apart', href: M.track(`${M.SITE}/#study`, email, c) }, unsub, address }),
-    text: M.plain('How a specimen is made: dissect, catalogue, mount, frame, number.', `${M.SITE}/#study`, address, 'Unsubscribe: ' + unsub) };
+    html: M.layout({ preheader: 'Six layers, one device, mounted at 1:1.', eyebrow: 'Welcome · 02 of 03', title: 'How a specimen is made',
+      body: M.p('Every specimen is built in six layers, from an acid-free backboard to a white wood frame. The device lives in the middle: taken apart by hand, arranged on a plate drawn for it, and mounted at true 1:1.')
+        + M.facts([['01 · Dissect', 'Opened by hand, layer by layer'], ['02 · Arrange', 'Its components laid out on a plate drawn for that device'], ['03 · Mount', 'Set at true 1:1 on clear acrylic standoffs'], ['04 · Seal', 'UV-filtering acrylic in a white wood shadowbox'], ['05 · Number', 'Signed, numbered and entered into the Archive']])
+        + fig(`${M.SITE}/assets/img/email/gameboy-components.jpg`, 'A Game Boy exploded into its layers', 'INSIDE A GAME BOY · SCREEN LENS TO BACK SHELL')
+        + M.p('Every device comes apart differently. On the site you can take three of them apart yourself.'),
+      image: `${M.SITE}/assets/img/email/frame-layers.gif`, cta: { label: 'Take one apart', href: M.track(`${M.SITE}/#study`, email, c) }, unsub, address }),
+    text: M.plain('How a specimen is made: six layers, one device. Dissect, arrange, mount at 1:1, seal, number.', `${M.SITE}/#study`, address, 'Unsubscribe: ' + unsub) };
 }
 /* 03 · day 9: what's in your drawer: commission it, donate it, or sell it to us */
 function welcome3(email, list, address) {

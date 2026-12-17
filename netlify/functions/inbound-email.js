@@ -3,7 +3,8 @@
    Resend posts an `email.received` webhook here and we save a small row (sender, subject, preview)
    to lab_inbox so the command center and Bench mode can ping. Gmail keeps the original: reply there.
    Env: RESEND_INBOUND_SECRET (the webhook's signing secret, whsec_…), RESEND_API_KEY (for the preview).
-   Gmail's own forwarding-confirmation mail is skipped so it never shows as a message. */
+   Gmail's own forwarding-confirmation mail is skipped so it never shows as a message, and so is bulk mail
+   (newsletters, promotions: anything with List-Unsubscribe, List-Id or Precedence: bulk). */
 const crypto = require('crypto');
 const M = require('../lib/mail.js');
 
@@ -31,7 +32,7 @@ exports.handler = async (event) => {
   const d = ev.data || {};
 
   // the original sender: Gmail forwards keep From intact; full headers (display name) come from the API
-  let from = nameAndAddr(d.from), subject = d.subject || '', preview = '';
+  let from = nameAndAddr(d.from), subject = d.subject || '', preview = '', bulk = false;
   if (process.env.RESEND_API_KEY && d.email_id) {
     try {
       const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` } });
@@ -39,6 +40,8 @@ exports.handler = async (event) => {
         const e = await r.json();
         const hf = e.headers && (e.headers.from || e.headers.From);
         if (hf) from = nameAndAddr(hf);
+        const H = Object.fromEntries(Object.entries(e.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));
+        bulk = !!H['list-unsubscribe'] || /bulk|list/i.test(H.precedence || '') || !!H['list-id'];
         subject = e.subject || subject;
         preview = clip(e.text || String(e.html || '').replace(/<[^>]+>/g, ' '), 160);
       }
@@ -46,6 +49,8 @@ exports.handler = async (event) => {
   }
   if (/forwarding-noreply@google\.com/i.test(from.addr || '') || /Gmail Forwarding Confirmation/i.test(subject)) return M.json(200, { ignored: 'gmail confirmation' });
   if (/techsidermy\.store$/i.test(from.addr || '')) return M.json(200, { ignored: 'our own mail' });
+  // newsletters and promotions (List-Unsubscribe / Precedence: bulk) stay in Gmail; the lab inbox is for people
+  if (bulk) return M.json(200, { ignored: 'bulk' });
 
   try {
     await M.svc('lab_inbox?on_conflict=ref', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
