@@ -151,7 +151,7 @@ privacy=[
  '<b>Contact details:</b> your name and email address.',
  '<b>Order details:</b> what you bought or commissioned, prices, and your shipping address and phone number if you give one at checkout.',
  '<b>Payments:</b> handled by Stripe. We see the amount, the last four digits and the card brand. We never see or store your full card number.',
- '<b>Commission details:</b> your device and its condition, optional serial number or IMEI, a photo if you upload one, the note for your plate and messages you send us from your status page.',
+ '<b>Commission details:</b> your device and its condition, a photo if you upload one, the note for your plate and messages you send us from your status page.',
  '<b>Records of what you confirmed:</b> when you submit a device, we record that you accepted these terms and confirmed ownership, with the date and time and the network address your submission came from.',
  '<b>Email activity:</b> which lists you’re on, when you joined, and when you click a link in one of our emails, so we can stop emailing people who aren’t interested.',
  '<b>Site visits:</b> we use Umami, a privacy-friendly analytics service that doesn’t use cookies or track you across sites. It counts visits, pages and anonymous events like “added to cart”.',

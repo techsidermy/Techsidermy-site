@@ -1038,7 +1038,6 @@
         ['Device', [v('device_type'), v('model')].filter(Boolean).join(' · ')],
         ['Frame', sizeLine()],
         ['Issued', v('year')],
-        ['Serial', v('serial')],
         ['Condition', v('powers_on')],
         ['Origin', v('ship_from')],
         ['From', v('name')],
