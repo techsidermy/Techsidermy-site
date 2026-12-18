@@ -97,11 +97,11 @@
         <div class="foot-grid">
           <div>
             <a href="index.html" class="wordmark"><b>TECHSIDERMY</b><i>LAB</i></a>
-            <p class="mt-2">Specimens of obsolete technology.<br>Dissected, catalogued and preserved by hand in Arizona.</p>
+            <p class="mt-2">Specimens of obsolete technology.<br>Dissected, mounted and framed by hand, start to finish, in an independent Arizona studio.</p>
           </div>
           <div><h4>Collection</h4><a href="archive.html">Shop the Archive</a><a href="submit.html#intake-start">Submit a specimen</a><a href="practice.html#exhibition">Exhibition</a></div>
           <div><h4>Submissions</h4><a href="submit.html">Submit a specimen</a><a href="submit.html#process">The process</a><a href="status.html">Track your specimen</a><a href="submit.html#protocols">Protocols</a></div>
-          <div><h4>Contact</h4><a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">@techsidermy.lab</a><a href="mailto:techsidermy@gmail.com">techsidermy@gmail.com</a><p>Arizona</p></div>
+          <div><h4>Contact</h4><a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">@techsidermy.lab</a><a href="mailto:techsidermy@gmail.com">techsidermy@gmail.com</a><p>Independent studio · Arizona</p></div>
         </div>
         <div class="foot-base"><span class="label">© ${new Date().getFullYear()} Techsidermy Lab</span><nav class="foot-legal" aria-label="Legal"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="archive.html#returns">Returns</a></nav></div>
       </div>`;
@@ -845,7 +845,7 @@
     cartSet(cartGet().filter((n) => !p.nums.includes(n)));
     $('#co-body').innerHTML = `<div class="co-done"><span class="label label--accent">${p.nums.map((n) => 'Nº ' + n).join(' · ')} · paid</span>
       <h3 class="h2">${p.nums.length > 1 ? 'They’re yours' : 'It’s yours'}<span class="dot">.</span></h3>
-      <p class="mono-sm">Thank you. ${email ? `A receipt is on its way to ${esc(email)}.` : 'A receipt is on its way.'} We pack it double-boxed and insured, and you’ll get tracking the day it ships.</p>
+      <p class="mono-sm">Thank you. ${email ? `A receipt is on its way to ${esc(email)}.` : 'A receipt is on its way.'} It’s packed at the bench where it was made, double-boxed and insured, and you’ll get tracking the day it ships.</p>
       <button class="btn" type="button" id="co-ok">Done</button></div>`;
     $('#co-ok').onclick = coClose;
     if (buyBox && p.nums.includes(buyBox.dataset.num)) { buyBox.classList.add('is-mine'); markBox('sold'); $('.pp-live', buyBox).textContent = 'It’s yours. Thank you. Tracking arrives by email the day it ships.'; }

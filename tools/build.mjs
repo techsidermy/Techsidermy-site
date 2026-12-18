@@ -244,7 +244,7 @@ for (const s of specimens) {
             <section aria-labelledby="f-frm"><h2 class="pp-h" id="f-frm">The frame</h2><dl class="quad">${frameQuad}</dl></section>
             ${s.note ? `<figure class="pp-quote"><blockquote class="note">“${esc(s.note)}”</blockquote><figcaption class="label">${s.donor ? 'Donated by ' + esc(s.donor) : s.kind === 'commission' ? 'Client note' : 'Lab note'}${s.received ? ' · received ' + esc(s.received) : ''}</figcaption></figure>` : ''}
             ${forSale(s) ? `<section class="pp-qa" aria-labelledby="f-qa"><h2 class="pp-h" id="f-qa">Good to know</h2>
-              <details><summary>When will it arrive?</summary><p>${s.preorder ? 'It’s still being finished on the bench, so it ships the day it’s done,' : 'It ships within 5 days,'} double-boxed, insured and tracked. Most US orders arrive 2–6 days after that. You get tracking by email the day it ships.</p></details>
+              <details><summary>When will it arrive?</summary><p>${s.preorder ? 'It’s still being finished on the bench, so it ships the day it’s done,' : 'It ships within 5 days,'} packed by hand at the studio where it was made, double-boxed, insured and tracked. Most US orders arrive 2–6 days after that. You get tracking by email the day it ships.</p></details>
               <details><summary>Can I return it?</summary><p>Yes, within ${RET.shopDays} days of delivery. Email us with the specimen number; you cover return shipping.</p></details>
               <details><summary>Does it come framed?</summary><p>Yes. It arrives framed behind glass, numbered on the plate and ready to hang.</p></details>
             </section>` : ''}
@@ -278,7 +278,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=60">
+<link rel="stylesheet" href="css/site.css?v=61">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -320,7 +320,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=46"></script>
-<script src="js/site.js?v=48"></script>
+<script src="js/site.js?v=49"></script>
 </body>
 </html>
 `;
@@ -437,7 +437,7 @@ updateLd('submit.html', (g) => {
   const statusLine = (s) => forSale(s) ? `for sale, $${Number(s.price).toLocaleString('en-US')}` : s.kind === 'commission' ? 'private commission' : (s.statusLabel || 'lab specimen').toLowerCase();
   write('llms.txt', `# Techsidermy Lab
 
-> Techsidermy Lab (techsidermy.store) is an online store and studio in Arizona that sells framed teardown art. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, their components mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
+> Techsidermy Lab (techsidermy.store) is an independent, single-maker studio in Arizona that sells framed teardown art; every piece is made and shipped by hand from the studio, with no outsourcing or warehouse fulfillment. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, their components mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
 
 ## Shop
 - [Shop the Archive](${BASE}/archive): one-of-one framed specimens; pieces marked for sale can be bought on their page
