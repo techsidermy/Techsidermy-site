@@ -452,6 +452,7 @@ ${specimens.filter((s) => !s.benchOnly).map((s) => `- [Nº ${s.num} · ${s.name}
 ## About
 - [About Techsidermy](${BASE}/practice): natural history for machines; the studio, the process and the exhibition
 - [Last Seen](${BASE}/last-seen): weekly file on rare and forgotten technology
+- [Nokia N-Gage: why it was called the taco phone](${BASE}/last-seen-nokia-n-gage): Last Seen File 03
 - [Sony Mavica: the camera that saved photos to floppy disks](${BASE}/last-seen-sony-mavica): Last Seen File 02
 - [How the Virtual Boy worked](${BASE}/last-seen-virtual-boy): Last Seen File 01
 
@@ -472,6 +473,7 @@ const urls = [
   ['/privacy', '0.3', lastmod('privacy.html'), []],
   ['/last-seen', '0.8', lastmod('last-seen.html'), []],
   ['/last-seen-virtual-boy', '0.7', lastmod('last-seen-virtual-boy.html'), ['assets/last-seen/01/cover-og.jpg']],
+  ['/last-seen-nokia-n-gage', '0.7', lastmod('last-seen-nokia-n-gage.html'), ['assets/last-seen/03/cover-og.jpg']],
   ['/last-seen-sony-mavica', '0.7', lastmod('last-seen-sony-mavica.html'), ['assets/last-seen/02/cover-og.jpg', 'assets/last-seen/02/mavica-fd5.jpg']],
   ...specimens.filter((s) => !s.benchOnly).map((s) => [`/specimen-${s.num}`, forSale(s) ? '0.8' : '0.6', lastmod('js/data.js', ...s.images.map((im) => im.src)), s.images.map((im) => im.src)])];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>

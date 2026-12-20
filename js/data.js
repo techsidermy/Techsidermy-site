@@ -240,9 +240,20 @@ window.COMMISSION = {
    ========================================================================== */
 window.POSTS = [
   {
+    file: 3,
+    category: 'Phones',
+    featured: true,          // the File shown large at the top of the Last Seen page
+    title: 'Nokia N-Gage: the taco phone',
+    device: 'Nokia N-Gage · 2003',
+    dek: 'A phone that wanted to be a Game Boy: $299, games swapped behind the battery, and calls you made holding it sideways to your head.',
+    url: 'last-seen-nokia-n-gage.html',
+    date: '2026-12-20',
+    read: '7 min',
+    image: 'assets/last-seen/03/cover.jpg'
+  },
+  {
     file: 2,
     category: 'Cameras',
-    featured: true,          // the File shown large at the top of the Last Seen page
     title: 'Sony Mavica: the camera that saved photos to floppy disks',
     device: 'Sony Mavica · 1997',
     dek: 'A 0.3-megapixel brick that wrote every photo to a 3.5-inch floppy, and for a few years outsold every other digital camera in America.',
@@ -269,6 +280,7 @@ window.POSTS = [
    the home page and the Last Seen page (never as posts). Keep three here.
    ========================================================================== */
 window.UPCOMING = [
-  { device: 'Nokia N-Gage', date: '2026-12-20' },
-  { device: 'Nintendo 64DD', date: '2026-12-27' }
+  { device: 'Nintendo 64DD', date: '2026-12-27' },
+  { device: 'Apple Newton', date: '2027-01-03' },
+  { device: 'HP TouchPad', date: '2027-01-10' }
 ];

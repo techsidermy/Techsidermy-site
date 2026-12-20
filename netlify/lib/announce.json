@@ -37,6 +37,16 @@
   ],
   "files": [
     {
+      "key": "file:3",
+      "file": 3,
+      "title": "Nokia N-Gage: the taco phone",
+      "device": "Nokia N-Gage · 2003",
+      "dek": "A phone that wanted to be a Game Boy: $299, games swapped behind the battery, and calls you made holding it sideways to your head.",
+      "read": "7 min",
+      "url": "https://techsidermy.store/last-seen-nokia-n-gage",
+      "image": "https://techsidermy.store/assets/last-seen/03/cover.jpg"
+    },
+    {
       "key": "file:2",
       "file": 2,
       "title": "Sony Mavica: the camera that saved photos to floppy disks",
