@@ -73,21 +73,63 @@
   ];
   const head = $('[data-site-head]');
   if (head) {
-    head.className = 'site-head';
+    const hesc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    /* Header: full on the home page at the top (mark + TECHSIDERMY on the left, links on the right);
+       compact everywhere else and once you scroll (the mark slides to the centre, the links fold into the Menu drawer). */
+    const SUB = { home: 'Home', archive: 'Framed pieces for sale', lastseen: 'The Last Seen files', commission: 'We find the device',
+                  submit: 'Send in your own', practice: 'Story · exhibition', status: 'Track your specimen' };
+    const links = NAV.filter(([, , key]) => key !== 'lastseen' || BLOG_LIVE || page === 'lastseen');
+    const here = (NAV.find((n) => n[2] === page) || [, ''])[1] || (page === 'lastseen' ? 'Blog' : '');
+    head.className = 'site-head' + (page === 'home' ? '' : ' is-compact');
     head.innerHTML = `
-      <div class="wrap">
-        <a href="index.html" class="wordmark" aria-label="Techsidermy Lab, home"><span class="wm-mark">${TLAB}</span><span class="wm-text"><b>TECHSIDERMY</b><i>LAB</i></span></a>
-        <button class="menu-btn" aria-expanded="false" aria-controls="bus">Menu</button>
-        <nav class="bus" id="bus" aria-label="Primary">
-          ${NAV.filter(([, , key]) => key !== 'lastseen' || BLOG_LIVE || page === 'lastseen').map(([href, label, key]) => `<a class="pin" href="${href}" ${key === page ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
-        </nav>
+      <div class="wrap hd">
+        <div class="hd-l">
+          <a href="index.html" class="hd-word" tabindex="-1" aria-hidden="true"><b>TECHSIDERMY</b><i>LAB</i></a>
+          <span class="hd-here">${here ? `<i></i>${hesc(here)}` : ''}</span>
+        </div>
+        <a href="index.html" class="hd-mark" aria-label="Techsidermy Lab, home">${TLAB}</a>
+        <div class="hd-r">
+          <nav class="bus" id="bus" aria-label="Primary">
+            ${links.map(([href, label, key]) => `<a class="pin" href="${href}" ${key === page ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+          </nav>
+          <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mnav"><span class="mb-pad" aria-hidden="true"></span><span>Menu</span></button>
+        </div>
       </div>
       <div class="head-rule"></div>`;
-    const btn = $('.menu-btn', head), bus = $('.bus', head);
-    btn.addEventListener('click', () => {
-      const open = bus.classList.toggle('open');
-      btn.setAttribute('aria-expanded', open);
-    });
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="mnav-scrim" id="mnav-scrim"></div>
+      <aside class="mnav" id="mnav" aria-label="Menu" aria-hidden="true">
+        <div class="mnav-head"><span class="mnav-lab"><i></i>Index of the lab</span><button class="mnav-close" type="button">Close</button></div>
+        <ol class="mnav-list">
+          ${links.map(([href, label, key], k) => `<li style="--i:${k}"><a href="${href}" ${key === page ? 'aria-current="page"' : ''}>
+            <span class="mn-tr" aria-hidden="true"></span><span class="mn-pad" aria-hidden="true"></span>
+            <span class="mn-n">${String(k + 1).padStart(2, '0')}</span><span class="mn-t">${label}</span>
+            <span class="mn-sub">${key === page ? 'You are here' : hesc(SUB[key] || '')}</span></a></li>`).join('')}
+        </ol>
+        <div class="mnav-foot">
+          <span class="mnav-mark">${TLAB_FULL}</span>
+          <div><p>Specimens of obsolete technology.</p>
+            <p class="mnav-open"><i></i>Commissions open</p>
+            <p><a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">@techsidermy.lab</a> · <a href="mailto:techsidermy@gmail.com">Email</a></p></div>
+        </div>
+      </aside>`);
+    const btn = $('.menu-btn', head), mnav = $('#mnav'), scrim = $('#mnav-scrim');
+    const setMenu = (open) => {
+      mnav.classList.toggle('open', open); scrim.classList.toggle('open', open);
+      mnav.setAttribute('aria-hidden', String(!open)); btn.setAttribute('aria-expanded', String(open));
+      document.documentElement.classList.toggle('mnav-lock', open);
+      if (open) setTimeout(() => { const a = $('.mnav-list a', mnav); if (a) a.focus({ preventScroll: true }); }, 350); else btn.focus({ preventScroll: true });
+    };
+    btn.addEventListener('click', () => setMenu(!mnav.classList.contains('open')));
+    scrim.addEventListener('click', () => setMenu(false));
+    $('.mnav-close', mnav).addEventListener('click', () => setMenu(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mnav.classList.contains('open')) setMenu(false); });
+    if (page === 'home') {
+      let tick = false;
+      const mode = () => { tick = false; head.classList.toggle('is-compact', window.scrollY > 40); };
+      window.addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(mode); } }, { passive: true });
+      mode();
+    }
   }
   const foot = $('[data-site-foot]');
   if (foot) {
@@ -913,7 +955,7 @@
     const go = $('#cart-go'); if (go) go.addEventListener('click', () => { const l = cartGet(); cartClose(); track('cart-checkout', { n: l.length }); coOpen(l, go); });
   }
   // header cart button (shows once something is in the cart)
-  { const h = $('.site-head .wrap'); if (h && !$('#cart-btn')) { h.insertAdjacentHTML('beforeend', `<button class="cart-btn" type="button" id="cart-btn" hidden aria-label="Open your cart" title="Your cart">${CART_ICON}</button>`); $('#cart-btn').addEventListener('click', cartOpen); } }
+  { const h = $('.site-head .menu-btn'); if (h && !$('#cart-btn')) { h.insertAdjacentHTML('beforebegin', `<button class="cart-btn" type="button" id="cart-btn" hidden aria-label="Open your cart" title="Your cart">${CART_ICON}</button>`); $('#cart-btn').addEventListener('click', cartOpen); } }
   $$('[data-cart]').forEach((b) => b.addEventListener('click', () => {
     const n = b.dataset.cart, list = cartGet();
     if (list.includes(n)) return cartOpen();
