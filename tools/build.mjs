@@ -191,10 +191,10 @@ for (const s of specimens) {
           <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>`;
   const CART_ICON = '<svg class="ic-cart" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 4h3v12h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><path d="M5 7h15v6H5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/><rect x="6" y="18.5" width="3" height="3" fill="currentColor"/><rect x="15" y="18.5" width="3" height="3" fill="currentColor"/></svg>';
   const lowComm = Math.min(...Object.values(COMM.tiers || { x: { price: 199 } }).map((t) => t.price));
-  // "Request one like it": the device (first name only) and the size, prefilled on request.html
+  // "Commission one like it": the device (first name only) and the size, prefilled on commission.html
   const reqKey = Object.entries(COMM.tiers || {}).find(([, t]) => String(s.size || '').startsWith(t.frame));
   const reqDev = String(s.device || '').split('·')[0].trim();
-  const reqHref = `request.html?device=${encodeURIComponent(reqDev)}${reqKey ? '&size=' + reqKey[0] : ''}#request-form`;
+  const reqHref = `commission.html?device=${encodeURIComponent(reqDev)}${reqKey ? '&size=' + reqKey[0] : ''}#commission-form`;
   const buy = s.status === 'available' && s.price
     ? `<div class="pp-buy" id="buy" data-num="${s.num}">
           <div class="pb-top">
@@ -223,13 +223,13 @@ for (const s of specimens) {
           </div>
           <div class="pp-acts" aria-hidden="true"><button class="btn pp-buy-btn" type="button" disabled tabindex="-1">Not for sale yet</button><button class="pp-cart-btn" type="button" disabled tabindex="-1">${CART_ICON}</button></div>
           <div class="pb-notify">${notify(s.num, 'Tell me when it’s released')}</div>
-          <div class="pb-foot"><p class="pp-trust">Can’t wait? <a href="${reqHref}">Request a ${esc(reqDev)} of your own →</a></p></div>
+          <div class="pb-foot"><p class="pp-trust">Can’t wait? <a href="${reqHref}">Commission a ${esc(reqDev)} of your own →</a></p></div>
         </div>`
       : `<div class="pp-buy pp-buy--off" id="buy">
           <span class="status" data-s="${esc(s.status)}">${esc(s.statusLabel)}</span>
-          <p class="mono-sm">${s.kind === 'commission' ? 'A private commission, made from a client’s own device. Not for sale, but yours can be next.' : 'Not for sale yet. It’s released into the shop when it leaves the bench.'}</p>
-          <a class="btn" href="${reqHref}">Request one like it</a>
-          <p class="pp-trust">We find a ${esc(reqDev)}, take it apart and frame it for you. Or <a href="submit.html#intake-start">send your own device</a> · from ${price(lowComm)}</p>
+          <p class="mono-sm">${s.kind === 'commission' ? 'A private piece, made from a client’s own device. Not for sale, but yours can be next.' : 'Not for sale yet. It’s released into the shop when it leaves the bench.'}</p>
+          <a class="btn" href="${reqHref}">Commission one like it</a>
+          <p class="pp-trust">We find a ${esc(reqDev)}, take it apart and frame it for you, quoted per piece. Or <a href="submit.html#intake-start">submit your own</a> · from ${price(lowComm)}</p>
           ${notify(s.num, s.kind === 'commission' ? 'Hear about pieces for sale' : 'Tell me when it’s released')}
         </div>`;
   /* buyers read the device first, then the frame: two 2 × 2 grids, the note as a quote, the parts as a slider */
@@ -283,7 +283,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=63">
+<link rel="stylesheet" href="css/site.css?v=64">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -321,7 +321,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
           <h2 class="h2 mt-1">Make yours<br>a specimen<span class="dot">.</span></h2></div>
         <div style="display:grid; gap:20px; align-content:center">
           <p class="lede">Send in the phone, Game Boy, iPod or camera you can’t throw away. It comes back dissected, mounted at 1:1 and framed. From ${price(lowComm)}.</p>
-          <div class="pp-next-acts"><a class="btn" href="submit.html#intake-start">Start a commission</a><a class="btn btn--ghost" href="archive.html">Back to shop</a></div>
+          <div class="pp-next-acts"><a class="btn" href="submit.html#intake-start">Submit a device</a><a class="btn btn--ghost" href="archive.html">Back to shop</a></div>
         </div>
       </div>
     </div>
@@ -330,8 +330,8 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=47"></script>
-<script src="js/site.js?v=50"></script>
+<script src="js/data.js?v=48"></script>
+<script src="js/site.js?v=51"></script>
 </body>
 </html>
 `;
@@ -373,7 +373,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   const mini = (s) => `
             <a class="card card--mini" href="specimen-${s.num}.html" data-num="${s.num}">
               <div class="media">${media(s)}<span class="num">Nº ${s.num}</span></div>
-              <div class="body"><span class="status" data-s="${esc(s.status)}">${esc(s.kind === 'commission' ? 'Commission · private' : s.statusLabel)}</span>
+              <div class="body"><span class="status" data-s="${esc(s.status)}">${esc(s.kind === 'commission' ? 'Client piece · private' : s.statusLabel)}</span>
                 <span class="name">${esc(s.name)}</span><span class="meta">${esc([s.device, s.issued].filter(Boolean).join(' · '))}</span></div>
             </a>`;
   const firstOpen = String(maxN + 1).padStart(4, '0'), lastOpen = String(maxN + slotsN).padStart(4, '0');
@@ -384,7 +384,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
           <p class="mono-sm">One of one, numbered, framed and ready to hang.</p></div>
         ${sale.length ? `<div class="grid grid--sale" id="sale-grid">${sale.map((s) => card(s, true)).join('')}
         </div>` : `<div class="grid grid--sale" id="sale-grid" hidden></div>
-        <p class="release-line" id="release-line"><b>Nothing on the wall right now.</b> The next specimen is on the bench. Tap <b>New releases</b> at the side to hear first, or <a href="submit.html#intake-start"><u>commission your own</u></a>.</p>`}
+        <p class="release-line" id="release-line"><b>Nothing on the wall right now.</b> The next specimen is on the bench. Tap <b>New releases</b> at the side to hear first, or <a href="commission.html"><u>commission one</u></a>.</p>`}
         <p class="trust-line">Ships framed and insured · Tracked delivery · ${RET.shopDays}-day returns · Cards, Apple Pay, Google Pay</p>
       </section>
       ${rest.length ? `<section class="shop-sec arc" aria-labelledby="arc-h">
@@ -415,7 +415,7 @@ updateLd('archive.html', (g) => {
 /* ---------- Home: the store's return policies ---------- */
 updateLd('index.html', (g) => {
   const org = g.find((n) => n['@id'] === BASE + '/#org');
-  if (org) org.hasMerchantReturnPolicy = [shopReturns, { ...commissionReturns, name: 'Custom commissions' }];
+  if (org) org.hasMerchantReturnPolicy = [shopReturns, { ...commissionReturns, name: 'Submissions and commissions' }];
 });
 
 /* ---------- Submit: the commission as a buyable Product, prices from COMMISSION.tiers ---------- */
@@ -432,7 +432,7 @@ updateLd('submit.html', (g) => {
   if (service) service.offers = offers.map(({ shippingDetails, hasMerchantReturnPolicy, ...o }) => o);
   const product = {
     '@type': 'Product', '@id': BASE + '/submit#commission',
-    name: 'Custom Framed Teardown of Your Device (Commission)',
+    name: 'Custom Framed Teardown of Your Device (Submission)',
     description: 'Send in your old phone, Game Boy, iPod or camera. It is dissected by hand, its components mounted at true 1:1 scale above a custom printed plate, framed in a white wood shadowbox and numbered, with your note on the plate.',
     brand: { '@type': 'Brand', name: 'Techsidermy Lab' }, category: 'Framed wall art',
     image: [BASE + '/assets/img/0001-wall.jpg', BASE + '/assets/img/0001-plate.webp', BASE + '/assets/img/0001-blueprint.webp'],
@@ -448,18 +448,18 @@ updateLd('submit.html', (g) => {
   const statusLine = (s) => forSale(s) ? `for sale, $${Number(s.price).toLocaleString('en-US')}` : s.kind === 'commission' ? 'private commission' : (s.statusLabel || 'lab specimen').toLowerCase();
   write('llms.txt', `# Techsidermy Lab
 
-> Techsidermy Lab (techsidermy.store) is an independent, single-maker studio in Arizona that sells framed teardown art; every piece is made and shipped by hand from the studio, with no outsourcing or warehouse fulfillment. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, their components mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
+> Techsidermy Lab (techsidermy.store) is an independent, single-maker studio in Arizona that sells framed teardown art; every piece is made and shipped by hand from the studio, with no outsourcing or warehouse fulfillment. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, their components mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also submit their own device to be framed, or commission a piece built from a device the lab finds. Ships across the United States.
 
 ## Shop
 - [Shop the Archive](${BASE}/archive): one-of-one framed specimens; pieces marked for sale can be bought on their page
-- [Commission your own device](${BASE}/submit): send in your phone, Game Boy, iPod or camera; from $${low} plus flat-rate insured return shipping, paid at submission
-- [Request a specimen](${BASE}/request): name any device you don't have; the lab finds one, dissects and frames it. Free to ask; the client approves an itemized quote (commission + the device + shipping) before paying
+- [Submit your own device](${BASE}/submit): send in your phone, Game Boy, iPod or camera; from $${low} plus flat-rate insured return shipping, paid at submission
+- [Commission a specimen](${BASE}/commission): name any device you don't have; the lab finds one, dissects and frames it. Each commission is quoted individually (one all-in price plus shipping); free to ask, nothing charged until the client approves
 
 ## Specimens
 ${specimens.filter((s) => !s.benchOnly).map((s) => `- [Nº ${s.num} · ${s.name}](${BASE}/specimen-${s.num}): ${s.device}${s.issued ? ', ' + s.issued : ''}; ${statusLine(s)}`).join('\n')}
 
 ## Policies
-- Shop pieces can be returned within ${RET.shopDays} days of delivery, buyer pays return shipping ([details](${BASE}/archive#returns)). Commissions are custom-made from the client's own device and are final ([details](${BASE}/submit#returns)).
+- Shop pieces can be returned within ${RET.shopDays} days of delivery, buyer pays return shipping ([details](${BASE}/archive#returns)). Submissions (the client's own device) and commissions are custom-made and are final ([details](${BASE}/submit#returns)).
 
 ## About
 - [About Techsidermy](${BASE}/practice): natural history for machines; the studio, the process and the exhibition
@@ -555,7 +555,7 @@ for (const [key, t] of Object.entries(TOPICS)) {
 <!-- /seo -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=63">
+<link rel="stylesheet" href="css/site.css?v=64">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -585,8 +585,8 @@ for (const [key, t] of Object.entries(TOPICS)) {
   </div></section>
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=47"></script>
-<script src="js/site.js?v=50"></script>
+<script src="js/data.js?v=48"></script>
+<script src="js/site.js?v=51"></script>
 </body>
 </html>
 `);
@@ -597,7 +597,7 @@ const urls = [
   ['/', '1.0', lastmod('index.html'), ['assets/img/social-card.jpg']],
   ['/archive', '0.9', lastmod('archive.html', 'js/data.js'), []],
   ['/submit', '0.9', lastmod('submit.html'), ['assets/img/0001-wall.jpg']],
-  ['/request', '0.8', lastmod('request.html'), []],
+  ['/commission', '0.8', lastmod('commission.html'), []],
   ['/practice', '0.6', lastmod('practice.html'), []],
   ['/bench-access', '0.6', lastmod('bench-access.html'), []],
   ['/terms', '0.3', lastmod('terms.html'), []],

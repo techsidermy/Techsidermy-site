@@ -1,18 +1,18 @@
 # Techsidermy Lab
 
-> Techsidermy Lab (techsidermy.store) is an independent, single-maker studio in Arizona that sells framed teardown art; every piece is made and shipped by hand from the studio, with no outsourcing or warehouse fulfillment. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, their components mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also commission a framed specimen of their own device. Ships across the United States.
+> Techsidermy Lab (techsidermy.store) is an independent, single-maker studio in Arizona that sells framed teardown art; every piece is made and shipped by hand from the studio, with no outsourcing or warehouse fulfillment. Obsolete devices such as phones, Game Boys, iPods and cameras are dissected by hand, their components mounted at true 1:1 scale on clear standoffs above a printed plate, framed in a white wood shadowbox and numbered. Clients can also submit their own device to be framed, or commission a piece built from a device the lab finds. Ships across the United States.
 
 ## Shop
 - [Shop the Archive](https://techsidermy.store/archive): one-of-one framed specimens; pieces marked for sale can be bought on their page
-- [Commission your own device](https://techsidermy.store/submit): send in your phone, Game Boy, iPod or camera; from $199 plus flat-rate insured return shipping, paid at submission
-- [Request a specimen](https://techsidermy.store/request): name any device you don't have; the lab finds one, dissects and frames it. Free to ask; the client approves an itemized quote (commission + the device + shipping) before paying
+- [Submit your own device](https://techsidermy.store/submit): send in your phone, Game Boy, iPod or camera; from $199 plus flat-rate insured return shipping, paid at submission
+- [Commission a specimen](https://techsidermy.store/commission): name any device you don't have; the lab finds one, dissects and frames it. Each commission is quoted individually (one all-in price plus shipping); free to ask, nothing charged until the client approves
 
 ## Specimens
 - [Nº 0001 · iPhone SE](https://techsidermy.store/specimen-0001): iPhone SE · 2nd generation, 2020; for sale, $179
 - [Nº 0002 · PEN E-PL1](https://techsidermy.store/specimen-0002): Olympus PEN E-PL1 · M.Zuiko 14–42mm, 2010; for sale, $249
 
 ## Policies
-- Shop pieces can be returned within 7 days of delivery, buyer pays return shipping ([details](https://techsidermy.store/archive#returns)). Commissions are custom-made from the client's own device and are final ([details](https://techsidermy.store/submit#returns)).
+- Shop pieces can be returned within 7 days of delivery, buyer pays return shipping ([details](https://techsidermy.store/archive#returns)). Submissions (the client's own device) and commissions are custom-made and are final ([details](https://techsidermy.store/submit#returns)).
 
 ## About
 - [About Techsidermy](https://techsidermy.store/practice): natural history for machines; the studio, the process and the exhibition

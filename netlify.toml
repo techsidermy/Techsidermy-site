@@ -23,6 +23,15 @@
   to = "https://techsidermy.store/:splat"
   status = 301
   force = true
+# Commissions lived at /request for a day (Dec 21, 2026)
+[[redirects]]
+  from = "/request"
+  to = "/commission"
+  status = 301
+[[redirects]]
+  from = "/request.html"
+  to = "/commission"
+  status = 301
 
 # Keep the project notes out of the public site
 [[redirects]]

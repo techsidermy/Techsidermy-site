@@ -15,12 +15,12 @@ const go = (url) => ({ statusCode: 302, headers: { Location: url, 'Cache-Control
 /* GET ?pay=<id>&t=<sig>: the "Approve and pay" link in a quote email. Opens a fresh Checkout every
    time, so the link works until the quote expires, however many times it's clicked. */
 async function payQuote(q) {
-  if (!UUID.test(q.pay || '') || !S.payCheck(q.pay, q.t)) return go(`${M.SITE}/request?link=bad#done`);
+  if (!UUID.test(q.pay || '') || !S.payCheck(q.pay, q.t)) return go(`${M.SITE}/commission?link=bad#done`);
   const [x] = await M.svc(`specimens?id=eq.${q.pay}&select=*`);
-  if (!x) return go(`${M.SITE}/request?link=bad#done`);
-  if (x.stage !== 'quoted') return go(Number(x.paid) > 0 ? `${M.SITE}/request?paid=1&id=${x.id}#done` : `${M.SITE}/request?link=closed#done`);
-  if (x.quote_expires && x.quote_expires < new Date().toISOString().slice(0, 10)) return go(`${M.SITE}/request?link=expired#done`);
-  if (!S.ready()) return go(`${M.SITE}/request?link=offline#done`);
+  if (!x) return go(`${M.SITE}/commission?link=bad#done`);
+  if (x.stage !== 'quoted') return go(Number(x.paid) > 0 ? `${M.SITE}/commission?paid=1&id=${x.id}#done` : `${M.SITE}/commission?link=closed#done`);
+  if (x.quote_expires && x.quote_expires < new Date().toISOString().slice(0, 10)) return go(`${M.SITE}/commission?link=expired#done`);
+  if (!S.ready()) return go(`${M.SITE}/commission?link=offline#done`);
   const s = await S.checkout(x, 'request');
   await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ stripe_session: s.id, pay_url: s.url }) });
   return go(s.url);
@@ -29,7 +29,7 @@ async function payQuote(q) {
 exports.handler = async (event) => {
   if (event.httpMethod === 'GET' && (event.queryStringParameters || {}).pay) {
     try { return await payQuote(event.queryStringParameters); }
-    catch (e) { console.error('pay link', e); return go(`${M.SITE}/request?link=offline#done`); }
+    catch (e) { console.error('pay link', e); return go(`${M.SITE}/commission?link=offline#done`); }
   }
   if (event.httpMethod !== 'POST') return M.json(405, { error: 'POST only' });
   let d; try { d = JSON.parse(event.body || '{}'); } catch (e) { return M.json(400, { error: 'bad json' }); }

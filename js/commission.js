@@ -1,8 +1,8 @@
 /* ==========================================================================
-   TECHSIDERMY LAB: Request a specimen (request.html)
+   TECHSIDERMY LAB: Commission a specimen (commission.html)
    One short form → netlify/functions/request.js. Nothing is charged here:
-   the lab quotes, the client approves from the emailed link (checkout.js ?pay=).
-   Prefill: request.html?device=Game%20Boy&size=M (product pages link here).
+   the lab quotes one all-in price, the client approves from the emailed link (checkout.js ?pay=).
+   Prefill: commission.html?device=Game%20Boy&size=M (product pages link here).
    Return states from Stripe / the pay link: ?paid=1 · ?unpaid=<id> · ?link=expired|closed|bad|offline
    ========================================================================== */
 (function () {
@@ -10,7 +10,6 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const f = $('#rq'); if (!f) return;
   const T = (window.COMMISSION && window.COMMISSION.tiers) || {};
-  const money = (n) => '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const track = (n, d) => { try { window.tsdTrack && window.tsdTrack(n, d); } catch (e) { /* never break the page */ } };
   const q = new URLSearchParams(location.search);
 
@@ -18,18 +17,10 @@
   if (q.get('device')) f.elements.model.value = q.get('device').slice(0, 160);
   if (T[q.get('size')]) { const r = $(`input[name=frame_size][value="${q.get('size')}"]`, f); if (r) r.checked = true; }
 
-  /* live estimate: the commission and shipping are fixed; the device is quoted */
-  const est = $('#rq-est');
-  function estimate() {
-    const z = (f.elements.frame_size.value || 'M'), t = T[z]; if (!t) return;
-    const b = f.elements.budget.value;
-    est.innerHTML = `<div class="pb-row"><span>Commission · size ${z} · ${t.frame}</span><span>${money(t.price)}</span></div>
-      <div class="pb-row"><span>The device</span><span>${b && /\$/.test(b) ? b.toLowerCase() : 'quoted'}</span></div>
-      <div class="pb-row"><span>Insured shipping</span><span>${money(t.ship)}</span></div>
-      <div class="pb-row pb-total"><span>Estimate</span><span>${money(t.price + t.ship)} + device</span></div>
-      <p class="pb-note">Nothing is charged now. Your quote shows the exact device price before you pay.</p>`;
-  }
-  f.addEventListener('change', estimate); estimate();
+  /* sizes without prices: every commission is quoted */
+  $$('[data-zf]').forEach((el) => { const t = T[el.dataset.zf]; if (t) el.textContent = t.frame; });
+  const sz = $('#sizes');
+  if (sz) sz.innerHTML = Object.entries(T).map(([z, t]) => `<div class="tier"><span class="tz">${z}</span><span class="tf">${t.frame}</span><span class="tp">Quoted</span></div>`).join('');
   let started = false;
   f.addEventListener('input', () => { if (!started) { started = true; track('request-start'); } }, { once: false });
 
@@ -38,7 +29,7 @@
   function show(k) {
     f.hidden = true; done.classList.add('on');
     $$('[data-done]', done).forEach((d) => { d.hidden = d.dataset.done !== k; });
-    $('#request-form').scrollIntoView({ block: 'start' });
+    $('#commission-form').scrollIntoView({ block: 'start' });
   }
   const link = q.get('link');
   if (q.get('paid')) show('paid');
@@ -79,5 +70,5 @@
     go.disabled = false; go.textContent = 'Send request';
   });
   const again = $('#rq-again');
-  if (again) again.addEventListener('click', () => { f.reset(); estimate(); f.hidden = false; done.classList.remove('on'); history.replaceState(null, '', 'request.html#request-form'); f.elements.model.focus(); });
+  if (again) again.addEventListener('click', () => { f.reset(); f.hidden = false; done.classList.remove('on'); history.replaceState(null, '', 'commission.html#commission-form'); f.elements.model.focus(); });
 })();

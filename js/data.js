@@ -132,7 +132,7 @@ window.SPECIMENS = [
     num: '0003',
     hidden: true,            // ← set to false to show in the Archive
     name: 'Game Boy',
-    series: 'Commission',
+    series: 'Submission',
     device: 'Game Boy DMG-01',
     issued: '1989',
     origin: 'Michigan, USA',

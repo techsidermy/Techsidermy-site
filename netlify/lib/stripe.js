@@ -15,7 +15,6 @@ const publishable = () => process.env.STRIPE_PUBLISHABLE_KEY || '';
 const cents = (n) => Math.round(Number(n || 0) * 100);
 const tier = (size) => PRICING.tiers[size] || null;
 const total = (t) => (t ? t.price + (t.ship || 0) : null);   // commission + return shipping
-const quoteTotal = (t, device) => (t ? Math.round((t.price + (t.ship || 0) + Number(device || 0)) * 100) / 100 : null);   // a request's quote
 /* a quote's pay link: never expires on its own (it opens a fresh Checkout each time), can't be guessed */
 const payLink = (id) => `${M.SITE}/.netlify/functions/checkout?pay=${id}&t=${M.sign('pay|' + id).slice(0, 24)}`;
 const payCheck = (id, t) => !!id && !!t && M.sign('pay|' + id).slice(0, 24) === t;
@@ -69,22 +68,20 @@ async function checkout(x, kind, amount, ui) {
     if (!t) throw new Error(`no price for frame size ${x.frame_size}`);
     items = [
       { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.price),
-        product_data: { name: `Specimen commission · Size ${x.frame_size} (${t.frame})`,
+        product_data: { name: `Specimen submission · Size ${x.frame_size} (${t.frame})`,
           description: `${x.device}: dissected by hand, mounted 1:1 on a custom plate, framed and numbered.` } } },
       { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.ship),
         product_data: { name: `Insured return shipping · size ${x.frame_size}`, description: 'Double-boxed, corner-protected, insured.' } } }
     ];
   } else if (kind === 'request') {
-    // a request the lab has quoted: commission + the device we source + return shipping
-    if (!t) throw new Error(`no price for frame size ${x.frame_size}`);
+    // a commission (we source the device): one quoted price for the piece + insured shipping. The device cost is never shown.
+    const ship = Number(x.ship_charged || (t && t.ship) || 0);
     items = [
-      { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.price),
-        product_data: { name: `Specimen commission · Size ${x.frame_size} (${t.frame})`,
-          description: `${x.device}: dissected by hand, mounted 1:1 on a custom plate, framed and numbered.` } } },
-      ...(Number(x.device_price) > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: cents(x.device_price),
-        product_data: { name: `The device · ${x.device}`, description: 'Found, bought and checked by the lab for your piece.' } } }] : []),
-      { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.ship),
-        product_data: { name: `Insured shipping · size ${x.frame_size}`, description: 'Double-boxed, corner-protected, insured.' } } }
+      { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(Number(x.price) - ship),
+        product_data: { name: `Commissioned specimen · ${x.device}${t ? ` · Size ${x.frame_size} (${t.frame})` : ''}`,
+          description: 'Device found by the lab, dissected by hand, mounted 1:1 on a custom plate, framed and numbered.' } } },
+      { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(ship),
+        product_data: { name: `Insured shipping${x.frame_size ? ' · size ' + x.frame_size : ''}`, description: 'Double-boxed, corner-protected, insured.' } } }
     ];
   } else {
     items = [{ quantity: 1, price_data: { currency: 'usd', unit_amount: cents(amount),
@@ -103,8 +100,8 @@ async function checkout(x, kind, amount, ui) {
       ? { ui_mode: 'custom', return_url: `${M.SITE}/submit?paid=${kind}&id=${x.id}#done` }
       : kind === 'request'
       ? { phone_number_collection: { enabled: 'true' },
-          success_url: `${M.SITE}/request?paid=1&id=${x.id}#done`,
-          cancel_url: `${M.SITE}/request?unpaid=${x.id}#done` }
+          success_url: `${M.SITE}/commission?paid=1&id=${x.id}#done`,
+          cancel_url: `${M.SITE}/commission?unpaid=${x.id}#done` }
       : { phone_number_collection: kind === 'commission' ? { enabled: 'true' } : undefined,
           success_url: `${M.SITE}/submit?paid=${kind}&id=${x.id}#done`,
           cancel_url: `${M.SITE}/submit?unpaid=${x.id}#done` })
@@ -144,4 +141,4 @@ async function refund(x, amount, reason) {
   return done;
 }
 
-module.exports = { ready, publishable, VERSION, api, verify, checkout, totals, refund, tier, total, quoteTotal, payLink, payCheck, cents, PRICING };
+module.exports = { ready, publishable, VERSION, api, verify, checkout, totals, refund, tier, total, payLink, payCheck, cents, PRICING };

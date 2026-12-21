@@ -37,7 +37,7 @@ function welcome2(email, list, address) {
       image: `${M.SITE}/assets/img/email/frame-layers.gif`, cta: { label: 'Take one apart', href: M.track(`${M.SITE}/#study`, email, c) }, unsub, address }),
     text: M.plain('How a specimen is made: six layers, one device. Dissect, arrange, mount at 1:1, seal, number.', `${M.SITE}/#study`, address, 'Unsubscribe: ' + unsub) };
 }
-/* 03 · day 9: what's in your drawer: commission it, donate it, or sell it to us */
+/* 03 · day 9: what's in your drawer: submit it, donate it, or sell it to us */
 function welcome3(email, list, address) {
   const unsub = M.unsubUrl(email, list), c = 'welcome-3';
   const mail = (subj, label) => a(`mailto:techsidermy@gmail.com?subject=${encodeURIComponent(subj)}`, label);
@@ -45,12 +45,12 @@ function welcome3(email, list, address) {
     html: M.layout({ preheader: 'Frame it, donate it, or sell it to us.', eyebrow: 'Welcome · 03 of 03', title: 'What’s in your drawer?',
       body: M.p('Almost everyone has one: the first phone, the Game Boy from a birthday, the camera from a trip that mattered. It doesn’t work anymore, and it never left.')
         + M.p('There are three ways it can leave the drawer:')
-        + M.facts([['Keep it', 'Commission it: dissected, mounted at 1:1, framed with your note on the plate. From $199.'],
+        + M.facts([['Keep it', 'Submit it: dissected, mounted at 1:1, framed with your note on the plate. From $199.'],
           ['Donate it', 'If it becomes a specimen, your quote goes on the plate and you’re credited as its donor when it’s listed.'],
           ['Sell it', 'Tell us what it is and we’ll make you a fair market offer.']])
         + M.p(`To donate or sell, ${mail('Donating a device', 'reply with what you have')} and a photo, and we’ll tell you how to send it. Not sure which? Just tell us what it is.`),
-      cta: { label: 'Commission your own', href: M.track(`${M.SITE}/submit`, email, c) }, unsub, address }),
-    text: M.plain('What’s in your drawer?', 'Keep it: commission it from $199 at ' + M.SITE + '/submit', 'Donate it: your quote on the plate and credit as donor when it’s listed.', 'Sell it: reply with what it is and a photo for a fair market offer.', address, 'Unsubscribe: ' + unsub) };
+      cta: { label: 'Submit your device', href: M.track(`${M.SITE}/submit`, email, c) }, unsub, address }),
+    text: M.plain('What’s in your drawer?', 'Keep it: submit it from $199 at ' + M.SITE + '/submit', 'Donate it: your quote on the plate and credit as donor when it’s listed.', 'Sell it: reply with what it is and a photo for a fair market offer.', address, 'Unsubscribe: ' + unsub) };
 }
 /* after delivery · ~10 days after it ships */
 function deliv1(x, address) {
@@ -69,9 +69,9 @@ function deliv2(x, address) {
   return { to: email, subject: 'Know someone with a drawer device?',
     html: M.layout({ preheader: 'Their return shipping is on us.', eyebrow: 'For specimen owners', title: 'Pass it on',
       body: M.p(`Hi ${M.esc(first)}, if someone you know has a device they could never throw away, send them our way.`)
-        + M.p(`When they commission, they put <b style="color:#0F1215">your name</b> in “How did you find us?” and we cover their insured return shipping. You’ll hear from us when it happens.`),
-      cta: { label: 'Share the commission page', href: M.track(`${M.SITE}/submit`, email, c) }, address }),
-    text: M.plain(`Hi ${first}: friends who commission and put your name in “How did you find us?” get their return shipping on us.`, `${M.SITE}/submit`, address) };
+        + M.p(`When they submit a device or commission a piece, they put <b style="color:#0F1215">your name</b> in “How did you find us?” and we cover their insured return shipping. You’ll hear from us when it happens.`),
+      cta: { label: 'Share the page', href: M.track(`${M.SITE}/submit#paths`, email, c) }, address }),
+    text: M.plain(`Hi ${first}: friends who submit or commission and put your name in “How did you find us?” get their return shipping on us.`, `${M.SITE}/submit`, address) };
 }
 /* abandoned checkout · one email, about an hour after the hold ran out */
 function recover(email, pieces, address) {

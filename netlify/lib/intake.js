@@ -10,7 +10,7 @@ function deviceName(d) {
 }
 
 /* the legal record: what the client confirmed at intake, when and from where (Terms › Ownership) */
-const TERMS_VERSION = '2026-12-17';
+const TERMS_VERSION = '2026-12-21';
 function ackLine(d, ip) {
   const yes = (v) => v === true || v === 'on' || v === 'true' || v === 'Yes';
   const got = [yes(d.ack_owner) && 'owner + not stolen + 18+', yes(d.ack_data) && 'data removed', yes(d.ack_risk) && 'breakage', yes(d.ack_terms) && `terms ${TERMS_VERSION}`].filter(Boolean);

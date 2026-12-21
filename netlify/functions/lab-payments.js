@@ -5,7 +5,7 @@
                                                             or refunds it if the new size costs less
    POST { action: 'cancel', id, reason }                  → cancel an unpaid submission (no charge to undo)
    POST { action: 'remind', id }                          → "ship your device" reminder now
-   POST { action: 'quote', id, device_price, size, note, days } → a request: accept it, price it, email the pay link
+   POST { action: 'quote', id, amount, size, note, days } → a commission: one price for the piece (+ shipping by size), email the pay link
    POST { action: 'decline', id, reason }                 → a request we can't take (nothing was charged)
    Every client email is built here from the database row. Internal notes and costs never go out. */
 const M = require('../lib/mail.js');
@@ -29,45 +29,46 @@ exports.handler = async (event) => {
 
   try {
     if (q.action === 'quote') {
-      if (x.kind !== 'request' || !['requested', 'quoted'].includes(x.stage)) return M.json(400, { error: 'Only open requests can be quoted.' });
+      if (x.kind !== 'request' || !['requested', 'quoted'].includes(x.stage)) return M.json(400, { error: 'Only open commissions can be quoted.' });
       const size = S.tier(q.size) ? q.size : x.frame_size;
       const t = S.tier(size);
       if (!t) return M.json(400, { error: 'Pick a frame size.' });
-      const dev = round(q.device_price);
-      if (!(dev >= 0) || dev > 20000) return M.json(400, { error: 'Enter the device price (0 or more).' });
+      const amt = round(q.amount);
+      if (!(amt > 0) || amt > 50000) return M.json(400, { error: 'Enter the price for the finished piece.' });
       const days = Math.min(30, Math.max(2, Number(q.days) || 7));
       const expires = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
-      const price = S.quoteTotal(t, dev);
+      const price = round(amt + t.ship);
       if (x.stripe_session && S.ready()) await S.api(`checkout/sessions/${x.stripe_session}/expire`, {}).catch(() => {});
-      const row = await patch({ stage: 'quoted', frame_size: size, device_price: dev, price, ship_charged: t.ship, quoted_on: today(),
+      const row = await patch({ stage: 'quoted', frame_size: size, device_price: null, price, ship_charged: t.ship, quoted_on: today(),
         quote_expires: expires, quote_note: q.note ? String(q.note).slice(0, 1000) : null, quote_reminded_on: null, pay_url: null, stripe_session: null });
       const link = S.payLink(x.id);
+      const until = new Date(expires + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
       const sent = await mail({
         subject: `Your quote · ${x.device}`,
-        html: M.layout({ preheader: `${M.money(price)} all in. Good until ${new Date(expires + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.`, eyebrow: 'Request accepted', title: `We can make your ${M.esc(x.device)}`,
-          body: M.p(`Hi ${M.esc(first)}, good news: we’ve found a ${M.esc(x.device)} for your piece. Here’s the full price, every line included.`)
+        html: M.layout({ preheader: `${M.money(price)} all in, good until ${until}.`, eyebrow: 'Commission quote', title: `We can make your ${M.esc(x.device)}`,
+          body: M.p(`Hi ${M.esc(first)}, good news: we’ve found a ${M.esc(x.device)} for your piece. Here’s your quote.`)
             + (q.note ? M.quote(q.note) : '')
-            + M.facts([['Commission · size ' + size, `${M.money(t.price)} · ${t.frame}`], ['The device', M.money(dev)], ['Insured shipping', M.money(t.ship)], ['Total', M.money(price)]])
-            + M.p(`The quote is good until <b style="color:#0F1215">${new Date(expires + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</b>. Once you pay, we buy the device, check it in, and it goes onto the bench: about ${M.esc((S.PRICING.turnaround || '3–4 weeks').replace(' from intake', ''))} once it arrives.`)
+            + M.facts([['Your piece · size ' + size, `${M.money(amt)} · ${t.frame}`], ['Insured shipping', M.money(t.ship)], ['Total', M.money(price)]])
+            + M.p(`That’s everything: the device, the work and the frame. The quote is good until <b style="color:#0F1215">${until}</b>. Once you pay, we buy the device, check it in, and it goes onto the bench: about ${M.esc((S.PRICING.turnaround || '3–4 weeks').replace(' from intake', ''))} once it arrives.`)
             + M.p('Not quite right? Reply to this email: a different size, a different color, whatever you need.'),
           cta: { label: `Approve and pay ${M.money(price)}`, href: link } }),
-        text: M.plain(`Hi ${first}, we can make your ${x.device}.`, `Commission (size ${size}): ${M.money(t.price)}`, `The device: ${M.money(dev)}`, `Insured shipping: ${M.money(t.ship)}`, `Total: ${M.money(price)}`, `Good until ${expires}.`, `Approve and pay: ${link}`)
+        text: M.plain(`Hi ${first}, we can make your ${x.device}.`, `Your piece (size ${size}): ${M.money(amt)}`, `Insured shipping: ${M.money(t.ship)}`, `Total: ${M.money(price)}`, `Good until ${until}.`, `Approve and pay: ${link}`)
       });
       return M.json(200, { ok: true, url: link, sent, row });
     }
 
     if (q.action === 'decline') {
-      if (x.kind !== 'request' || !['requested', 'quoted'].includes(x.stage)) return M.json(400, { error: 'Only open requests can be declined here.' });
+      if (x.kind !== 'request' || !['requested', 'quoted'].includes(x.stage)) return M.json(400, { error: 'Only open commissions can be declined here.' });
       if (Number(x.paid || 0) > 0) return M.json(400, { error: 'This request is paid. Use Refund and cancel.' });
       if (x.stripe_session && S.ready()) await S.api(`checkout/sessions/${x.stripe_session}/expire`, {}).catch(() => {});
       const row = await patch({ stage: 'declined', cancel_reason: q.reason || null, cancelled_on: today(), pay_url: null });
       const sent = await mail({
-        subject: `About your ${x.device} request`,
-        html: M.layout({ preheader: 'An honest answer on your request.', eyebrow: 'Request update', title: 'We can’t take this one on',
-          body: M.p(`Hi ${M.esc(first)}, thank you for your request for a ${M.esc(x.device)}. We looked, and we can’t do this one right now. Nothing was charged.`)
+        subject: `About your ${x.device} commission`,
+        html: M.layout({ preheader: 'An honest answer on your request.', eyebrow: 'Commission update', title: 'We can’t take this one on',
+          body: M.p(`Hi ${M.esc(first)}, thank you for your commission request for a ${M.esc(x.device)}. We looked, and we can’t do this one right now. Nothing was charged.`)
             + (q.reason ? M.quote(q.reason) : '')
             + M.p('If there’s another device you’d like framed, we’d love to try again. Just reply to this email.'),
-          cta: { label: 'Request another device', href: `${M.SITE}/request` } }),
+          cta: { label: 'Commission another device', href: `${M.SITE}/commission` } }),
         text: M.plain(`Hi ${first}, we looked, and we can’t make your ${x.device} right now. Nothing was charged.`, q.reason, 'Another device in mind? Just reply.')
       });
       return M.json(200, { ok: true, sent, row });
@@ -114,8 +115,8 @@ exports.handler = async (event) => {
       const row = await patch(p);
       const sent = await mail({
         subject: q.cancel ? `Cancelled and refunded · ${x.device}` : `Refund issued · ${x.device}`,
-        html: M.layout({ preheader: `${M.money(amount)} is on its way back to you.`, eyebrow: q.cancel ? 'Commission cancelled' : 'Refund issued',
-          title: q.cancel ? 'Your commission is cancelled' : 'A refund is on its way',
+        html: M.layout({ preheader: `${M.money(amount)} is on its way back to you.`, eyebrow: q.cancel ? (x.kind === 'request' ? 'Commission cancelled' : 'Submission cancelled') : 'Refund issued',
+          title: q.cancel ? `Your ${x.kind === 'request' ? 'commission' : 'submission'} is cancelled` : 'A refund is on its way',
           body: M.p(`Hi ${M.esc(first)}, we’ve refunded <b style="color:#0F1215">${M.money(amount)}</b> for your ${M.esc(x.device)}. It goes back to the card you paid with and usually appears in 5–10 business days.`)
             + (q.reason ? M.p('A note from the lab:') + M.quote(q.reason) : '')
             + (q.cancel && x.received_on ? M.p('We still have your device. Reply to this email and we’ll arrange getting it back to you.') : '')

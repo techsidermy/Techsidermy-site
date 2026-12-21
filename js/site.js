@@ -14,7 +14,7 @@
        intake-pay-view    the payment fields loaded            intake-paid   payment confirmed (revenue)
        intake-hosted      fell back to Stripe's hosted page    promo-applied a promo code worked
        cta-commission     clicked through to Submit            cta-shop      clicked through to the Shop (once per visit)
-       cta-request        clicked through to Request           request-start / request-sent   the request form (request.html)
+       cta-request        clicked through to Commission           request-start / request-sent   the request form (commission.html)
        buy-click          Buy / Reserve (once per visit)       outbound      Instagram / email link
      Shop funnel (once per visit each, so counts ≈ people):
        shop-view          reached the Shop: /archive, a specimen page, or a specimen opened anywhere
@@ -47,7 +47,7 @@
     const href = a.getAttribute('href') || '', label = (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     if (a.closest('.buy') && a.classList.contains('btn') && !/submit/.test(href)) { if (once('buy')) track('buy-click', { label, page: location.pathname }); }
     else if (/(^|\/)submit(\.html)?(#|$)/.test(href)) track('cta-commission', { label, from: location.pathname });
-    else if (/(^|\/)request(\.html)?([?#]|$)/.test(href) && !/(^|\/)request(\.html)?$/.test(location.pathname)) track('cta-request', { label, from: location.pathname });
+    else if (/(^|\/)commission(\.html)?([?#]|$)/.test(href) && !/(^|\/)commission(\.html)?$/.test(location.pathname)) track('cta-request', { label, from: location.pathname });
     else if (/(^|\/)archive(\.html)?(#|$)/.test(href)) { if (once('shop-click')) track('cta-shop', { label, from: location.pathname }); }
     else if (/^mailto:|instagram\.com/.test(href)) track('outbound', { to: href.startsWith('mailto:') ? 'email' : 'instagram', from: location.pathname });
   }, { capture: true });
@@ -63,7 +63,8 @@
     ['index.html', 'Index', 'home'],
     ['archive.html', 'Shop', 'archive'],
     ['last-seen.html', 'Blog', 'lastseen'],
-    ['submit.html', 'Commission', 'submit'],
+    ['commission.html', 'Commission', 'commission'],
+    ['submit.html', 'Submit', 'submit'],
     ['practice.html', 'Practice', 'practice'],
     ['status.html', 'Status', 'status']
   ];
@@ -102,7 +103,7 @@
             <p class="mt-2">Specimens of obsolete technology.<br>Dissected, mounted and framed by hand, start to finish, in an independent Arizona studio.</p>
           </div>
           <div><h4>Collection</h4><a href="archive.html">Shop the Archive</a><a href="last-seen.html">Last Seen files</a><a href="practice.html#exhibition">Exhibition</a></div>
-          <div><h4>Commissions</h4><a href="request.html">Request a device</a><a href="submit.html">Send your own</a><a href="submit.html#process">The process</a><a href="status.html">Track your specimen</a><a href="submit.html#protocols">Protocols</a></div>
+          <div><h4>Commission or submit</h4><a href="commission.html">Commission a piece</a><a href="submit.html">Submit your device</a><a href="submit.html#process">The process</a><a href="status.html">Track your specimen</a><a href="submit.html#protocols">Protocols</a></div>
           <div><h4>Contact</h4><a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">@techsidermy.lab</a><a href="mailto:techsidermy@gmail.com">techsidermy@gmail.com</a><p>Independent studio · Arizona</p></div>
         </div>
         <div class="foot-base"><span class="label">© ${new Date().getFullYear()} Techsidermy Lab</span><nav class="foot-legal" aria-label="Legal"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="archive.html#returns">Returns</a></nav></div>
@@ -434,8 +435,8 @@
         <div class="body body--lean"><div class="row"><span class="name">${esc(sp.name)}</span><span class="price">${money(sp.price)}</span></div>
           <div class="row"><span class="meta">${esc([String(sp.size || '').split('·')[0].trim(), sp.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${sp.preorder ? 'Pre-order →' : 'View →'}</span></div></div></a>`).join('') + `<a class="card card--add rv" href="submit.html#paths">
         <div class="add-media"><span class="add-plus" aria-hidden="true"></span><span class="label">Any device, framed</span></div>
-        <div class="body body--lean"><div class="row"><span class="name">Commission one</span><span class="price">from ${money((window.COMMISSION || {}).price || 199)}</span></div>
-          <div class="row"><span class="meta">We find it, or send yours</span><span class="card-cta">Start →</span></div></div></a>`;
+        <div class="body body--lean"><div class="row"><span class="name">Commission a piece</span><span class="price">Quoted</span></div>
+          <div class="row"><span class="meta">We find it · or submit yours</span><span class="card-cta">Start →</span></div></div></a>`;
       const cnt = $('#home-shop-count'); if (cnt) cnt.textContent = `For sale now · ${String(list.length).padStart(2, '0')}`;
       $$('[data-hr]').forEach((b) => { b.dataset.dir = b.dataset.hr; });
       railArrows(feat, $$('[data-hr]'));
@@ -500,7 +501,7 @@
     if (st === 'sold') {
       buyBox.classList.add('is-sold');
       btns.forEach((b) => { b.disabled = true; b.textContent = 'Sold'; });
-      msg.innerHTML = `This specimen has found its home. <a href="archive.html"><u>See what’s for sale</u></a> or <a href="request.html?device=${encodeURIComponent((($('h1') || {}).textContent || '').replace(/\.$/, ''))}#request-form"><u>request one like it</u></a>.`;
+      msg.innerHTML = `This specimen has found its home. <a href="archive.html"><u>See what’s for sale</u></a> or <a href="commission.html?device=${encodeURIComponent((($('h1') || {}).textContent || '').replace(/\.$/, ''))}#commission-form"><u>commission one like it</u></a>.`;
     } else if (st === 'held') {
       buyBox.classList.add('is-held');
       msg.textContent = 'Someone is checking out this piece right now. If they don’t finish, it’s back within 30 minutes.';
@@ -1030,7 +1031,7 @@
       if (!t) { box.innerHTML = '<p class="pb-note">Pick a frame size in step 1 to see your price.</p>'; return; }
       const ship = t.ship || 0;
       box.innerHTML = `
-        <div class="pb-row"><span>Commission · size ${v('frame_size')} (${t.frame})</span><span>${money(t.price)}</span></div>
+        <div class="pb-row"><span>Submission · size ${v('frame_size')} (${t.frame})</span><span>${money(t.price)}</span></div>
         <div class="pb-row"><span>Insured return shipping</span><span>Next step</span></div>
         <p class="pb-note">Your return address and the shipping to it come on the payment step, with the final total before you pay. One payment, secured by Stripe; nothing due later. If we can't take your device, you're refunded in full; if it truly needs a bigger frame, we ask before charging anything more.</p>`;
     }

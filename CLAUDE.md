@@ -88,7 +88,7 @@ skips timed pieces). Polls: composer poll → campaigns.poll, links to vote.js (
 
 
 ## Requests (kind 'request', migration 20261221)
-A client names a device they don't have; the lab finds it. request.html (+ js/request.js) → netlify/functions/request.js: specimens
+A client names a device they don't have; the lab finds it. commission.html (+ js/commission.js) → netlify/functions/request.js: specimens
 row stage 'requested' (nothing charged), lab_inbox line, confirmation + lab email. Lab quotes from the piece's drawer (lab.js
 quotePanel → lab-payments 'quote': size + device_price → price = commission + device_price + ship, stage 'quoted', quote_expires
 default 7 days) or declines ('decline'). The quote email's button is a signed, never-stale link (stripe.js payLink →

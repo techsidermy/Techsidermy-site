@@ -21,7 +21,7 @@
   /* Pay at submission: submitted = saved but unpaid; paying moves it to awaiting_device.
      'accepted' and 'declined' only appear on older rows. */
   const STAGES = [
-    ['requested', 'Request · to quote'], ['quoted', 'Quoted · awaiting payment'],
+    ['requested', 'Commission · to quote'], ['quoted', 'Quoted · awaiting payment'],
     ['submitted', 'Unpaid'], ['accepted', 'Accepted'], ['awaiting_device', 'Paid · awaiting device'],
     ['received', 'Received'], ['dissection', 'Dissection'], ['plate_ordered', 'Plate ordered'],
     ['mounting', 'Mounting'], ['framed', 'Framed'], ['shipped', 'Shipped'], ['complete', 'Delivered'],
@@ -177,7 +177,8 @@
   const dated = () => onBench().filter((x) => x.due_on).sort((a, b) => a.due_on.localeCompare(b.due_on));
   const dueWeek = () => dated().filter((x) => daysFrom(x.due_on) <= 7);
   const live = () => state.specimens.filter((x) => !['requested', 'quoted', 'submitted', 'declined', 'cancelled'].includes(x.stage));
-  /* requests (kind 'request'): the client named a device, the lab finds it. Quote within 2 business days. */
+  /* commissions (kind 'request'): the client named a device, the lab finds it. Quote within 2 business days.
+     Submissions (kind 'commission') are the client's own device. */
   const isReq = (x) => x.kind === 'request';
   const openRequests = () => state.specimens.filter((x) => x.stage === 'requested');
   const quoteExpired = (x) => x.stage === 'quoted' && x.quote_expires && x.quote_expires < today();
@@ -406,7 +407,7 @@
   /* ---------- PIPELINE snapshot for Today: every stage, and the pieces in motion ---------- */
   function pipePanel() {
     const stages = [
-      ['Requests', ['requested', 'quoted'], '#pipeline'],
+      ['Commissions', ['requested', 'quoted'], '#pipeline'],
       ['Unpaid', ['submitted'], '#pipeline'],
       ['Awaiting device', ['accepted', 'awaiting_device'], '#pipeline'],
       ['On the bench', ['received', 'dissection', 'plate_ordered', 'mounting'], '#pipeline'],
@@ -468,7 +469,7 @@
     dated().forEach((x) => { const d = daysFrom(x.due_on), name = (x.num ? 'Nº ' + esc(x.num) + ' ' : '') + esc(x.device);
       if (d < 0) out.push({ type: 'bench', hot: true, title: `${name} is late`, sub: `${plural(-d, 'day')} · ${LABEL[x.stage]}`, edit: x.id });
       else if (d <= 3) out.push({ type: 'bench', hot: d <= 1, title: `${name} due ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'}`, sub: LABEL[x.stage], edit: x.id }); });
-    openRequests().forEach((x) => { const age = -daysFrom(x.submitted_on || x.created_at); if (age >= 1) out.push({ type: 'intake', hot: age >= 2, title: `Quote the ${esc(x.device)} request`, sub: `${esc(x.customer_name || '')} · asked ${ago(x.submitted_on || x.created_at)}${x.budget ? ' · ' + esc(x.budget) : ''}`, edit: x.id }); });
+    openRequests().forEach((x) => { const age = -daysFrom(x.submitted_on || x.created_at); if (age >= 1) out.push({ type: 'intake', hot: age >= 2, title: `Quote the ${esc(x.device)} commission`, sub: `${esc(x.customer_name || '')} · asked ${ago(x.submitted_on || x.created_at)}${x.budget ? ' · ' + esc(x.budget) : ''}`, edit: x.id }); });
     state.specimens.filter(quoteExpired).forEach((x) => out.push({ type: 'intake', title: `Quote ran out: ${esc(x.device)}`, sub: `${esc(x.customer_name || '')} · re-quote or decline`, edit: x.id }));
     unpaid().forEach((x) => out.push({ type: 'intake', hot: true, title: 'Collect payment', sub: `${esc(x.device)} · ${money(owedOn(x))}`, edit: x.id }));
     state.specimens.filter((x) => isReq(x) && x.stage === 'awaiting_device').forEach((x) => out.push({ type: 'intake', hot: x.accepted_on && -daysFrom(x.accepted_on) >= 3 && !Number(x.device_cost), title: `Get the device: ${esc(x.device)}`, sub: `${esc(x.customer_name || '')} · paid ${x.accepted_on ? ago(x.accepted_on) : ''}${Number(x.device_cost) ? ' · bought for ' + money(x.device_cost) : ' · log its cost when bought'}`, edit: x.id }));
@@ -847,7 +848,7 @@
 
   /* ---------- PIPELINE: commissions and Archive pieces, submission to shipped ---------- */
   const PIPE = [
-    ['requests', 'Requests', ['requested', 'quoted']],
+    ['requests', 'Commissions', ['requested', 'quoted']],
     ['submitted', 'Unpaid', ['submitted']],
     ['accepted', 'Awaiting device', ['accepted', 'awaiting_device']],
     ['bench', 'On the bench', ['received', 'dissection', 'plate_ordered', 'mounting']],
@@ -865,17 +866,17 @@
         <div class="kb-foot"><button type="button" class="pub-btn" data-paylink="${x.id}">Send payment link</button><button type="button" class="lab-link danger" data-cancel="${x.id}">Cancel</button></div>
       </article>`;
     const reqCard = (x) => `<article class="kb-card" data-id="${x.id}">
-        <button type="button" class="kb-open" data-edit="${x.id}"><span class="spec-top"><span class="label">${x.stage === 'quoted' ? (quoteExpired(x) ? 'Quote expired' : 'Quoted · ' + money(x.price)) : 'Request · ' + ago(x.submitted_on || x.created_at)}</span>${x.frame_size ? `<span class="tag">${esc(x.frame_size)}</span>` : ''}</span>
+        <button type="button" class="kb-open" data-edit="${x.id}"><span class="spec-top"><span class="label">${x.stage === 'quoted' ? (quoteExpired(x) ? 'Quote expired' : 'Quoted · ' + money(x.price)) : 'To quote · ' + ago(x.submitted_on || x.created_at)}</span>${x.frame_size ? `<span class="tag">${esc(x.frame_size)}</span>` : ''}</span>
           <span class="kb-title">${esc(x.device)}</span><span class="spec-meta">${esc(x.customer_name || '')}${x.budget ? ' · ' + esc(x.budget) : ''}${x.stage === 'quoted' && x.quote_expires && !quoteExpired(x) ? ' · until ' + fmtDate(x.quote_expires) : ''}</span>
           ${x.story ? `<span class="kb-note">“${esc(x.story)}”</span>` : ''}</button>
         <div class="kb-foot"><button type="button" class="pub-btn" data-edit="${x.id}">${x.stage === 'quoted' ? 'Re-quote' : 'Send quote'}</button>${x.stage === 'quoted' ? `<button type="button" class="lab-link" data-paylink="${x.id}">Resend</button>` : ''}</div>
       </article>`;
     $('#view').innerHTML = `
-      ${head('Submission to shipped', 'Pipeline', `<div class="chips-row">${[['all', 'All'], ['commission', 'Commissions'], ['archive', 'Archive']].map(([k, l]) => `<button type="button" class="chip" data-pf="${k}" aria-pressed="${pipeFilter === k}">${l}</button>`).join('')}</div>`)}
+      ${head('Submission to shipped', 'Pipeline', `<div class="chips-row">${[['all', 'All'], ['commission', 'Clients'], ['archive', 'Archive']].map(([k, l]) => `<button type="button" class="chip" data-pf="${k}" aria-pressed="${pipeFilter === k}">${l}</button>`).join('')}</div>`)}
       <div class="kb kb-pipe" style="--cols:${PIPE.length}">${PIPE.map(([k, l, stages]) => { const list = pool.filter((x) => stages.includes(x.stage)).sort((a, c) => (a.due_on || '9').localeCompare(c.due_on || '9'));
         return `<section class="kb-col" data-col="${k}"><header class="kb-head"><span class="side-pad"></span><span class="label">${l}</span><span class="kb-n">${list.length}</span></header>
           <div class="kb-cards">${list.map((x) => k === 'requests' ? reqCard(x) : k === 'submitted' ? subCard(x) : card(x).replace('<article class="spec-card">', `<article class="spec-card kb-card" draggable="true" data-id="${x.id}">`)).join('') || '<p class="kb-empty">Drop here</p>'}</div></section>`; }).join('')}</div>
-      <p class="sub"><b>Requests</b> are devices clients want us to find: open one, enter what the device costs, and send the quote; paying moves it to <b>Awaiting device</b> (you buy it). Clients who send their own pay at submission, so paid pieces land in <b>Awaiting device</b> on their own. <b>Unpaid</b> means checkout wasn’t finished: send a payment link or cancel. Marking a piece Received gives it its Archive number. Refunds, size changes and reminders are in each piece’s details.</p>
+      <p class="sub"><b>Commissions</b> are devices clients want us to find: open one, price the finished piece, and send the quote; paying moves it to <b>Awaiting device</b> (you buy it). <b>Submissions</b> (the client's own device) are paid up front, so they land in <b>Awaiting device</b> on their own. <b>Unpaid</b> means checkout wasn’t finished: send a payment link or cancel. Marking a piece Received gives it its Archive number. Refunds, size changes and reminders are in each piece’s details.</p>
       ${done.length ? `<details class="drawer-sec"><summary><span class="label">Delivered and cancelled · ${done.length}</span></summary>
         <ul class="mini">${done.map((x) => `<li><button type="button" data-edit="${x.id}"><span>${x.num ? 'Nº ' + esc(x.num) + ' · ' : ''}${esc(x.device)}</span><span class="tag${x.stage === 'complete' ? ' ok' : ''}">${LABEL[x.stage]}</span></button></li>`).join('')}</ul></details>` : ''}`;
     $$('[data-pf]').forEach((b) => b.addEventListener('click', () => { pipeFilter = b.dataset.pf; render(); }));
@@ -886,7 +887,7 @@
       const x = byId(id), target = PIPE.find((p) => p[0] === col);
       if (!x || !target || target[2].includes(x.stage)) return;
       if (x.stage === 'submitted') { toast('Unpaid. Send a payment link, or open it and use Mark paid if they paid another way.'); return; }
-      if (x.stage === 'requested' || x.stage === 'quoted') { toast('A request moves on when the client pays the quote. Open it to send or change the quote.'); return; }
+      if (x.stage === 'requested' || x.stage === 'quoted') { toast('A commission moves on when the client pays the quote. Open it to send or change the quote.'); return; }
       if (target[0] === 'requests') return;
       advance(x, target[2].includes('awaiting_device') ? 'awaiting_device' : target[2][0]);
     });
@@ -895,7 +896,7 @@
      A stage rail up top (tap to focus a stage), a "needs a move" queue, then every piece in its
      stage group with a progress track and its one next action. The Board is still one tab over. */
   const FLOW = [
-    ['requested', 'Request'], ['quoted', 'Quoted'],
+    ['requested', 'To quote'], ['quoted', 'Quoted'],
     ['submitted', 'Unpaid'], ['awaiting_device', 'Awaiting device'], ['received', 'Received'], ['dissection', 'Dissection'],
     ['plate_ordered', 'Plate ordered'], ['mounting', 'Mounting'], ['framed', 'Framed'], ['shipped', 'Shipped']
   ];
@@ -913,7 +914,7 @@
       else if (x.stage === 'awaiting_device' && x.accepted_on && deviceMissing(x)) queue.push([1, x, `no device after ${-daysFrom(x.accepted_on)} days`]);
       else if (x.stage === 'framed') queue.push([2, x, 'ready to ship']);
       else if (x.stage === 'submitted') queue.push([3, x, `checkout not finished · ${ago(x.submitted_on || x.created_at)}`]);
-      else if (x.stage === 'requested') queue.push([-daysFrom(x.submitted_on || x.created_at) >= 2 ? 0 : 1, x, `request to quote · ${ago(x.submitted_on || x.created_at)}`]);
+      else if (x.stage === 'requested') queue.push([-daysFrom(x.submitted_on || x.created_at) >= 2 ? 0 : 1, x, `commission to quote · ${ago(x.submitted_on || x.created_at)}`]);
       else if (quoteExpired(x)) queue.push([3, x, 'quote expired']);
       else if (x.due_on && daysFrom(x.due_on) <= 3 && x.stage !== 'shipped') queue.push([1, x, `due ${fmtDate(x.due_on)}`]);
     });
@@ -1033,22 +1034,22 @@
     }));
   }
   /* the Payment section inside a commission's details drawer */
-  /* a request's quote: size, what the device will cost the client, a note → lab-payments 'quote' */
+  /* a commission's quote: size, one price for the finished piece (shipping added by size), a note → lab-payments 'quote' */
   function quotePanel(x) {
     const T = (window.COMMISSION && window.COMMISSION.tiers) || {};
     const exp = quoteExpired(x);
     return `<section class="pay-panel" id="pay-panel" data-quote="${x.id}">
-      <span class="label">Request${x.stage === 'quoted' ? (exp ? ' · quote expired' : ` · quoted ${fmtDate(x.quoted_on)}, good until ${fmtDate(x.quote_expires)}`) : ' · to quote'}</span>
+      <span class="label">Commission${x.stage === 'quoted' ? (exp ? ' · quote expired' : ` · quoted ${fmtDate(x.quoted_on)}, good until ${fmtDate(x.quote_expires)}`) : ' · to quote'}</span>
       <dl class="pay-facts">
         <div><dt>Wants</dt><dd>${esc(x.device)}</dd></div>
         ${x.story ? `<div><dt>Specifics</dt><dd>${esc(x.story)}</dd></div>` : ''}
         <div><dt>Device budget</dt><dd>${esc(x.budget || 'Not given')}</dd></div>
         ${x.note ? `<div><dt>Plate note</dt><dd>“${esc(x.note)}”</dd></div>` : ''}
-        ${x.stage === 'quoted' ? `<div><dt>Quoted</dt><dd>${money(x.price)} <span class="sub">device ${money(x.device_price)}</span></dd></div>` : ''}
+        ${x.stage === 'quoted' ? `<div><dt>Quoted</dt><dd>${money(x.price)} <span class="sub">incl. ${money(x.ship_charged)} shipping</span></dd></div>` : ''}
       </dl>
       <div class="q-grid">
-        <label class="q-f"><span class="label">Frame size</span><select id="q-size">${Object.entries(T).map(([k, t]) => `<option value="${k}" ${k === x.frame_size ? 'selected' : ''}>${k} · ${t.frame} · ${money(t.price)}</option>`).join('')}</select></label>
-        <label class="q-f"><span class="label">Device price to client</span><input id="q-dev" type="number" step="1" min="0" inputmode="decimal" placeholder="e.g. 85" value="${x.device_price != null ? Number(x.device_price) : ''}"></label>
+        <label class="q-f"><span class="label">Frame size</span><select id="q-size">${Object.entries(T).map(([k, t]) => `<option value="${k}" ${k === x.frame_size ? 'selected' : ''}>${k} · ${t.frame}</option>`).join('')}</select></label>
+        <label class="q-f"><span class="label">Price for the piece</span><input id="q-dev" type="number" step="1" min="1" inputmode="decimal" placeholder="e.g. 340" value="${x.price != null ? Number(x.price) - Number(x.ship_charged || 0) : ''}"></label>
         <label class="q-f"><span class="label">Good for</span><select id="q-days">${[5, 7, 10, 14].map((d) => `<option value="${d}" ${d === 7 ? 'selected' : ''}>${d} days</option>`).join('')}</select></label>
       </div>
       <textarea id="q-note" rows="2" placeholder="Note to the client (optional): e.g. Found a clean Atomic Purple one, light scuffs on the back.">${esc(x.quote_note || '')}</textarea>
@@ -1059,7 +1060,7 @@
       </div>
       <details class="pay-sub"><summary>Can’t do this one</summary>
         <textarea id="q-why" rows="2" placeholder="Reason, shown to the client (optional): e.g. couldn’t find one in good enough shape"></textarea>
-        <button type="button" class="lab-link danger" id="q-decline">Decline request</button></details>
+        <button type="button" class="lab-link danger" id="q-decline">Decline commission</button></details>
     </section>`;
   }
   function wireQuote(x) {
@@ -1067,13 +1068,13 @@
     payButtons(box);
     const T = (window.COMMISSION && window.COMMISSION.tiers) || {};
     const sum = () => { const t = T[$('#q-size').value], d = Number($('#q-dev').value || 0);
-      $('#q-total').innerHTML = t ? `Client pays <b>${money(t.price + t.ship + d)}</b> · ${money(t.price)} commission + ${money(d)} device + ${money(t.ship)} shipping` : ''; };
+      $('#q-total').innerHTML = t ? (d > 0 ? `Client pays <b>${money(d + t.ship)}</b> · ${money(d)} piece + ${money(t.ship)} shipping. ` : '') + `<span class="sub">Includes the device. For reference, a submission at size ${$('#q-size').value} is ${money(t.price)}. Log what the device actually costs you in Device cost.</span>` : ''; };
     ['#q-size', '#q-dev'].forEach((k) => $(k).addEventListener('input', sum)); sum();
     $('#q-send').addEventListener('click', async (e) => {
       const v = $('#q-dev').value;
-      if (v === '' || Number(v) < 0) { toast('Enter what the device costs the client (0 if you already have one).'); $('#q-dev').focus(); return; }
+      if (!(Number(v) > 0)) { toast('Enter the price for the finished piece (device included).'); $('#q-dev').focus(); return; }
       e.target.disabled = true;
-      const j = await labPay({ action: 'quote', id: x.id, size: $('#q-size').value, device_price: Number(v), days: Number($('#q-days').value), note: $('#q-note').value.trim() });
+      const j = await labPay({ action: 'quote', id: x.id, size: $('#q-size').value, amount: Number(v), days: Number($('#q-days').value), note: $('#q-note').value.trim() });
       e.target.disabled = false;
       if (j) { toast(`Quote sent: ${money(j.row.price, true)}.${mailed(j)}`); close(); }
     });
@@ -1578,7 +1579,7 @@
             <div><dt>Shop → bought</dt><dd>${f.reached ? (Math.round((f.bought.length / f.reached) * 1000) / 10) + '%' : '—'}</dd></div><div><dt>Shop revenue</dt><dd>${money(rev, true)}</dd></div></dl></div>
           <p class="sub">“Came straight in” = landed on the shop or a specimen page from search, a link or a bookmark. Each % is the share who made it from the step above. Bought counts website shop sales.</p></section>`; })()}
       <div class="an-grid">
-        <section class="an-card"><h2 class="label">Commission funnel</h2>${ffNote ? `<p class="sub" style="margin:0 0 8px">${ffNote}</p>` : ''}
+        <section class="an-card"><h2 class="label">Submission funnel</h2>${ffNote ? `<p class="sub" style="margin:0 0 8px">${ffNote}</p>` : ''}
           <ol class="an-funnel">${steps.map(([l, n], i) => `<li><span class="k">${l}</span><span class="n">${n.toLocaleString()}</span>${i ? `<span class="p">${pct(n, steps[i - 1][1])}%</span>` : '<span class="p"></span>'}<span class="bar" style="width:${pct(n, steps[0][1] || 1)}%"></span></li>`).join('')}</ol>
           <p class="sub">Each % is the share who made it from the step above.</p></section>
         <section class="an-card"><h2 class="label">Sales · same ${d.days} days</h2>
@@ -1656,7 +1657,7 @@
         gross: Number(s.price || 0) + Number(s.shipping_charged || 0), fees: Number(s.fees || 0), shipCost: Number(s.ship_cost || 0) }; });
     const linked = new Set(state.sales.map((s) => s.specimen_id).filter(Boolean));
     state.specimens.forEach((x) => {
-      if (!isArchive(x) && Number(x.paid) > 0 && x.accepted_on) out.push({ id: 'c-' + x.id, channel: 'site', date: x.accepted_on, name: pieceName(x), note: 'Commission', specimen: x, kind: 'commission',
+      if (!isArchive(x) && Number(x.paid) > 0 && x.accepted_on) out.push({ id: 'c-' + x.id, channel: 'site', date: x.accepted_on, name: pieceName(x), note: isReq(x) ? 'Commission' : 'Submission', specimen: x, kind: 'commission',
         gross: Number(x.paid), fees: feeFor('site', Number(x.paid), 0), shipCost: Number(x.ship_cost || 0) });
       if (isArchive(x) && x.sale_status === 'sold' && !linked.has(x.id) && x.sold_price != null) out.push({ id: 'a-' + x.id, channel: 'untagged', date: x.sold_on || '', name: pieceName(x), specimen: x, kind: 'piece',
         gross: Number(x.sold_price) + Number(x.ship_charged || 0), fees: econ(x).fees, shipCost: Number(x.ship_cost || 0) });
@@ -2034,7 +2035,7 @@
     ['device', 'Device', 'text', { required: true, ph: 'Game Boy DMG-01' }],
     ['num', 'Archive Nº', 'text', { ph: 'Assigned when the device arrives' }],
     ['stage', 'Stage', 'select', { options: STAGES }],
-    ['kind', 'Kind', 'select', { options: [['commission', 'Commission'], ['archive', 'Archive piece'], ['series', 'Series']] }],
+    ['kind', 'Kind', 'select', { options: [['commission', 'Submission (their device)'], ['request', 'Commission (we find it)'], ['archive', 'Archive piece'], ['series', 'Series']] }],
     ['customer_name', 'Client name', 'text'], ['customer_email', 'Client email', 'email'],
     ['device_type', 'Device type', 'text'], ['device_year', 'Year', 'text'],
     ['frame_size', 'Frame size', 'select', { options: [['', '—'], ['S', 'S · 8 × 10'], ['M', 'M · 11 × 14'], ['L', 'L · 16 × 20'], ['XL', 'XL · 22 × 28']] }],
@@ -2047,7 +2048,7 @@
   const ARCH_FIELDS = [
     ['device', 'Piece / device', 'text', { required: true, ph: 'Olympus PEN E-PL1' }],
     ['num', 'Archive Nº', 'text'],
-    ['kind', 'Kind', 'select', { options: [['archive', 'Archive piece'], ['series', 'Series'], ['commission', 'Commission']] }],
+    ['kind', 'Kind', 'select', { options: [['archive', 'Archive piece'], ['series', 'Series'], ['commission', 'Submission (their device)'], ['request', 'Commission (we find it)']] }],
     ['stage', 'Production stage', 'select', { options: STAGES }],
     ['sale_status', 'Sale status', 'select', { options: SALE }],
     ['edition', 'Edition', 'text', { ph: '1 of 1' }],
@@ -2278,7 +2279,7 @@
         { id: id(), num: '0003', device: 'Game Boy Color (Atomic Purple)', kind: 'commission', customer_name: 'Dana R.', customer_email: 'dana@example.com', frame_size: 'M', stage: 'dissection', price: 225, paid: 225, costs: 38, due_on: add(4), submitted_on: add(-20), accepted_on: add(-18), created_at: add(-20) },
         { id: id(), num: null, device: 'iPod Classic 5th gen', kind: 'commission', customer_name: 'Marcus T.', customer_email: 'marcus@example.com', frame_size: 'M', device_type: 'Music player', device_year: '2005', story: 'Got me through college. Every song I loved is still on it.', stage: 'submitted', price: 225, paid: 0, costs: 0, submitted_on: add(-2), created_at: add(-2) },
         { id: id(), device: 'Nokia N-Gage (original)', kind: 'request', stage: 'requested', customer_name: 'Sam K.', customer_email: 'sam@example.com', frame_size: 'M', budget: 'Up to $100', story: 'The original taco one, not the QD. Any condition.', note: 'Sidetalkin since 2003.', submitted_on: add(-2), created_at: add(-2) },
-        { id: id(), device: 'iPod Classic 5th gen', kind: 'request', stage: 'quoted', customer_name: 'Ari P.', customer_email: 'ari@example.com', frame_size: 'M', budget: 'Up to $250', device_price: 95, price: 360, ship_charged: 16, quoted_on: add(-1), quote_expires: add(6), submitted_on: add(-3), created_at: add(-3) },
+        { id: id(), device: 'iPod Classic 5th gen', kind: 'request', stage: 'quoted', customer_name: 'Ari P.', customer_email: 'ari@example.com', frame_size: 'M', budget: 'Up to $250', price: 356, ship_charged: 16, quoted_on: add(-1), quote_expires: add(6), submitted_on: add(-3), created_at: add(-3) },
         { id: id(), num: '0004', device: 'Nokia 3310', kind: 'archive', stage: 'mounting', sale_status: 'not_listed', list_price: 260, device_cost: 22, costs: 31, paid: 0, due_on: add(9), created_at: add(-10) }
       ],
       inventory: [

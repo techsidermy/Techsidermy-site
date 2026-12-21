@@ -23,8 +23,8 @@
   ];
   const stepOf = (stage) => STEPS.findIndex(([, s]) => s.includes(stage));
   const DETAIL = {
-    requested:       ['Request under review', 'We’re looking for a good one. Expect a quote, with every line shown, within two business days. Nothing has been charged.'],
-    quoted:          ['Your quote is ready', 'Approve it and pay to start. The device, the commission and insured shipping are all included. Nothing has been charged yet.'],
+    requested:       ['Commission under review', 'We’re looking for a good one. Expect a quote, with every line shown, within two business days. Nothing has been charged.'],
+    quoted:          ['Your quote is ready', 'Approve it and pay to start: one price for the finished piece, device included, plus insured shipping. Nothing has been charged yet.'],
     sourcing:        ['Paid · finding your device', 'We’re buying your device now. You don’t need to send anything. We’ll email you when it reaches the lab.'],
     submitted:       ['Waiting on payment', 'Your submission is saved. Pay once, in full, to lock your spot; insured return shipping is included. Nothing has been charged yet.'],
     accepted:        ['Ready for your device', 'Ship it to the lab using the address and packing instructions in your email. Factory-reset it first.'],
@@ -36,7 +36,7 @@
     framed:          ['Framed', 'Sealed behind glass and getting ready to ship home.'],
     shipped:         ['On its way home', 'Shipped insured, double-boxed and corner-protected.'],
     complete:        ['Home', 'Delivered and preserved. Thank you for trusting us with it.'],
-    cancelled:       ['Cancelled', 'This commission was cancelled. Any refund goes back to the card you paid with, usually within 5–10 business days. Questions? Ask below.']
+    cancelled:       ['Cancelled', 'This was cancelled. Any refund goes back to the card you paid with, usually within 5–10 business days. Questions? Ask below.']
   };
 
   const cfg = window.LAB_CONFIG || {};
@@ -132,7 +132,7 @@
 
     return `<article class="st-card" data-sid="${x.id}">
       <header class="st-head">
-        <div><span class="label">${x.num ? 'Specimen Nº ' + esc(x.num) : x.kind === 'request' ? 'Request' : 'Submission'}${x.frame_size ? ' · Size ' + esc(x.frame_size) : ''}</span>
+        <div><span class="label">${x.num ? 'Specimen Nº ' + esc(x.num) : x.kind === 'request' ? 'Commission' : 'Submission'}${x.frame_size ? ' · Size ' + esc(x.frame_size) : ''}</span>
           <h2 class="h2 mt-1">${esc(x.device)}<span class="dot">.</span></h2></div>
         <div class="st-pay">${x.stage === 'cancelled' ? (Number(x.refunded) > 0 ? `<span class="label">Refunded · ${money(x.refunded)}</span>` : '<span class="label">Cancelled</span>')
           : paidFull ? `<span class="tag-ok">Paid in full</span>${Number(x.refunded) > 0 ? `<span class="mono-sm">${money(x.refunded)} refunded</span>` : ''}`

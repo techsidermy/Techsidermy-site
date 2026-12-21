@@ -147,7 +147,7 @@ async function paid(o) {
         eyebrow: 'Payment received', title: 'Your piece is underway',
         body: M.p(`Hi ${M.esc(first)}, thank you. We’re buying your ${M.esc(y.device)} now. You don’t need to send us anything.`)
           + M.facts([['Device', y.device], ['Frame', t ? `${y.frame_size} · ${t.frame}` : y.frame_size],
-                     ['Commission', t ? M.money(t.price) : ''], ['The device', Number(y.device_price) ? M.money(y.device_price) : ''], ['Insured shipping', t ? M.money(t.ship) : ''],
+                     ['Your piece', M.money(Number(y.price) - Number(y.ship_charged || 0))], ['Insured shipping', M.money(y.ship_charged)],
                      ['Promo code', discount > 0 ? `−${M.money(discount)}` : ''], ['Paid', M.money(o.amount_total / 100)]])
           + M.p('When it reaches the lab we check it in, number it and put it on the bench. We’ll email you when it arrives, and again when your piece ships.')
           + M.p('Follow every stage on your status page. Sign in with this email.'),
@@ -157,16 +157,16 @@ async function paid(o) {
     }).catch((e) => ({ error: String(e.message || e) }));
     out.lab = await M.send({
       to: M.LAB_TO(),
-      subject: `Paid request: buy the ${y.device} · ${y.customer_name || y.customer_email} · ${M.money(o.amount_total / 100)}`,
+      subject: `Paid commission: buy the ${y.device} · ${y.customer_name || y.customer_email} · ${M.money(o.amount_total / 100)}`,
       html: M.layout({
-        preheader: `${y.frame_size} · device budget on the quote ${Number(y.device_price) ? M.money(y.device_price) : '$0'}`, eyebrow: 'New paid request', title: y.device,
-        body: M.facts([['Client', y.customer_name], ['Email', y.customer_email], ['Frame', y.frame_size], ['Device on the quote', Number(y.device_price) ? M.money(y.device_price) : ''], ['Paid', M.money(o.amount_total / 100)]])
+        preheader: `${y.frame_size} · ${y.budget || 'no device budget given'}`, eyebrow: 'New paid commission', title: y.device,
+        body: M.facts([['Client', y.customer_name], ['Email', y.customer_email], ['Frame', y.frame_size], ['Device budget', y.budget], ['Paid', M.money(o.amount_total / 100)]])
           + (y.story ? M.p('<b style="color:#0F1215">Specifics</b>') + M.quote(y.story) : '')
           + (y.ship_to ? M.p('<b style="color:#0F1215">Ship the finished piece to</b>') + M.quote(y.ship_to) : '')
           + M.p('Buy the device now, then log what it cost you (Device cost) in its details. Mark it Received when it lands.'),
         cta: { label: 'Open in the command center', href: `${M.SITE}/lab#pipeline` }
       }),
-      text: M.plain(`Paid request: buy the ${y.device}`, `${y.customer_name} <${y.customer_email}>`, `${M.SITE}/lab#pipeline`)
+      text: M.plain(`Paid commission: buy the ${y.device}`, `${y.customer_name} <${y.customer_email}>`, `${M.SITE}/lab#pipeline`)
     }).catch((e) => ({ error: String(e.message || e) }));
   } else if (kind === 'commission') {
     out.client = await M.send({
@@ -177,7 +177,7 @@ async function paid(o) {
         eyebrow: 'Payment received', title: 'Your spot is locked in',
         body: M.p(`Hi ${M.esc(first)}, thank you. Your ${M.esc(y.device)} has a place on the bench.`)
           + M.facts([['Device', y.device], ['Frame', t ? `${y.frame_size} · ${t.frame}` : y.frame_size],
-                     ['Commission', t ? M.money(t.price) : ''], ['Insured return shipping', t ? M.money(t.ship) : ''],
+                     ['Submission', t ? M.money(t.price) : ''], ['Insured return shipping', t ? M.money(t.ship) : ''],
                      ['Promo code', discount > 0 ? `−${M.money(discount)}` : ''], ['Paid', M.money(o.amount_total / 100)]])
           + M.p('<b style="color:#0F1215">Next: send us the device.</b>')
           + (shipTo ? M.p('Ship it to:') + M.quote(shipTo) : M.p('We’ll email the lab address within one business day.'))
@@ -194,7 +194,7 @@ async function paid(o) {
       to: M.LAB_TO(),
       subject: `Paid: ${y.device} · ${y.customer_name || y.customer_email} · ${M.money(o.amount_total / 100)}`,
       html: M.layout({
-        preheader: `${y.frame_size} · ${y.customer_email}`, eyebrow: 'New paid commission', title: y.device,
+        preheader: `${y.frame_size} · ${y.customer_email}`, eyebrow: 'New paid submission', title: y.device,
         body: M.facts([['Client', y.customer_name], ['Email', y.customer_email], ['Frame', y.frame_size], ['Promo code', discount > 0 ? `−${M.money(discount)}` : ''], ['Paid', M.money(o.amount_total / 100)], ['Type', y.device_type], ['Year', y.device_year]])
           + (y.ship_to ? M.p('<b style="color:#0F1215">Return address</b>') + M.quote(y.ship_to) : '')
           + (y.story ? M.p('<b style="color:#0F1215">Their story</b>') + M.quote(y.story) : '')
