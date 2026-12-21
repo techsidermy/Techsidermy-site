@@ -265,7 +265,7 @@ for (const s of specimens) {
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${url}">${s.benchOnly ? '\n<meta name="robots" content="noindex">' : ''}
+<link rel="canonical" href="${url}">${s.benchOnly ? '\n<meta name="robots" content="noindex">' : '\n<meta name="robots" content="max-image-preview:large">'}
 <meta name="theme-color" content="#F7F7F5">
 <meta property="og:site_name" content="Techsidermy Lab">
 <meta property="og:type" content="${forSale(s) ? 'product' : 'article'}">
@@ -278,7 +278,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=61">
+<link rel="stylesheet" href="css/site.css?v=62">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -303,6 +303,12 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
       </div>
     </div>
   </section>
+  ${(() => { const fl = (ctx.window.POSTS || []).filter((p) => p.date && p.date <= today && (p.topics || []).some((t) => (s.topics || []).includes(t)));
+    return fl.length && !s.benchOnly ? `<section class="section rel" aria-labelledby="rel-h"><div class="wrap">
+      <div class="sec-head"><span class="sec-num">§ REL</span><div><span class="label">From the Last Seen files</span><h2 class="h2 mt-1" id="rel-h">Read the history<span class="dot">.</span></h2></div></div>
+      <div class="rel-grid">${fl.slice(0, 3).map((p) => `<a class="rel-card" href="${esc(p.url)}"><span class="rel-img"><img src="${esc(p.image)}" alt="" loading="lazy" width="640" height="400"></span><span class="label label--accent">Last Seen · File ${String(p.file).padStart(2, '0')}</span><span class="rel-t">${esc(p.title)}</span><span class="mono-sm">${esc(p.dek || '')}</span></a>`).join('')}</div>
+      <p class="rel-topics label">More in ${(s.topics || []).filter((t) => (ctx.window.TOPICS || {})[t]).map((t) => `<a href="${t}.html">${esc(ctx.window.TOPICS[t].name)}</a>`).join(' · ')}</p>
+    </div></section>` : ''; })()}
   <section class="pp-next">
     <div class="wrap">
       <div class="exhibit">
@@ -319,7 +325,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
   ${partsPanel}
 </main>
 <footer data-site-foot></footer>
-<script src="js/data.js?v=46"></script>
+<script src="js/data.js?v=47"></script>
 <script src="js/site.js?v=49"></script>
 </body>
 </html>
@@ -463,6 +469,124 @@ ${specimens.filter((s) => !s.benchOnly).map((s) => `- [Nº ${s.num} · ${s.name}
 }
 
 /* ---------- sitemap ---------- */
+/* ---------- cross-linking: Related blocks on Files, Files on specimen pages, topic hub pages ----------
+   POSTS and SPECIMENS join topics (window.TOPICS) through their `topics` list. Files get a Related block between
+   <!-- related:start/end -->, specimen pages get "From the Last Seen files", and each topic gets its own hub page. */
+const TOPICS = ctx.window.TOPICS || {};
+const POSTS = (ctx.window.POSTS || []).filter((p) => p.date && p.date <= today);
+const UPCOMING = ctx.window.UPCOMING || [];
+const slugOf = (p) => String(p.url).replace(/\.html$/, '');
+const share = (a, b) => (a.topics || []).some((t) => (b.topics || []).includes(t));
+const pubSpecs = specimens.filter((s) => !s.benchOnly);
+const topicLinks = (ts) => (ts || []).filter((t) => TOPICS[t]).map((t) => `<a href="${t}.html">${esc(TOPICS[t].name)}</a>`).join('<span aria-hidden="true"> · </span>');
+const fileCard = (p) => `<a class="rel-card" href="${esc(p.url)}"><span class="rel-img"><img src="${esc(p.image)}" alt="" loading="lazy" width="640" height="400"></span><span class="label label--accent">Last Seen · File ${String(p.file).padStart(2, '0')}</span><span class="rel-t">${esc(p.title)}</span><span class="mono-sm">${esc(p.dek || '')}</span></a>`;
+const specCard = (s) => { const im = s.images && s.images[0]; return `<a class="rel-card rel-card--spec" href="specimen-${s.num}.html"><span class="rel-img">${im ? `<img src="${esc(im.src)}" alt="" loading="lazy">` : ''}</span><span class="label label--accent">Specimen Nº ${s.num}${forSale(s) ? ' · For sale' : ''}</span><span class="rel-t">${esc(s.name)}</span><span class="mono-sm">${esc(s.device || '')}</span></a>`; };
+
+// 1 · Related on each File page (+ BreadcrumbList and robots meta, idempotent)
+for (const p of ctx.window.POSTS || []) {
+  const file = String(p.url);
+  if (!fs.existsSync(path.join(root, file))) continue;
+  let html = fs.readFileSync(path.join(root, file), 'utf8');
+  const others = POSTS.filter((q) => q.file !== p.file);
+  const files = [...others.filter((q) => share(p, q)), ...others.filter((q) => !share(p, q))].slice(0, 3);
+  const specs = pubSpecs.filter((s) => share(p, s)).slice(0, 2);
+  const rel = `  <!-- related:start -->
+  <section class="section rel" aria-labelledby="rel-h">
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">§ REL</span><div><span class="label">Keep reading</span><h2 class="h2 mt-1" id="rel-h">Related<span class="dot">.</span></h2></div></div>
+      <div class="rel-grid">${[...files.map(fileCard), ...specs.map(specCard)].join('')}</div>
+      ${(p.topics || []).length ? `<p class="rel-topics label">More in ${topicLinks(p.topics)} · <a href="last-seen.html">All Files</a></p>` : ''}
+    </div>
+  </section>
+  <!-- related:end -->`;
+  html = html.replace(/  <!-- related:start -->[\s\S]*?<!-- related:end -->/, rel);
+  html = html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (m, j) => {
+    let d; try { d = JSON.parse(j); } catch (e) { return m; }
+    const g = d['@graph'] || (d['@graph'] = []);
+    const bc = { '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: BASE + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Last Seen', item: BASE + '/last-seen' },
+      { '@type': 'ListItem', position: 3, name: `File ${String(p.file).padStart(2, '0')}: ${p.device.split(' · ')[0]}`, item: `${BASE}/${slugOf(p)}` }] };
+    const i = g.findIndex((n) => n['@type'] === 'BreadcrumbList'); if (i >= 0) g[i] = bc; else g.push(bc);
+    return `<script type="application/ld+json">${JSON.stringify(d, null, 0)}</script>`;
+  });
+  if (!/max-image-preview/.test(html)) html = html.replace(/(<link rel="canonical"[^>]*>)/, '$1\n<meta name="robots" content="max-image-preview:large">');
+  write(file, html);
+}
+
+// 2 · topic hub pages
+const topicUrls = [];
+for (const [key, t] of Object.entries(TOPICS)) {
+  const files = POSTS.filter((p) => (p.topics || []).includes(key));
+  const specs = pubSpecs.filter((s) => (s.topics || []).includes(key));
+  const next = UPCOMING.filter((u) => (u.topics || []).includes(key));
+  const url = `${BASE}/${key}`;
+  const graph = [
+    { '@type': 'CollectionPage', '@id': url + '#page', name: t.title, url, description: t.desc, isPartOf: { '@id': BASE + '/#site' }, publisher: { '@id': BASE + '/#org' },
+      mainEntity: { '@type': 'ItemList', itemListElement: [...files.map((p) => `${BASE}/${slugOf(p)}`), ...specs.map((s) => `${BASE}/specimen-${s.num}`)].map((u, i) => ({ '@type': 'ListItem', position: i + 1, url: u })) } },
+    { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: BASE + '/' }, { '@type': 'ListItem', position: 2, name: t.name, item: url }] }];
+  const others = Object.entries(TOPICS).filter(([k]) => k !== key).map(([k, o]) => `<a href="${k}.html">${esc(o.name)}</a>`).join('<span aria-hidden="true"> · </span>');
+  write(`${key}.html`, `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>${esc(t.title)} | Techsidermy</title>
+<meta name="description" content="${esc(t.desc)}">
+<!-- seo -->
+<link rel="canonical" href="${url}">
+<meta name="robots" content="max-image-preview:large">
+<meta name="theme-color" content="#F7F7F5">
+<meta property="og:site_name" content="Techsidermy Lab">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${url}">
+<meta property="og:title" content="${esc(t.title)} · Techsidermy Lab">
+<meta property="og:description" content="${esc(t.desc)}">
+<meta property="og:image" content="${files[0] ? BASE + '/' + String(files[0].image).replace('cover.jpg', 'cover-og.jpg') : BASE + '/assets/img/social-card.jpg'}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
+<!-- /seo -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/site.css?v=62">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<script src="js/steady.js?v=1" defer></script>
+</head>
+<body data-page="topic">
+<header data-site-head></header>
+<main>
+  <section class="hero" style="padding-bottom:28px">
+    <div class="wrap">
+      <nav class="mono-sm crumbs" aria-label="Breadcrumb"><a href="index.html"><u>Home</u></a> · Topic</nav>
+      <span class="label label--accent mt-2">Topic</span>
+      <h1 class="display">${esc(t.name)}<span class="dot">.</span></h1>
+      <p class="lede mt-2" style="max-width:60ch">${esc(t.intro)}</p>
+    </div>
+  </section>
+  ${files.length ? `<section class="section" style="border-top:0;padding-top:12px"><div class="wrap">
+    <div class="sec-head"><span class="sec-num">§ 01</span><div><span class="label">Last Seen</span><h2 class="h2 mt-1">The Files<span class="dot">.</span></h2></div></div>
+    <div class="rel-grid">${files.map(fileCard).join('')}</div></div></section>` : ''}
+  ${specs.length ? `<section class="section"><div class="wrap">
+    <div class="sec-head"><span class="sec-num">§ 0${files.length ? 2 : 1}</span><div><span class="label">The Archive</span><h2 class="h2 mt-1">Specimens<span class="dot">.</span></h2></div></div>
+    <div class="rel-grid">${specs.map(specCard).join('')}</div></div></section>` : ''}
+  <section class="section"><div class="wrap">
+    <div class="sec-head"><span class="sec-num">§ END</span><div><span class="label">Continue</span><h2 class="h2 mt-1">On the bench<span class="dot">.</span></h2></div></div>
+    ${next.length ? `<ul class="topic-next">${next.map((u) => `<li><span class="label">Coming ${esc(u.date.slice(5).replace('-', '.'))}</span>${esc(u.device)}</li>`).join('')}</ul>` : ''}
+    <p class="rel-topics label">Other topics: ${others} · <a href="last-seen.html">All Files</a> · <a href="archive.html">Shop</a></p>
+  </div></section>
+</main>
+<footer data-site-foot></footer>
+<script src="js/data.js?v=47"></script>
+<script src="js/site.js?v=49"></script>
+</body>
+</html>
+`);
+  topicUrls.push([`/${key}`, '0.6', lastmod('js/data.js'), []]);
+}
+
 const urls = [
   ['/', '1.0', lastmod('index.html'), ['assets/img/social-card.jpg']],
   ['/archive', '0.9', lastmod('archive.html', 'js/data.js'), []],
@@ -472,6 +596,7 @@ const urls = [
   ['/terms', '0.3', lastmod('terms.html'), []],
   ['/privacy', '0.3', lastmod('privacy.html'), []],
   ['/last-seen', '0.8', lastmod('last-seen.html'), []],
+  ...topicUrls,
   ['/last-seen-virtual-boy', '0.7', lastmod('last-seen-virtual-boy.html'), ['assets/last-seen/01/cover-og.jpg']],
   ['/last-seen-nokia-n-gage', '0.7', lastmod('last-seen-nokia-n-gage.html'), ['assets/last-seen/03/cover-og.jpg']],
   ['/last-seen-sony-mavica', '0.7', lastmod('last-seen-sony-mavica.html'), ['assets/last-seen/02/cover-og.jpg', 'assets/last-seen/02/mavica-fd5.jpg']],

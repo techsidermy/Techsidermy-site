@@ -52,6 +52,11 @@ customers use status (/status): emailed sign-in link, data only through `my_spec
 and `specimen_messages` RLS. Never add internal notes, costs or margin to what customers can read.
 
 ## Search
+Cross-linking (tools/build.mjs): POSTS and SPECIMENS carry `topics` (keys of window.TOPICS: gaming · phones · cameras). The build
+writes a Related block into each File between `<!-- related:start/end -->` (Files sharing a topic first, then specimens),
+"From the Last Seen files" on specimen pages, one hub page per topic (gaming.html, phones.html, cameras.html: CollectionPage +
+ItemList + BreadcrumbList), and a BreadcrumbList into each File's JSON-LD. Public pages carry `robots max-image-preview:large`
+(Google Discover). New Files: add `topics`, the two markers before the NEXT section, and 1–2 in-text links to related Files/specimens.
 The build also refreshes JSON-LD on archive.html (ItemList) and submit.html (commission Product with
 per-size Offers and shipping from `COMMISSION.tiers`), writes `llms.txt`, and dates sitemap entries from git. After each production deploy `netlify/functions/deploy-succeeded.js` pings IndexNow (key file at the site root). Return policy: `window.RETURNS` in `js/data.js` (shop 7 days, commissions final).
 Don't reword titles/H1s of pages that already rank without a reason. Every public page has a unique title, a description under 155 characters, a canonical URL on

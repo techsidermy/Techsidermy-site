@@ -37,6 +37,7 @@ window.SPECIMENS = [
     statusLabel: 'Pre-order',
     preorder: true,         // still on the bench: sells now, ships when finished. Remove this line (and set statusLabel 'For sale') once it's done
     kind: 'edition',
+    topics: ['cameras'],
     price: 249,             // pre-order price; shipping $25 from the frame size (16 × 20 in)
     priceAfter: 299,        // retail once finished: when it's done set price: 299 and remove preorder + priceAfter
     size: '16 × 20 in · white wood',
@@ -78,6 +79,7 @@ window.SPECIMENS = [
     status: 'reserve',
     statusLabel: 'Reservations open',
     kind: 'edition',
+    topics: ['gaming'],
     price: 850,
     size: '24 × 36 in · white wood · 3 in deep',
     edition: '1 of 1',
@@ -107,6 +109,7 @@ window.SPECIMENS = [
     statusLabel: 'Pre-order',
     preorder: true,         // still on the bench: sells now, ships when finished
     kind: 'edition',
+    topics: ['phones'],
     price: 179,             // pre-order price; shipping $16 from the frame size (11 × 14 in)
     priceAfter: 199,        // retail once finished: set price: 199 and remove preorder + priceAfter
     size: '11 × 14 in · white wood',
@@ -136,6 +139,7 @@ window.SPECIMENS = [
     status: 'transit',
     statusLabel: 'Awaiting intake',
     kind: 'commission',
+    topics: ['gaming'],
     price: null,
     size: '11 × 14 in · white wood',
     edition: 'Private client',
@@ -238,10 +242,25 @@ window.COMMISSION = {
    Add each new File to the top. Mark one featured: true to showcase it at the
    top of the Last Seen page (otherwise the newest is shown). category: Gaming · Audio · Cameras · Phones · Computing · Oddities
    ========================================================================== */
+/* TOPICS: hub pages (gaming.html, phones.html, cameras.html) written by tools/build.mjs. Files (POSTS) and
+   specimens join a topic through their `topics` list; pages cross-link through them. */
+window.TOPICS = {
+  gaming: { name: 'Gaming', title: 'Retro Game Consoles and Handhelds, Dissected',
+    desc: 'Histories of failed and forgotten game hardware, from the Virtual Boy to the N-Gage, plus retro consoles framed as 1:1 specimens.',
+    intro: 'Game hardware ages faster than the games. Consoles and handhelds that once cost a week’s pay end up in drawers, and some of the most interesting ones barely sold at all. These are the Files we’ve written on gaming hardware, and the pieces we’ve taken apart and framed.' },
+  phones: { name: 'Phones', title: 'Old Cell Phones: History and Framed Teardowns',
+    desc: 'The stories behind strange and forgotten phones like the Nokia N-Gage, plus phones dissected and framed as 1:1 specimens of obsolete technology.',
+    intro: 'Phones are the devices people keep longest after they stop using them. These are the Files on the odd and forgotten ones, and the phones we’ve dissected and framed.' },
+  cameras: { name: 'Cameras', title: 'Vintage Digital Cameras: History and Framed Teardowns',
+    desc: 'How early digital cameras like the Sony Mavica worked and why they disappeared, plus cameras dissected and framed as 1:1 specimens.',
+    intro: 'Digital cameras went from floppy disks to the back of a drawer in about fifteen years, replaced by the phone in every pocket. These Files cover how the early ones worked, alongside the cameras we’ve taken apart and framed.' }
+};
+
 window.POSTS = [
   {
     file: 3,
     category: 'Phones',
+    topics: ['phones', 'gaming'],   // topic pages (window.TOPICS) and Related links
     featured: true,          // the File shown large at the top of the Last Seen page
     title: 'Nokia N-Gage: the taco phone',
     device: 'Nokia N-Gage · 2003',
@@ -254,6 +273,7 @@ window.POSTS = [
   {
     file: 2,
     category: 'Cameras',
+    topics: ['cameras'],
     title: 'Sony Mavica: the camera that saved photos to floppy disks',
     device: 'Sony Mavica · 1997',
     dek: 'A 0.3-megapixel brick that wrote every photo to a 3.5-inch floppy, and for a few years outsold every other digital camera in America.',
@@ -265,6 +285,7 @@ window.POSTS = [
   {
     file: 1,
     category: 'Gaming',
+    topics: ['gaming'],
     title: 'How the Virtual Boy worked (and why it failed)',
     device: 'Nintendo Virtual Boy · 1995',
     dek: 'A 3D console with no screen: one strip of red LEDs, a mirror swinging 50 times a second, and five months on sale in Japan.',
@@ -280,7 +301,7 @@ window.POSTS = [
    the home page and the Last Seen page (never as posts). Keep three here.
    ========================================================================== */
 window.UPCOMING = [
-  { device: 'Nintendo 64DD', date: '2026-12-27' },
+  { device: 'Nintendo 64DD', date: '2026-12-27', topics: ['gaming'] },
   { device: 'Apple Newton', date: '2027-01-03' },
   { device: 'HP TouchPad', date: '2027-01-10' }
 ];
