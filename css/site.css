@@ -2028,3 +2028,29 @@ img { -webkit-user-drag: none; }
 .nf-mark svg { width: 100%; height: auto; display: block; }
 .nf-wrap { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; }
 @media (max-width: 760px) { .nf-wrap { grid-template-columns: 1fr; } .nf-mark { width: 130px; order: -1; } }
+
+/* ==========================================================================
+   CONTRAST (Dec 2026): cool-grey bands between sections, grey footer, grey containers.
+   Bands alternate on their own: every second visible .section in <main> (the hero stays paper).
+   --box is the fill for containers: grey on paper, white on a band, so a box always reads as a box.
+   ========================================================================== */
+:root { --band: #E6EAED; --band-rule: #D2D8DC; --box: #EBEFF1; }
+main > .section:nth-child(even of .section:not([hidden])) {
+  --box: #FFFFFF; --rule: var(--band-rule);
+  background-color: var(--band);
+  background-image: linear-gradient(rgba(15,18,21,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(15,18,21,.04) 1px, transparent 1px);
+  background-size: 54px 54px; background-position: -1px -1px;
+}
+main > .section:nth-child(even of .section:not([hidden])),
+main > .section:nth-child(even of .section:not([hidden])) + .section { border-top-color: transparent; }
+.site-foot { background: var(--band); border-top: 1px solid var(--band-rule); --rule: var(--band-rule); --box: #FFFFFF; }
+/* containers */
+.price-strip, .record, .st-login, .faq details, .lsi-card, .pay-panel { background: var(--box); }
+.record { border-color: var(--ink); }
+.faq { border-top-color: var(--ink); }
+.faq details { padding: 0 22px; border: 1px solid var(--rule); border-top: 0; }
+.faq details:first-child { border-top: 1px solid var(--rule); }
+.faq details[open] { background: #fff; }
+.st-login { padding: 28px; border: 1px solid var(--rule); }
+.price-strip { border-color: var(--rule); }
+.price-strip .tiers { border-top-color: var(--rule); }

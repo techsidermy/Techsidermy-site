@@ -28,7 +28,9 @@ All specimen/store content comes from `js/data.js`.
 - Type: IBM Plex Sans 600 uppercase, tight tracking, for headings; IBM Plex Sans for reading text
   (paragraphs, ledes, articles); IBM Plex Mono for UI, labels, numbers and data; IBM Plex Sans Condensed
   only for the wordmark; Courier Prime italic only for client notes.
-- Background: cool white (`--paper #F3F5F6`) with a faint graph-paper grid that fades down the page.
+- Background: cool white (`--paper #F3F5F6`) with a faint graph-paper grid that fades down the page. Contrast: every second
+  visible `main > .section` is a cool-grey band (`--band #E6EAED`, its own faint grid); the footer is grey too. Containers fill with
+  `--box` (grey on paper, white on a band) so a box always reads as one. CONTRAST block at the end of site.css.
 - Headlines end with an orange period: `<span class="dot">.</span>`.
 - Labels are small mono caps with wide tracking (`.label`).
 - Popups slide in from the right and are linked to their trigger by an animated connector trace (`wire()`).
