@@ -5,6 +5,8 @@
                                                             or refunds it if the new size costs less
    POST { action: 'cancel', id, reason }                  → cancel an unpaid submission (no charge to undo)
    POST { action: 'remind', id }                          → "ship your device" reminder now
+   POST { action: 'quote', id, device_price, size, note, days } → a request: accept it, price it, email the pay link
+   POST { action: 'decline', id, reason }                 → a request we can't take (nothing was charged)
    Every client email is built here from the database row. Internal notes and costs never go out. */
 const M = require('../lib/mail.js');
 const S = require('../lib/stripe.js');
@@ -26,6 +28,62 @@ exports.handler = async (event) => {
   const mail = (m) => (x.customer_email ? M.send({ to: x.customer_email, ...m }).catch((e) => ({ error: String(e.message || e) })) : Promise.resolve({ skipped: 'no email' }));
 
   try {
+    if (q.action === 'quote') {
+      if (x.kind !== 'request' || !['requested', 'quoted'].includes(x.stage)) return M.json(400, { error: 'Only open requests can be quoted.' });
+      const size = S.tier(q.size) ? q.size : x.frame_size;
+      const t = S.tier(size);
+      if (!t) return M.json(400, { error: 'Pick a frame size.' });
+      const dev = round(q.device_price);
+      if (!(dev >= 0) || dev > 20000) return M.json(400, { error: 'Enter the device price (0 or more).' });
+      const days = Math.min(30, Math.max(2, Number(q.days) || 7));
+      const expires = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+      const price = S.quoteTotal(t, dev);
+      if (x.stripe_session && S.ready()) await S.api(`checkout/sessions/${x.stripe_session}/expire`, {}).catch(() => {});
+      const row = await patch({ stage: 'quoted', frame_size: size, device_price: dev, price, ship_charged: t.ship, quoted_on: today(),
+        quote_expires: expires, quote_note: q.note ? String(q.note).slice(0, 1000) : null, quote_reminded_on: null, pay_url: null, stripe_session: null });
+      const link = S.payLink(x.id);
+      const sent = await mail({
+        subject: `Your quote · ${x.device}`,
+        html: M.layout({ preheader: `${M.money(price)} all in. Good until ${new Date(expires + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.`, eyebrow: 'Request accepted', title: `We can make your ${M.esc(x.device)}`,
+          body: M.p(`Hi ${M.esc(first)}, good news: we’ve found a ${M.esc(x.device)} for your piece. Here’s the full price, every line included.`)
+            + (q.note ? M.quote(q.note) : '')
+            + M.facts([['Commission · size ' + size, `${M.money(t.price)} · ${t.frame}`], ['The device', M.money(dev)], ['Insured shipping', M.money(t.ship)], ['Total', M.money(price)]])
+            + M.p(`The quote is good until <b style="color:#0F1215">${new Date(expires + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</b>. Once you pay, we buy the device, check it in, and it goes onto the bench: about ${M.esc((S.PRICING.turnaround || '3–4 weeks').replace(' from intake', ''))} once it arrives.`)
+            + M.p('Not quite right? Reply to this email: a different size, a different color, whatever you need.'),
+          cta: { label: `Approve and pay ${M.money(price)}`, href: link } }),
+        text: M.plain(`Hi ${first}, we can make your ${x.device}.`, `Commission (size ${size}): ${M.money(t.price)}`, `The device: ${M.money(dev)}`, `Insured shipping: ${M.money(t.ship)}`, `Total: ${M.money(price)}`, `Good until ${expires}.`, `Approve and pay: ${link}`)
+      });
+      return M.json(200, { ok: true, url: link, sent, row });
+    }
+
+    if (q.action === 'decline') {
+      if (x.kind !== 'request' || !['requested', 'quoted'].includes(x.stage)) return M.json(400, { error: 'Only open requests can be declined here.' });
+      if (Number(x.paid || 0) > 0) return M.json(400, { error: 'This request is paid. Use Refund and cancel.' });
+      if (x.stripe_session && S.ready()) await S.api(`checkout/sessions/${x.stripe_session}/expire`, {}).catch(() => {});
+      const row = await patch({ stage: 'declined', cancel_reason: q.reason || null, cancelled_on: today(), pay_url: null });
+      const sent = await mail({
+        subject: `About your ${x.device} request`,
+        html: M.layout({ preheader: 'An honest answer on your request.', eyebrow: 'Request update', title: 'We can’t take this one on',
+          body: M.p(`Hi ${M.esc(first)}, thank you for your request for a ${M.esc(x.device)}. We looked, and we can’t do this one right now. Nothing was charged.`)
+            + (q.reason ? M.quote(q.reason) : '')
+            + M.p('If there’s another device you’d like framed, we’d love to try again. Just reply to this email.'),
+          cta: { label: 'Request another device', href: `${M.SITE}/request` } }),
+        text: M.plain(`Hi ${first}, we looked, and we can’t make your ${x.device} right now. Nothing was charged.`, q.reason, 'Another device in mind? Just reply.')
+      });
+      return M.json(200, { ok: true, sent, row });
+    }
+
+    if (q.action === 'link' && x.stage === 'quoted') {   // resend the quote's pay link
+      const link = S.payLink(x.id);
+      const sent = await mail({
+        subject: `Your quote · ${x.device}`,
+        html: M.layout({ preheader: `${M.money(x.price)} all in.`, eyebrow: 'Your quote', title: `Your ${M.esc(x.device)} is waiting`,
+          body: M.p(`Hi ${M.esc(first)}, here’s the link to approve your quote for your ${M.esc(x.device)}: ${M.money(x.price)}, shipping included.`), cta: { label: `Approve and pay ${M.money(x.price)}`, href: link } }),
+        text: M.plain(`Hi ${first}, approve your quote for your ${x.device}: ${M.money(x.price)}.`, link)
+      });
+      return M.json(200, { ok: true, url: link, sent, row: x });
+    }
+
     if (q.action === 'link') {
       if (!S.ready()) return M.json(400, { error: 'Stripe isn’t connected yet (STRIPE_SECRET_KEY).' });
       const owed = round(Number(x.price || 0) - Number(x.paid || 0));

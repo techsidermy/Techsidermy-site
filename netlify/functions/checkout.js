@@ -10,7 +10,27 @@ const M = require('../lib/mail.js');
 const S = require('../lib/stripe.js');
 const { UUID, rowFromForm } = require('../lib/intake.js');
 
+const go = (url) => ({ statusCode: 302, headers: { Location: url, 'Cache-Control': 'no-store' }, body: '' });
+
+/* GET ?pay=<id>&t=<sig>: the "Approve and pay" link in a quote email. Opens a fresh Checkout every
+   time, so the link works until the quote expires, however many times it's clicked. */
+async function payQuote(q) {
+  if (!UUID.test(q.pay || '') || !S.payCheck(q.pay, q.t)) return go(`${M.SITE}/request?link=bad#done`);
+  const [x] = await M.svc(`specimens?id=eq.${q.pay}&select=*`);
+  if (!x) return go(`${M.SITE}/request?link=bad#done`);
+  if (x.stage !== 'quoted') return go(Number(x.paid) > 0 ? `${M.SITE}/request?paid=1&id=${x.id}#done` : `${M.SITE}/request?link=closed#done`);
+  if (x.quote_expires && x.quote_expires < new Date().toISOString().slice(0, 10)) return go(`${M.SITE}/request?link=expired#done`);
+  if (!S.ready()) return go(`${M.SITE}/request?link=offline#done`);
+  const s = await S.checkout(x, 'request');
+  await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ stripe_session: s.id, pay_url: s.url }) });
+  return go(s.url);
+}
+
 exports.handler = async (event) => {
+  if (event.httpMethod === 'GET' && (event.queryStringParameters || {}).pay) {
+    try { return await payQuote(event.queryStringParameters); }
+    catch (e) { console.error('pay link', e); return go(`${M.SITE}/request?link=offline#done`); }
+  }
   if (event.httpMethod !== 'POST') return M.json(405, { error: 'POST only' });
   let d; try { d = JSON.parse(event.body || '{}'); } catch (e) { return M.json(400, { error: 'bad json' }); }
   if (d['bot-field']) return M.json(200, { ok: true });
@@ -21,10 +41,11 @@ exports.handler = async (event) => {
     const [x] = await M.svc(`specimens?id=eq.${d.resume}&select=*`);
     if (!x) return M.json(404, { error: 'not found' });
     const owed = Math.round((Number(x.price || 0) - Number(x.paid || 0)) * 100) / 100;
-    if (!['submitted', 'awaiting_device', 'received', 'dissection', 'plate_ordered', 'mounting', 'framed'].includes(x.stage) || owed <= 0)
+    if (!['quoted', 'submitted', 'awaiting_device', 'received', 'dissection', 'plate_ordered', 'mounting', 'framed'].includes(x.stage) || owed <= 0)
       return M.json(200, { paid: true });
+    if (x.stage === 'quoted' && x.quote_expires && x.quote_expires < new Date().toISOString().slice(0, 10)) return M.json(200, { expired: true });
     if (!S.ready()) return M.json(200, { offline: true });
-    const kind = x.stage === 'submitted' && Number(x.paid || 0) === 0 ? 'commission' : 'balance';
+    const kind = x.stage === 'quoted' ? 'request' : x.stage === 'submitted' && Number(x.paid || 0) === 0 ? 'commission' : 'balance';
     const s = await S.checkout(x, kind, owed);
     await M.svc(`specimens?id=eq.${x.id}`, { method: 'PATCH', body: JSON.stringify({ stripe_session: s.id, pay_url: s.url }) });
     return M.json(200, { url: s.url });

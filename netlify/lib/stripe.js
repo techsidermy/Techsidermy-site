@@ -15,6 +15,10 @@ const publishable = () => process.env.STRIPE_PUBLISHABLE_KEY || '';
 const cents = (n) => Math.round(Number(n || 0) * 100);
 const tier = (size) => PRICING.tiers[size] || null;
 const total = (t) => (t ? t.price + (t.ship || 0) : null);   // commission + return shipping
+const quoteTotal = (t, device) => (t ? Math.round((t.price + (t.ship || 0) + Number(device || 0)) * 100) / 100 : null);   // a request's quote
+/* a quote's pay link: never expires on its own (it opens a fresh Checkout each time), can't be guessed */
+const payLink = (id) => `${M.SITE}/.netlify/functions/checkout?pay=${id}&t=${M.sign('pay|' + id).slice(0, 24)}`;
+const payCheck = (id, t) => !!id && !!t && M.sign('pay|' + id).slice(0, 24) === t;
 
 /* Stripe wants nested form fields: a[b][0][c]=… */
 function form(obj, prefix, out = []) {
@@ -70,6 +74,18 @@ async function checkout(x, kind, amount, ui) {
       { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.ship),
         product_data: { name: `Insured return shipping · size ${x.frame_size}`, description: 'Double-boxed, corner-protected, insured.' } } }
     ];
+  } else if (kind === 'request') {
+    // a request the lab has quoted: commission + the device we source + return shipping
+    if (!t) throw new Error(`no price for frame size ${x.frame_size}`);
+    items = [
+      { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.price),
+        product_data: { name: `Specimen commission · Size ${x.frame_size} (${t.frame})`,
+          description: `${x.device}: dissected by hand, mounted 1:1 on a custom plate, framed and numbered.` } } },
+      ...(Number(x.device_price) > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: cents(x.device_price),
+        product_data: { name: `The device · ${x.device}`, description: 'Found, bought and checked by the lab for your piece.' } } }] : []),
+      { quantity: 1, price_data: { currency: 'usd', unit_amount: cents(t.ship),
+        product_data: { name: `Insured shipping · size ${x.frame_size}`, description: 'Double-boxed, corner-protected, insured.' } } }
+    ];
   } else {
     items = [{ quantity: 1, price_data: { currency: 'usd', unit_amount: cents(amount),
       product_data: { name: `Size change to ${x.frame_size}${t ? ` (${t.frame})` : ''}`, description: `Difference for ${x.device}.` } } }];
@@ -81,10 +97,14 @@ async function checkout(x, kind, amount, ui) {
     line_items: items,
     metadata: base,
     payment_intent_data: { metadata: base, description: `Techsidermy · ${x.device}` },
-    shipping_address_collection: kind === 'commission' ? { allowed_countries: ['US'] } : undefined,
-    allow_promotion_codes: kind === 'commission' ? 'true' : undefined,   // codes are created in the Stripe dashboard
+    shipping_address_collection: kind !== 'balance' ? { allowed_countries: ['US'] } : undefined,
+    allow_promotion_codes: kind !== 'balance' ? 'true' : undefined,   // codes are created in the Stripe dashboard
     ...(embedded
       ? { ui_mode: 'custom', return_url: `${M.SITE}/submit?paid=${kind}&id=${x.id}#done` }
+      : kind === 'request'
+      ? { phone_number_collection: { enabled: 'true' },
+          success_url: `${M.SITE}/request?paid=1&id=${x.id}#done`,
+          cancel_url: `${M.SITE}/request?unpaid=${x.id}#done` }
       : { phone_number_collection: kind === 'commission' ? { enabled: 'true' } : undefined,
           success_url: `${M.SITE}/submit?paid=${kind}&id=${x.id}#done`,
           cancel_url: `${M.SITE}/submit?unpaid=${x.id}#done` })
@@ -124,4 +144,4 @@ async function refund(x, amount, reason) {
   return done;
 }
 
-module.exports = { ready, publishable, VERSION, api, verify, checkout, totals, refund, tier, total, cents, PRICING };
+module.exports = { ready, publishable, VERSION, api, verify, checkout, totals, refund, tier, total, quoteTotal, payLink, payCheck, cents, PRICING };

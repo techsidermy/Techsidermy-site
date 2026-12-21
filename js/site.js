@@ -14,6 +14,7 @@
        intake-pay-view    the payment fields loaded            intake-paid   payment confirmed (revenue)
        intake-hosted      fell back to Stripe's hosted page    promo-applied a promo code worked
        cta-commission     clicked through to Submit            cta-shop      clicked through to the Shop (once per visit)
+       cta-request        clicked through to Request           request-start / request-sent   the request form (request.html)
        buy-click          Buy / Reserve (once per visit)       outbound      Instagram / email link
      Shop funnel (once per visit each, so counts ≈ people):
        shop-view          reached the Shop: /archive, a specimen page, or a specimen opened anywhere
@@ -46,6 +47,7 @@
     const href = a.getAttribute('href') || '', label = (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     if (a.closest('.buy') && a.classList.contains('btn') && !/submit/.test(href)) { if (once('buy')) track('buy-click', { label, page: location.pathname }); }
     else if (/(^|\/)submit(\.html)?(#|$)/.test(href)) track('cta-commission', { label, from: location.pathname });
+    else if (/(^|\/)request(\.html)?([?#]|$)/.test(href) && !/(^|\/)request(\.html)?$/.test(location.pathname)) track('cta-request', { label, from: location.pathname });
     else if (/(^|\/)archive(\.html)?(#|$)/.test(href)) { if (once('shop-click')) track('cta-shop', { label, from: location.pathname }); }
     else if (/^mailto:|instagram\.com/.test(href)) track('outbound', { to: href.startsWith('mailto:') ? 'email' : 'instagram', from: location.pathname });
   }, { capture: true });
@@ -61,7 +63,7 @@
     ['index.html', 'Index', 'home'],
     ['archive.html', 'Shop', 'archive'],
     ['last-seen.html', 'Blog', 'lastseen'],
-    ['submit.html', 'Submit', 'submit'],
+    ['submit.html', 'Commission', 'submit'],
     ['practice.html', 'Practice', 'practice'],
     ['status.html', 'Status', 'status']
   ];
@@ -99,8 +101,8 @@
             <a href="index.html" class="wordmark"><b>TECHSIDERMY</b><i>LAB</i></a>
             <p class="mt-2">Specimens of obsolete technology.<br>Dissected, mounted and framed by hand, start to finish, in an independent Arizona studio.</p>
           </div>
-          <div><h4>Collection</h4><a href="archive.html">Shop the Archive</a><a href="submit.html#intake-start">Submit a specimen</a><a href="practice.html#exhibition">Exhibition</a></div>
-          <div><h4>Submissions</h4><a href="submit.html">Submit a specimen</a><a href="submit.html#process">The process</a><a href="status.html">Track your specimen</a><a href="submit.html#protocols">Protocols</a></div>
+          <div><h4>Collection</h4><a href="archive.html">Shop the Archive</a><a href="last-seen.html">Last Seen files</a><a href="practice.html#exhibition">Exhibition</a></div>
+          <div><h4>Commissions</h4><a href="request.html">Request a device</a><a href="submit.html">Send your own</a><a href="submit.html#process">The process</a><a href="status.html">Track your specimen</a><a href="submit.html#protocols">Protocols</a></div>
           <div><h4>Contact</h4><a href="https://instagram.com/techsidermy.lab" target="_blank" rel="noopener">@techsidermy.lab</a><a href="mailto:techsidermy@gmail.com">techsidermy@gmail.com</a><p>Independent studio · Arizona</p></div>
         </div>
         <div class="foot-base"><span class="label">© ${new Date().getFullYear()} Techsidermy Lab</span><nav class="foot-legal" aria-label="Legal"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="archive.html#returns">Returns</a></nav></div>
@@ -430,10 +432,10 @@
       feat.innerHTML = list.map((sp) => `<a class="card card--sale rv" href="specimen-${sp.num}.html" data-num="${sp.num}">
         <div class="media"><img src="${sp.images[0].src}" alt="${esc(sp.images[0].alt)}" loading="lazy" class="${sp.images[0].full ? 'full' : ''}"><span class="num">Nº ${sp.num}</span><span class="ghost-num" aria-hidden="true">${sp.num}</span>${sp.preorder ? '<span class="one one--pre">Pre-order</span>' : '<span class="one">1 of 1</span>'}</div>
         <div class="body body--lean"><div class="row"><span class="name">${esc(sp.name)}</span><span class="price">${money(sp.price)}</span></div>
-          <div class="row"><span class="meta">${esc([String(sp.size || '').split('·')[0].trim(), sp.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${sp.preorder ? 'Pre-order →' : 'View →'}</span></div></div></a>`).join('') + `<a class="card card--add rv" href="submit.html#intake-start">
-        <div class="add-media"><span class="add-plus" aria-hidden="true"></span><span class="label">Your device, next</span></div>
-        <div class="body body--lean"><div class="row"><span class="name">Submit your own</span><span class="price">from ${money((window.COMMISSION || {}).price || 199)}</span></div>
-          <div class="row"><span class="meta">Your device, framed</span><span class="card-cta">Start →</span></div></div></a>`;
+          <div class="row"><span class="meta">${esc([String(sp.size || '').split('·')[0].trim(), sp.issued].filter(Boolean).join(' · '))}</span><span class="card-cta">${sp.preorder ? 'Pre-order →' : 'View →'}</span></div></div></a>`).join('') + `<a class="card card--add rv" href="submit.html#paths">
+        <div class="add-media"><span class="add-plus" aria-hidden="true"></span><span class="label">Any device, framed</span></div>
+        <div class="body body--lean"><div class="row"><span class="name">Commission one</span><span class="price">from ${money((window.COMMISSION || {}).price || 199)}</span></div>
+          <div class="row"><span class="meta">We find it, or send yours</span><span class="card-cta">Start →</span></div></div></a>`;
       const cnt = $('#home-shop-count'); if (cnt) cnt.textContent = `For sale now · ${String(list.length).padStart(2, '0')}`;
       $$('[data-hr]').forEach((b) => { b.dataset.dir = b.dataset.hr; });
       railArrows(feat, $$('[data-hr]'));
@@ -498,7 +500,7 @@
     if (st === 'sold') {
       buyBox.classList.add('is-sold');
       btns.forEach((b) => { b.disabled = true; b.textContent = 'Sold'; });
-      msg.innerHTML = `This specimen has found its home. <a href="archive.html"><u>See what’s for sale</u></a> or <a href="submit.html#intake-start"><u>commission your own</u></a>.`;
+      msg.innerHTML = `This specimen has found its home. <a href="archive.html"><u>See what’s for sale</u></a> or <a href="request.html?device=${encodeURIComponent((($('h1') || {}).textContent || '').replace(/\.$/, ''))}#request-form"><u>request one like it</u></a>.`;
     } else if (st === 'held') {
       buyBox.classList.add('is-held');
       msg.textContent = 'Someone is checking out this piece right now. If they don’t finish, it’s back within 30 minutes.';

@@ -1076,3 +1076,12 @@ body.authed .client-note, body.authed .kb-note { font-size: 14px; }
 .em-tr b { display: block; height: 5px; background: var(--well, #EBEEF0); }
 .em-tr b i { display: block; height: 100%; background: var(--ink); }
 .em-tr.lead b i { background: var(--accent); }
+
+/* request quote (pay panel) */
+.q-grid { display: grid; grid-template-columns: 1.4fr 1fr .8fr; gap: 10px; margin-top: 4px; }
+.q-f { display: grid; gap: 6px; }
+.q-f select, .q-f input { width: 100%; }
+#q-note, #q-why { width: 100%; margin-top: 8px; }
+.q-total { margin: 6px 0 2px; font: 400 12.5px/1.5 var(--f-mono, 'IBM Plex Mono', monospace); color: var(--ink-2, #4A525A); }
+.q-total b { color: var(--ink, #0F1215); }
+@media (max-width: 560px) { .q-grid { grid-template-columns: 1fr 1fr; } }

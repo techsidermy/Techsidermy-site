@@ -47,6 +47,14 @@ exports.handler = async (event) => {
         text: M.plain(`Hi ${first}, your ${x.device} has been accepted${x.num ? ' as Nº ' + x.num : ''}.`, x.price != null && `Price: ${M.money(x.price)}`,
           pay ? `Pay here: ${pay}` : `We'll send your payment link separately.`, shipTo && `Ship your device to:\n${shipTo}`, `Status page: ${M.SITE}/status`)
       };
+    } else if (x.stage === 'received' && x.kind === 'request') {
+      mail = {
+        subject: `We have your ${x.device}`,
+        html: M.layout({ preheader: 'Your device reached the lab.', eyebrow: `${numLine} · Device in`, title: 'Your device is at the bench',
+          body: M.p(`Hi ${M.esc(first)}, the ${M.esc(x.device)} we found for you arrived and is checked in${x.num ? ` as <b style="color:#0F1215">Nº ${M.esc(x.num)}</b>` : ''}.`)
+            + M.p(`Next it gets taken apart by hand, its components catalogued and laid out on its plate at 1:1. You’ll hear from us again when it ships.`), cta: status }),
+        text: M.plain(`Hi ${first}, the ${x.device} we found for you arrived and is checked in.`, `Status page: ${M.SITE}/status`)
+      };
     } else if (x.stage === 'received') {
       mail = {
         subject: `Your ${x.device} arrived at the lab`,

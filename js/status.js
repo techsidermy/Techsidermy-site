@@ -14,8 +14,8 @@
 
   /* The six public steps match the process on the Submit page. */
   const STEPS = [
-    ['Submit', []],
-    ['Pay', ['submitted']],
+    ['Submit', ['requested']],
+    ['Pay', ['submitted', 'quoted']],
     ['Ship', ['accepted', 'awaiting_device']],
     ['Intake', ['received']],
     ['Dissect', ['dissection', 'plate_ordered', 'mounting', 'framed']],
@@ -23,6 +23,9 @@
   ];
   const stepOf = (stage) => STEPS.findIndex(([, s]) => s.includes(stage));
   const DETAIL = {
+    requested:       ['Request under review', 'We’re looking for a good one. Expect a quote, with every line shown, within two business days. Nothing has been charged.'],
+    quoted:          ['Your quote is ready', 'Approve it and pay to start. The device, the commission and insured shipping are all included. Nothing has been charged yet.'],
+    sourcing:        ['Paid · finding your device', 'We’re buying your device now. You don’t need to send anything. We’ll email you when it reaches the lab.'],
     submitted:       ['Waiting on payment', 'Your submission is saved. Pay once, in full, to lock your spot; insured return shipping is included. Nothing has been charged yet.'],
     accepted:        ['Ready for your device', 'Ship it to the lab using the address and packing instructions in your email. Factory-reset it first.'],
     awaiting_device: ['Paid · ready for your device', 'Ship it to the lab using the address and packing instructions in your email. Factory-reset it first.'],
@@ -111,7 +114,7 @@
       try {
         const r = await fetch('/.netlify/functions/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resume: b.dataset.pay }) }).then((x) => x.json());
         if (r.url) { location.href = r.url; return; }
-        msg.textContent = r.paid ? 'Already paid. Refresh in a moment.' : 'Checkout is offline. We’ll email you a payment link.';
+        msg.textContent = r.expired ? 'This quote has expired. Reply to your quote email for a fresh one.' : r.paid ? 'Already paid. Refresh in a moment.' : 'Checkout is offline. We’ll email you a payment link.';
       } catch (e) { msg.textContent = 'Couldn’t open checkout. Try again in a moment.'; }
       b.disabled = false;
     }));
@@ -119,21 +122,21 @@
 
   function card(x) {
     const step = stepOf(x.stage);
-    const [title, text] = DETAIL[x.stage] || ['', ''];
+    const [title, text] = DETAIL[x.kind === 'request' && x.stage === 'awaiting_device' ? 'sourcing' : x.stage] || ['', ''];
     const owed = Math.max(0, Number(x.price || 0) - Number(x.paid || 0));
     const paidFull = x.price != null && Number(x.price) > 0 && owed === 0;
     const msgs = state.messages.filter((m) => m.specimen_id === x.id);
     const dates = [
-      ['Submitted', x.submitted_on], ['Paid', x.accepted_on], ['Arrived', x.received_on], ['Shipped', x.shipped_on]
+      [x.kind === 'request' ? 'Requested' : 'Submitted', x.submitted_on], ['Quote good until', x.stage === 'quoted' ? x.quote_expires : null], ['Paid', x.accepted_on], ['Arrived', x.received_on], ['Shipped', x.shipped_on]
     ].filter(([, d]) => d);
 
     return `<article class="st-card" data-sid="${x.id}">
       <header class="st-head">
-        <div><span class="label">${x.num ? 'Specimen Nº ' + esc(x.num) : 'Submission'}${x.frame_size ? ' · Size ' + esc(x.frame_size) : ''}</span>
+        <div><span class="label">${x.num ? 'Specimen Nº ' + esc(x.num) : x.kind === 'request' ? 'Request' : 'Submission'}${x.frame_size ? ' · Size ' + esc(x.frame_size) : ''}</span>
           <h2 class="h2 mt-1">${esc(x.device)}<span class="dot">.</span></h2></div>
         <div class="st-pay">${x.stage === 'cancelled' ? (Number(x.refunded) > 0 ? `<span class="label">Refunded · ${money(x.refunded)}</span>` : '<span class="label">Cancelled</span>')
           : paidFull ? `<span class="tag-ok">Paid in full</span>${Number(x.refunded) > 0 ? `<span class="mono-sm">${money(x.refunded)} refunded</span>` : ''}`
-          : owed > 0 ? `<span class="label label--accent">${x.stage === 'submitted' ? 'Due' : 'Balance due'} · ${money(owed)}</span><button class="btn btn--sm" type="button" data-pay="${x.id}">${x.stage === 'submitted' ? 'Pay now' : 'Pay balance'}</button><span class="mono-sm" data-pay-msg></span>` : ''}</div>
+          : owed > 0 ? `<span class="label label--accent">${x.stage === 'quoted' ? 'Quote' : x.stage === 'submitted' ? 'Due' : 'Balance due'} · ${money(owed)}</span><button class="btn btn--sm" type="button" data-pay="${x.id}">${x.stage === 'quoted' ? 'Approve and pay' : x.stage === 'submitted' ? 'Pay now' : 'Pay balance'}</button><span class="mono-sm" data-pay-msg></span>` : ''}</div>
       </header>
 
       <ol class="st-steps" aria-label="Progress: step ${step + 1} of ${STEPS.length}">

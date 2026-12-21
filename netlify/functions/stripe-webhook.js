@@ -118,13 +118,14 @@ async function paid(o) {
     paid: Math.round((Number(x.paid || 0) + o.amount_total / 100) * 100) / 100,
     pay_url: null
   };
-  if (kind === 'commission') {
+  const isReq = kind === 'request';
+  if (kind === 'commission' || isReq) {
     Object.assign(patch, { accepted_on: new Date().toISOString().slice(0, 10), stripe_session: o.id });
     if (discount > 0) {   // a promo code: the agreed price is what they paid, so nothing shows as owed
       patch.price = Math.round(Math.max(0, Number(x.price || 0) - discount) * 100) / 100;
       patch.internal = [x.internal, `Promo code: −${M.money(discount)} at checkout`].filter(Boolean).join('\n');
     }
-    if (x.stage === 'submitted') patch.stage = 'awaiting_device';
+    if (x.stage === 'submitted' || x.stage === 'quoted') patch.stage = 'awaiting_device';   // for a request: sourcing
     const addr = fmtAddr(sd);
     if (addr) patch.ship_to = addr + (phone ? `\n${phone}` : '');
     if (!x.customer_email && o.customer_details && o.customer_details.email) patch.customer_email = o.customer_details.email;
@@ -137,7 +138,37 @@ async function paid(o) {
   const status = { label: 'Open your status page', href: `${M.SITE}/status` };
   const out = {};
 
-  if (kind === 'commission') {
+  if (isReq) {
+    out.client = await M.send({
+      to: y.customer_email,
+      subject: `Paid: we’re getting your ${y.device}`,
+      html: M.layout({
+        preheader: 'Payment received. We’re buying your device now.',
+        eyebrow: 'Payment received', title: 'Your piece is underway',
+        body: M.p(`Hi ${M.esc(first)}, thank you. We’re buying your ${M.esc(y.device)} now. You don’t need to send us anything.`)
+          + M.facts([['Device', y.device], ['Frame', t ? `${y.frame_size} · ${t.frame}` : y.frame_size],
+                     ['Commission', t ? M.money(t.price) : ''], ['The device', Number(y.device_price) ? M.money(y.device_price) : ''], ['Insured shipping', t ? M.money(t.ship) : ''],
+                     ['Promo code', discount > 0 ? `−${M.money(discount)}` : ''], ['Paid', M.money(o.amount_total / 100)]])
+          + M.p('When it reaches the lab we check it in, number it and put it on the bench. We’ll email you when it arrives, and again when your piece ships.')
+          + M.p('Follow every stage on your status page. Sign in with this email.'),
+        cta: status
+      }),
+      text: M.plain(`Hi ${first}, payment received. We’re buying your ${y.device} now; you don’t need to send anything.`, `Status page: ${M.SITE}/status`)
+    }).catch((e) => ({ error: String(e.message || e) }));
+    out.lab = await M.send({
+      to: M.LAB_TO(),
+      subject: `Paid request: buy the ${y.device} · ${y.customer_name || y.customer_email} · ${M.money(o.amount_total / 100)}`,
+      html: M.layout({
+        preheader: `${y.frame_size} · device budget on the quote ${Number(y.device_price) ? M.money(y.device_price) : '$0'}`, eyebrow: 'New paid request', title: y.device,
+        body: M.facts([['Client', y.customer_name], ['Email', y.customer_email], ['Frame', y.frame_size], ['Device on the quote', Number(y.device_price) ? M.money(y.device_price) : ''], ['Paid', M.money(o.amount_total / 100)]])
+          + (y.story ? M.p('<b style="color:#0F1215">Specifics</b>') + M.quote(y.story) : '')
+          + (y.ship_to ? M.p('<b style="color:#0F1215">Ship the finished piece to</b>') + M.quote(y.ship_to) : '')
+          + M.p('Buy the device now, then log what it cost you (Device cost) in its details. Mark it Received when it lands.'),
+        cta: { label: 'Open in the command center', href: `${M.SITE}/lab#pipeline` }
+      }),
+      text: M.plain(`Paid request: buy the ${y.device}`, `${y.customer_name} <${y.customer_email}>`, `${M.SITE}/lab#pipeline`)
+    }).catch((e) => ({ error: String(e.message || e) }));
+  } else if (kind === 'commission') {
     out.client = await M.send({
       to: y.customer_email,
       subject: `Paid: ship your ${y.device} to the lab`,

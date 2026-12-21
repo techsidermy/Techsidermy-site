@@ -27,7 +27,7 @@ const all = ctx.window.SPECIMENS || [];
 {
   const C = ctx.window.COMMISSION || {};
   const tiers = Object.fromEntries(Object.entries(C.tiers || {}).map(([k, t]) => [k, { frame: t.frame, price: t.price, ship: t.ship || 0 }]));
-  write('netlify/lib/pricing.json', JSON.stringify({ tiers, deviceGraceDays: C.deviceGraceDays || 14 }, null, 2) + '\n');
+  write('netlify/lib/pricing.json', JSON.stringify({ tiers, deviceGraceDays: C.deviceGraceDays || 14, turnaround: C.turnaround || '' }, null, 2) + '\n');
 }
 // insured shipping for a shop piece: its own `ship`, else the commission rate for the same frame size, else the largest rate
 function shipFor(s) {
@@ -191,6 +191,10 @@ for (const s of specimens) {
           <p class="notify-ok mono-sm" hidden>You’re on the list. You’ll hear about the next release first.</p></form>`;
   const CART_ICON = '<svg class="ic-cart" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 4h3v12h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><path d="M5 7h15v6H5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/><rect x="6" y="18.5" width="3" height="3" fill="currentColor"/><rect x="15" y="18.5" width="3" height="3" fill="currentColor"/></svg>';
   const lowComm = Math.min(...Object.values(COMM.tiers || { x: { price: 199 } }).map((t) => t.price));
+  // "Request one like it": the device (first name only) and the size, prefilled on request.html
+  const reqKey = Object.entries(COMM.tiers || {}).find(([, t]) => String(s.size || '').startsWith(t.frame));
+  const reqDev = String(s.device || '').split('·')[0].trim();
+  const reqHref = `request.html?device=${encodeURIComponent(reqDev)}${reqKey ? '&size=' + reqKey[0] : ''}#request-form`;
   const buy = s.status === 'available' && s.price
     ? `<div class="pp-buy" id="buy" data-num="${s.num}">
           <div class="pb-top">
@@ -219,12 +223,13 @@ for (const s of specimens) {
           </div>
           <div class="pp-acts" aria-hidden="true"><button class="btn pp-buy-btn" type="button" disabled tabindex="-1">Not for sale yet</button><button class="pp-cart-btn" type="button" disabled tabindex="-1">${CART_ICON}</button></div>
           <div class="pb-notify">${notify(s.num, 'Tell me when it’s released')}</div>
-          <div class="pb-foot"><p class="pp-trust">Or have your own device made into a specimen · <a href="submit.html#intake-start">Commission one from ${price(lowComm)} →</a></p></div>
+          <div class="pb-foot"><p class="pp-trust">Can’t wait? <a href="${reqHref}">Request a ${esc(reqDev)} of your own →</a></p></div>
         </div>`
       : `<div class="pp-buy pp-buy--off" id="buy">
           <span class="status" data-s="${esc(s.status)}">${esc(s.statusLabel)}</span>
           <p class="mono-sm">${s.kind === 'commission' ? 'A private commission, made from a client’s own device. Not for sale, but yours can be next.' : 'Not for sale yet. It’s released into the shop when it leaves the bench.'}</p>
-          <a class="btn" href="submit.html#intake-start">Commission your own · from ${price(lowComm)}</a>
+          <a class="btn" href="${reqHref}">Request one like it</a>
+          <p class="pp-trust">We find a ${esc(reqDev)}, take it apart and frame it for you. Or <a href="submit.html#intake-start">send your own device</a> · from ${price(lowComm)}</p>
           ${notify(s.num, s.kind === 'commission' ? 'Hear about pieces for sale' : 'Tell me when it’s released')}
         </div>`;
   /* buyers read the device first, then the frame: two 2 × 2 grids, the note as a quote, the parts as a slider */
@@ -278,7 +283,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=62">
+<link rel="stylesheet" href="css/site.css?v=63">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -326,7 +331,7 @@ ${img0 ? `<meta property="og:image:alt" content="${esc(img0.alt)}">\n` : ''}<met
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=47"></script>
-<script src="js/site.js?v=49"></script>
+<script src="js/site.js?v=50"></script>
 </body>
 </html>
 `;
@@ -448,6 +453,7 @@ updateLd('submit.html', (g) => {
 ## Shop
 - [Shop the Archive](${BASE}/archive): one-of-one framed specimens; pieces marked for sale can be bought on their page
 - [Commission your own device](${BASE}/submit): send in your phone, Game Boy, iPod or camera; from $${low} plus flat-rate insured return shipping, paid at submission
+- [Request a specimen](${BASE}/request): name any device you don't have; the lab finds one, dissects and frames it. Free to ask; the client approves an itemized quote (commission + the device + shipping) before paying
 
 ## Specimens
 ${specimens.filter((s) => !s.benchOnly).map((s) => `- [Nº ${s.num} · ${s.name}](${BASE}/specimen-${s.num}): ${s.device}${s.issued ? ', ' + s.issued : ''}; ${statusLine(s)}`).join('\n')}
@@ -549,7 +555,7 @@ for (const [key, t] of Object.entries(TOPICS)) {
 <!-- /seo -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/site.css?v=62">
+<link rel="stylesheet" href="css/site.css?v=63">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -580,7 +586,7 @@ for (const [key, t] of Object.entries(TOPICS)) {
 </main>
 <footer data-site-foot></footer>
 <script src="js/data.js?v=47"></script>
-<script src="js/site.js?v=49"></script>
+<script src="js/site.js?v=50"></script>
 </body>
 </html>
 `);
@@ -591,6 +597,7 @@ const urls = [
   ['/', '1.0', lastmod('index.html'), ['assets/img/social-card.jpg']],
   ['/archive', '0.9', lastmod('archive.html', 'js/data.js'), []],
   ['/submit', '0.9', lastmod('submit.html'), ['assets/img/0001-wall.jpg']],
+  ['/request', '0.8', lastmod('request.html'), []],
   ['/practice', '0.6', lastmod('practice.html'), []],
   ['/bench-access', '0.6', lastmod('bench-access.html'), []],
   ['/terms', '0.3', lastmod('terms.html'), []],
