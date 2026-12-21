@@ -59,6 +59,9 @@
   /* ---------- shared header + footer ---------- */
   /* Blog stays out of the live menu until it launches; it still shows on blog pages themselves */
   const BLOG_LIVE = true;
+  /* the T-Lab mark (same as the Instagram avatar): header, footer sign-off */
+  const TLAB = `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="-6 -6 312 346"><path d="M0,56V0H56 M244,0H300V56 M300,244V300H244 M56,300H0V244" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="square"/><path d="M150.26 100.53V236.0H121.50999999999999V100.53H81.25999999999999V75.45999999999998H190.74V100.53Z" fill="currentColor"/><rect x="0" y="326" width="96" height="12" fill="#E4531B"/></svg>`;
+  const TLAB_FULL = `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="-3.5 -3.5 307 341"><path d="M0,56V0H56 M244,0H300V56 M300,244V300H244 M56,300H0V244" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="square"/><path d="M150.26 100.53V236.0H121.50999999999999V100.53H81.25999999999999V75.45999999999998H190.74V100.53Z" fill="currentColor"/><path d="M197.24 234.0V213.06H200.6V231.18H210.14V234.0ZM232.45999999999998 234.0 230.87 228.42H224.20999999999998L222.62 234.0H219.2L225.32 213.06H229.91L236.03 234.0ZM227.66 216.45H227.42L224.84 225.63H230.23999999999998ZM245.69 213.06H252.92Q255.76999999999998 213.06 257.34499999999997 214.53Q258.91999999999996 216.0 258.91999999999996 218.55Q258.91999999999996 220.38 258.02 221.45999999999998Q257.12 222.54 255.58999999999997 222.99V223.14Q257.41999999999996 223.56 258.53 224.745Q259.64 225.93 259.64 228.09Q259.64 229.38 259.22 230.45999999999998Q258.8 231.54 258.02 232.33499999999998Q257.24 233.13 256.145 233.565Q255.04999999999998 234.0 253.73 234.0H245.69ZM252.70999999999998 231.42Q254.39 231.42 255.29 230.73Q256.19 230.04 256.19 228.51V227.43Q256.19 225.9 255.29 225.21Q254.39 224.52 252.70999999999998 224.52H248.98999999999998V231.42ZM252.23 222.06Q253.82 222.06 254.64499999999998 221.445Q255.47 220.83 255.47 219.39V218.31Q255.47 216.87 254.64499999999998 216.255Q253.82 215.64 252.23 215.64H248.98999999999998V222.06Z" fill="currentColor"/><rect x="0" y="326" width="96" height="8" fill="#E4531B"/></svg>`;
   const NAV = [
     ['index.html', 'Index', 'home'],
     ['archive.html', 'Shop', 'archive'],
@@ -73,7 +76,7 @@
     head.className = 'site-head';
     head.innerHTML = `
       <div class="wrap">
-        <a href="index.html" class="wordmark" aria-label="Techsidermy Lab, home"><b>TECHSIDERMY</b><i>LAB</i></a>
+        <a href="index.html" class="wordmark" aria-label="Techsidermy Lab, home"><span class="wm-mark">${TLAB}</span><b>TECHSIDERMY</b><i>LAB</i></a>
         <button class="menu-btn" aria-expanded="false" aria-controls="bus">Menu</button>
         <nav class="bus" id="bus" aria-label="Primary">
           ${NAV.filter(([, , key]) => key !== 'lastseen' || BLOG_LIVE || page === 'lastseen').map(([href, label, key]) => `<a class="pin" href="${href}" ${key === page ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
@@ -99,6 +102,7 @@
         </form>
         <div class="foot-grid">
           <div>
+            <a href="index.html" class="foot-mark" aria-label="Techsidermy Lab, home">${TLAB_FULL}</a>
             <a href="index.html" class="wordmark"><b>TECHSIDERMY</b><i>LAB</i></a>
             <p class="mt-2">Specimens of obsolete technology.<br>Dissected, mounted and framed by hand, start to finish, in an independent Arizona studio.</p>
           </div>
