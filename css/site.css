@@ -2182,3 +2182,9 @@ html.mnav-lock { overflow: hidden; }
 .mnav-open { color: var(--ink) !important; }
 .mnav-open i { animation: none; }
 @media (max-width: 520px) { .mnav-list a { grid-template-columns: 10px 24px 1fr; } .mn-pad { width: 10px; height: 10px; } }
+/* header: Menu button only, everywhere (no inline links); drawer rows: pad + title, no numbers */
+.site-head .bus { display: none !important; }
+.site-head .menu-btn { display: inline-flex; }
+.mnav-list a, .mnav-list a { grid-template-columns: 10px 1fr; column-gap: 20px; }
+.mn-sub { grid-column: 2; }
+@media (max-width: 520px) { .mnav-list a { grid-template-columns: 10px 1fr; column-gap: 16px; } }

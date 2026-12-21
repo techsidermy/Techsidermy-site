@@ -103,7 +103,7 @@
         <ol class="mnav-list">
           ${links.map(([href, label, key], k) => `<li style="--i:${k}"><a href="${href}" ${key === page ? 'aria-current="page"' : ''}>
             <span class="mn-tr" aria-hidden="true"></span><span class="mn-pad" aria-hidden="true"></span>
-            <span class="mn-n">${String(k + 1).padStart(2, '0')}</span><span class="mn-t">${label}</span>
+            <span class="mn-t">${label}</span>
             <span class="mn-sub">${key === page ? 'You are here' : hesc(SUB[key] || '')}</span></a></li>`).join('')}
         </ol>
         <div class="mnav-foot">
