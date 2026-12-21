@@ -2156,3 +2156,29 @@ html.mnav-lock { overflow: hidden; }
   .mnav-foot { grid-template-columns: 36px 1fr; gap: 18px; }
   .mnav-mark { width: 36px; }
 }
+
+/* menu drawer, light (Dec 2026): paper ground, quiet hairline circuitry */
+.mnav { background-color: var(--paper); background-image: linear-gradient(rgba(15,18,21,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(15,18,21,.035) 1px, transparent 1px); background-size: 36px 36px;
+  color: var(--ink); border-left: 1px solid var(--rule); box-shadow: -24px 0 60px -30px rgba(15,18,21,.25); }
+.mnav-scrim { background: rgba(15,18,21,.12); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.mnav-head, .mnav-foot { border-color: var(--rule); }
+.mnav-lab { color: var(--ink-3); }
+.mnav-close { color: var(--ink); border-color: var(--rule); background: var(--panel); }
+.mnav-close:hover { border-color: var(--ink); }
+.mnav-list::before { width: 1px; background: #D3D9DD; }
+.mnav.open .mnav-list::after { animation: none; opacity: 0; }
+.mn-tr { height: 1px; background: #D3D9DD; margin-top: -9px; }
+.mn-pad { width: 10px; height: 10px; border: 1.5px solid #AEB6BD; background: var(--paper); }
+.mnav-list a { color: var(--ink); grid-template-columns: 10px 30px 1fr; }
+.mn-n { color: var(--ink-3); }
+.mn-sub { color: var(--ink-3); }
+.mnav-list a:hover .mn-tr, .mnav-list a:focus-visible .mn-tr { background: #9AA3AB; }
+.mnav-list a:hover .mn-pad, .mnav-list a:focus-visible .mn-pad { background: var(--ink); border-color: var(--ink); }
+.mnav-list a[aria-current="page"] .mn-pad { background: var(--accent); border-color: var(--accent); box-shadow: none; }
+.mnav-list a[aria-current="page"] .mn-tr { background: #B9C1C7; }
+.mnav-mark { color: var(--ink); }
+.mnav-foot p { color: var(--ink-3); }
+.mnav-foot a { color: var(--ink); }
+.mnav-open { color: var(--ink) !important; }
+.mnav-open i { animation: none; }
+@media (max-width: 520px) { .mnav-list a { grid-template-columns: 10px 24px 1fr; } .mn-pad { width: 10px; height: 10px; } }
