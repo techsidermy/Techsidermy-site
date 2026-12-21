@@ -2035,15 +2035,20 @@ img { -webkit-user-drag: none; }
    --box is the fill for containers: grey on paper, white on a band, so a box always reads as a box.
    ========================================================================== */
 :root { --band: #E6EAED; --band-rule: #D2D8DC; --box: #EBEFF1; }
-main > .section:nth-child(even of .section:not([hidden])) {
-  --box: #FFFFFF; --rule: var(--band-rule);
-  background-color: var(--band);
-  background-image: linear-gradient(rgba(15,18,21,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(15,18,21,.04) 1px, transparent 1px);
-  background-size: 54px 54px; background-position: -1px -1px;
+main > .section:nth-child(even of .section:not([hidden])) { --box: #FFFFFF; --rule: var(--band-rule); isolation: isolate; }
+/* the band: fades in from the paper and back out, so sections blend instead of meeting at a line */
+main > .section:nth-child(even of .section:not([hidden]))::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(rgba(15,18,21,.04) 1px, transparent 1px) -1px -1px / 54px 54px,
+    linear-gradient(90deg, rgba(15,18,21,.04) 1px, transparent 1px) -1px -1px / 54px 54px,
+    var(--band);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade, 140px), #000 calc(100% - var(--fade, 140px)), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade, 140px), #000 calc(100% - var(--fade, 140px)), transparent 100%);
 }
-main > .section:nth-child(even of .section:not([hidden])),
-main > .section:nth-child(even of .section:not([hidden])) + .section { border-top-color: transparent; }
-.site-foot { background: var(--band); border-top: 1px solid var(--band-rule); --rule: var(--band-rule); --box: #FFFFFF; }
+@media (max-width: 760px) { main > .section:nth-child(even of .section:not([hidden])) { --fade: 90px; } }
+.section + .section { border-top-color: transparent; }
+.site-foot { background: linear-gradient(to bottom, var(--paper) 0, var(--band) 120px); border-top: 0; --rule: var(--band-rule); --box: #FFFFFF; }
 /* containers */
 .price-strip, .record, .st-login, .faq details, .lsi-card, .pay-panel { background: var(--box); }
 .record { border-color: var(--ink); }
