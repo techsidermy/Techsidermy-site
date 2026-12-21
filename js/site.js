@@ -76,7 +76,7 @@
     head.className = 'site-head';
     head.innerHTML = `
       <div class="wrap">
-        <a href="index.html" class="wordmark" aria-label="Techsidermy Lab, home"><span class="wm-mark">${TLAB}</span><b>TECHSIDERMY</b><i>LAB</i></a>
+        <a href="index.html" class="wordmark" aria-label="Techsidermy Lab, home"><span class="wm-mark">${TLAB}</span><span class="wm-text"><b>TECHSIDERMY</b><i>LAB</i></span></a>
         <button class="menu-btn" aria-expanded="false" aria-controls="bus">Menu</button>
         <nav class="bus" id="bus" aria-label="Primary">
           ${NAV.filter(([, , key]) => key !== 'lastseen' || BLOG_LIVE || page === 'lastseen').map(([href, label, key]) => `<a class="pin" href="${href}" ${key === page ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
@@ -646,7 +646,7 @@
     document.body.insertAdjacentHTML('beforeend', `
       <div class="scrim" id="co-scrim"></div>
       <aside class="co" id="co" role="dialog" aria-modal="true" aria-labelledby="co-title" aria-hidden="true">
-        <div class="co-head"><span class="label label--accent" id="co-title">Checkout</span><button class="close" type="button" id="co-close">Close</button></div>
+        <div class="co-head"><span class="mk-row"><span class="mk" style="--mk:22px">${TLAB_FULL}</span><span class="label label--accent" id="co-title">Checkout</span></span><button class="close" type="button" id="co-close">Close</button></div>
         <div class="co-body" id="co-body"></div>
       </aside>`);
     $('#co-close').addEventListener('click', coClose);

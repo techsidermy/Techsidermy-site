@@ -62,7 +62,10 @@ function layout({ preheader = '', eyebrow, title, body, cta, image, unsub, addre
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F5F6"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-  <tr><td style="padding:0 0 18px;font:600 15px/1 'IBM Plex Sans Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.32em;color:#0F1215">TECHSIDERMY<span style="font-size:9px;letter-spacing:.2em;margin-left:4px">LAB</span></td></tr>
+  <tr><td style="padding:0 0 20px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+    <td valign="middle" style="padding:0 18px 0 0"><img src="${SITE}/assets/img/email/tlab-mark.png" width="28" height="31" alt="" style="display:block;width:28px;height:31px"></td>
+    <td valign="middle" style="font:600 15px/1 'IBM Plex Sans Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.32em;color:#0F1215">TECHSIDERMY<span style="font-size:9px;letter-spacing:.2em;margin-left:4px">LAB</span></td>
+  </tr></table></td></tr>
   <tr><td style="background:#ffffff;border:1px solid #DCE1E4;padding:32px 30px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       ${image ? `<tr><td style="padding:0 0 22px"><a href="${esc((cta && cta.href) || SITE)}"><img src="${esc(image)}" width="498" alt="" style="display:block;width:100%;max-width:498px;height:auto;border:1px solid #DCE1E4;background:#F3F5F6"></a></td></tr>` : ''}

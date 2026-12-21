@@ -33,6 +33,12 @@ All specimen/store content comes from `js/data.js`.
 - Labels are small mono caps with wide tracking (`.label`).
 - Popups slide in from the right and are linked to their trigger by an animated connector trace (`wire()`).
 - Never use third-party brand logos or character art (Nintendo, Pokémon, Apple) in site graphics.
+- The T-Lab mark (= the Instagram avatar: thin corner brackets, condensed T, small LAB, orange underline below the box).
+  Files: assets/tlab-mark.svg (ink) · tlab-mark-white.svg · tlab-glyph.svg (no LAB, heavier strokes, for ≤ 32 px) · favicon.svg /
+  favicon-48/192 · apple-touch-icon · assets/app/lab-* · assets/img/email/tlab-mark.png (emails). Inline in js/site.js as TLAB
+  (header) and TLAB_FULL (footer, checkout). Clear space: the gap to any neighbouring text is at least 0.7 × the mark's width
+  (min 16 px); text beside it is centred on the bracket box (.mk-row / .wordmark). Used in: header, footer sign-off, checkout
+  drawer head, submit/commission/status form rails, success panels, 404, email header. Nothing may touch or overlap it.
 
 ## Pages
 index (home) · archive (store) · submit (commission intake; #paths = the two ways in) · request (Request a specimen) · practice (story/exhibition) · terms · privacy
