@@ -1788,7 +1788,7 @@ a.fs-card:hover .fs-card-go { color: var(--ink); }
 /* ---------- STEADY: no accidental zoom; sliding rows lock the page while dragged (js/steady.js) ---------- */
 html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 a, button, input, select, textarea, label, summary { touch-action: manipulation; }
-.home-rail, .circuit, .fs-rail, .arc-rail, .parts-rail, .study-parts, .study-devs, .lsi-cats, .kb { touch-action: pan-x; overscroll-behavior-x: contain; }
+.home-rail, .fs-rail, .arc-rail, .parts-rail, .study-parts, .study-devs, .lsi-cats, .kb { touch-action: pan-x; overscroll-behavior-x: contain; }
 .home-rail a, .fs-rail a, .arc-rail a, .kb a, .home-rail button, .fs-rail button, .arc-rail button { touch-action: pan-x; }
 .co, .cart, .cp, .nr-panel { overscroll-behavior: contain; }
 @media (hover: hover) and (pointer: fine) {
@@ -2194,22 +2194,24 @@ html.mnav-lock { overflow: hidden; }
 .site-head:not(.is-compact) .hd-mark { left: 50%; transform: translate(-50%, -50%) scale(.8); opacity: 0; pointer-events: none; }
 .site-head:not(.is-compact) .hd-word, .hd-word { margin-left: 0; }
 
-/* ---------- home circuit index: a left-to-right swipe row on phones/tablets ---------- */
+/* ---------- home circuit index: three across, no sliding, on phones/tablets ---------- */
 @media (max-width: 900px) {
-  .circuit { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-    margin: 0 calc(var(--gut) * -1); padding: 48px var(--gut) 10px; scroll-padding-left: var(--gut); }
-  .circuit::-webkit-scrollbar { display: none; }
-  .circuit .rail { display: none; }
-  .module { flex: 0 0 min(76%, 340px); scroll-snap-align: start; min-height: 210px; padding: 26px 22px 22px; }
+  .circuit { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; padding: 40px 0 0; overflow: visible; }
+  .circuit .rail { display: block; left: calc(var(--gut) * -1); right: calc(var(--gut) * -1); top: 0; bottom: auto; width: auto; height: 1px; }
+  .circuit .rail::after { top: 0; left: -80px; width: 80px; height: 1px; animation-name: run-x; }
+  .module { min-height: 0; padding: 22px 12px 14px; gap: 8px; }
   .module:hover { transform: none; }
-  .module::before { content: ""; position: absolute; top: -48px; left: -17px; right: -1px; height: 1px; background: var(--trace); }
-  .module:first-of-type::before { left: calc(var(--gut) * -1 - 1px); }
-  .module:last-of-type::before { right: calc(var(--gut) * -1 - 1px); }
-  .module .drop { left: 30px; top: -48px; width: 1px; height: 48px; }
-  .module .drop::after { left: 0; top: -24px; width: 1px; height: 24px; animation-name: run-y; }
-  .module .pad { left: 25px; top: -6px; }
-  .module .mod-num { font-size: 40px; top: 20px; right: 18px; }
+  .module .drop, .module + .module .drop { left: 50%; top: -40px; width: 1px; height: 40px; }
+  .module .drop::after { left: 0; top: -20px; width: 1px; height: 20px; animation-name: run-y; }
+  .module .pad { left: calc(50% - 5px); top: -6px; }
+  .module .mod-num { position: static; order: -1; font: 500 10px/1 var(--f-mono); letter-spacing: .2em; color: var(--ink-3, #8A949B); -webkit-text-stroke: 0; }
+  .module .label { font-size: 8.5px; letter-spacing: .16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .module .h3 { font-size: clamp(13px, 3.7vw, 20px); line-height: 1.12; letter-spacing: .01em; }
+  .module p.mono-sm { display: none; }
+  .module .go { margin-top: 6px; padding-top: 4px; font-size: 9px; letter-spacing: .16em; white-space: nowrap; gap: 6px; }
+  .module .go::after { width: 14px; flex: none; }
 }
+@media (min-width: 600px) and (max-width: 900px) { .module { padding: 34px 18px 18px; } .module p.mono-sm { display: block; font-size: 12px; } .module .label { font-size: 10px; } }
 
 /* ---------- practice · one bench: facts as a spec sheet on phones ---------- */
 @media (max-width: 640px) {
