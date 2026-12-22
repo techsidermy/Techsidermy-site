@@ -1788,7 +1788,7 @@ a.fs-card:hover .fs-card-go { color: var(--ink); }
 /* ---------- STEADY: no accidental zoom; sliding rows lock the page while dragged (js/steady.js) ---------- */
 html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 a, button, input, select, textarea, label, summary { touch-action: manipulation; }
-.home-rail, .fs-rail, .arc-rail, .parts-rail, .study-parts, .study-devs, .lsi-cats, .kb { touch-action: pan-x; overscroll-behavior-x: contain; }
+.home-rail, .circuit, .fs-rail, .arc-rail, .parts-rail, .study-parts, .study-devs, .lsi-cats, .kb { touch-action: pan-x; overscroll-behavior-x: contain; }
 .home-rail a, .fs-rail a, .arc-rail a, .kb a, .home-rail button, .fs-rail button, .arc-rail button { touch-action: pan-x; }
 .co, .cart, .cp, .nr-panel { overscroll-behavior: contain; }
 @media (hover: hover) and (pointer: fine) {
@@ -2188,3 +2188,34 @@ html.mnav-lock { overflow: hidden; }
 .mnav-list a, .mnav-list a { grid-template-columns: 10px 1fr; column-gap: 20px; }
 .mn-sub { grid-column: 2; }
 @media (max-width: 520px) { .mnav-list a { grid-template-columns: 10px 1fr; column-gap: 16px; } }
+
+/* ---------- home landing: wordmark alone; the T-Lab mark fades in at centre once you scroll ---------- */
+.hd-mark { transition: left .6s cubic-bezier(.2,.8,.2,1), transform .6s cubic-bezier(.2,.8,.2,1), width .6s var(--ease), height .6s var(--ease), opacity .45s var(--ease); }
+.site-head:not(.is-compact) .hd-mark { left: 50%; transform: translate(-50%, -50%) scale(.8); opacity: 0; pointer-events: none; }
+.site-head:not(.is-compact) .hd-word, .hd-word { margin-left: 0; }
+
+/* ---------- home circuit index: a left-to-right swipe row on phones/tablets ---------- */
+@media (max-width: 900px) {
+  .circuit { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin: 0 calc(var(--gut) * -1); padding: 48px var(--gut) 10px; scroll-padding-left: var(--gut); }
+  .circuit::-webkit-scrollbar { display: none; }
+  .circuit .rail { display: none; }
+  .module { flex: 0 0 min(76%, 340px); scroll-snap-align: start; min-height: 210px; padding: 26px 22px 22px; }
+  .module:hover { transform: none; }
+  .module::before { content: ""; position: absolute; top: -48px; left: -17px; right: -1px; height: 1px; background: var(--trace); }
+  .module:first-of-type::before { left: calc(var(--gut) * -1 - 1px); }
+  .module:last-of-type::before { right: calc(var(--gut) * -1 - 1px); }
+  .module .drop { left: 30px; top: -48px; width: 1px; height: 48px; }
+  .module .drop::after { left: 0; top: -24px; width: 1px; height: 24px; animation-name: run-y; }
+  .module .pad { left: 25px; top: -6px; }
+  .module .mod-num { font-size: 40px; top: 20px; right: 18px; }
+}
+
+/* ---------- practice · one bench: facts as a spec sheet on phones ---------- */
+@media (max-width: 640px) {
+  .studio-facts { grid-template-columns: 1fr; row-gap: 0; border-top: 0; margin-top: 22px; background: var(--box); border: 1px solid var(--rule); padding: 4px 18px; }
+  .studio-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0 16px 22px; border-top: 1px solid var(--rule); }
+  .studio-facts > div:first-child { border-top: 0; }
+  .studio-facts > div::before { top: 50%; left: 0; transform: translateY(-50%); }
+  .studio-facts dd { font-size: 20px; text-align: right; }
+}

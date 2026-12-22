@@ -17,10 +17,10 @@ Static HTML/CSS/JS. No framework. The only build step is `node tools/build.mjs` 
 Netlify on deploy: it writes `specimen-<num>.html` pages, the Archive catalogue index and `sitemap.xml`
 from `js/data.js`. Those files are generated; edit `js/data.js` or the template in `tools/build.mjs`.
 Shared header and footer are injected by `js/site.js` (`data-site-head`, `data-site-foot`). Header: full only on the home page at
-the top (mark + TECHSIDERMY left, Menu right; no inline links anywhere); compact on every other page and once you scroll past 40 px (.is-compact:
+the top (TECHSIDERMY wordmark alone left, Menu right; the mark fades in at centre on scroll; no inline links anywhere); compact on every other page and once you scroll past 40 px (.is-compact:
 the mark slides to dead centre, page name left, cart + Menu right). Menu = light paper drawer that hugs the right edge (#mnav: links hang
 off a quiet hairline circuit bus; rows = connector + pad + title, no numbers; current page = lit pad + 'You are here'; Esc / scrim close).
-Every page loads `js/steady.js` and uses a no-zoom viewport (maximum-scale=1, user-scalable=no): pinch, double-tap and ctrl/cmd zoom are blocked; sliding rows (.home-rail, .fs-rail, .arc-rail, …) use touch-action: pan-x so dragging them never moves the page, and can be mouse-dragged on desktop. New horizontal scrollers should join that list (site.css STEADY block + RAILS in steady.js).
+Every page loads `js/steady.js` and uses a no-zoom viewport (maximum-scale=1, user-scalable=no): pinch, double-tap and ctrl/cmd zoom are blocked; sliding rows (.home-rail, .fs-rail, .arc-rail, …) use touch-action: pan-x so dragging them never moves the page, and can be mouse-dragged on desktop. The home circuit index (.circuit) is a swipe row under 900 px. New horizontal scrollers should join that list (site.css STEADY block + RAILS in steady.js).
 All specimen/store content comes from `js/data.js`.
 
 ## Design rules (keep consistent)

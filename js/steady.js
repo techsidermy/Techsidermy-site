@@ -24,7 +24,7 @@
   addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '_', '0'].includes(e.key)) e.preventDefault(); });
 
   /* desktop: drag a sliding row with the mouse; the page itself stays put */
-  const RAILS = '.home-rail, .fs-rail, .arc-rail, .parts-rail, .study-parts, .study-devs, .lsi-cats';
+  const RAILS = '.home-rail, .circuit, .fs-rail, .arc-rail, .parts-rail, .study-parts, .study-devs, .lsi-cats';
   let drag = null;
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
