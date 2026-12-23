@@ -2144,7 +2144,7 @@
     drawer(id ? x.item : 'Add item', INV_FIELDS, x, 'inventory', id);
   }
   const PART_FIELDS = [
-    ['section', 'Section', 'select', { options: [['Teardown', 'Teardown'], ['Plate', 'Plate'], ['Mounting', 'Mounting'], ['Frame', 'Frame'], ['Finishing', 'Finishing'], ['Packaging', 'Packaging']] }],
+    ['section', 'Section', 'select', { options: [['Teardown', 'Teardown'], ['Plate', 'Plate'], ['Mounting', 'Mounting'], ['Frame', 'Frame'], ['Finishing', 'Finishing'], ['Packaging', 'Packaging'], ['Lab', 'Lab setup']] }],
     ['item', 'Item', 'text', { required: true }], ['pick', 'Pick / notes', 'textarea'],
     ['price', 'Price', 'number'], ['url', 'Link', 'url'],
     ['per_piece', 'Repeats with every piece', 'checkbox'], ['bought', 'Bought', 'checkbox'], ['sort', 'Sort order', 'number']
