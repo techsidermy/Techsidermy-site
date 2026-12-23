@@ -4,6 +4,9 @@
      SUPABASE_SERVICE_ROLE_KEY  Supabase service role key (server only, never in the browser)
      LAB_NOTIFY_TO              where lab alerts go (default techsidermy@gmail.com)
      LAB_SHIP_TO                optional: where clients mail their device (shown in the Accepted email)
+     NTFY_TOPIC                 optional: phone push via ntfy. Every lab alert email and every lab_inbox line also pings
+                                this topic (keep the name long and random: ntfy.sh topics are public to anyone who guesses them)
+     NTFY_SERVER / NTFY_TOKEN   optional: self-hosted server (default https://ntfy.sh) / access token for a protected topic
    Without RESEND_API_KEY nothing is sent and the functions report "skipped". */
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://hmjdrurqvqegdcocvdhn.supabase.co';
@@ -16,6 +19,27 @@ const LAB_TO = () => process.env.LAB_NOTIFY_TO || 'techsidermy@gmail.com';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => (n == null || n === '' ? '' : '$' + Number(n).toFixed(Number(n) % 1 ? 2 : 0));
 
+/* --- phone push (ntfy). Never throws, never holds a function up for more than ~4 s. --- */
+const labNo = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+async function ping({ title, message, priority = 3, tags = [], click = `${SITE}/lab` }) {
+  const topic = process.env.NTFY_TOPIC;
+  if (!topic) return { skipped: 'NTFY_TOPIC not set' };
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(process.env.NTFY_SERVER || 'https://ntfy.sh', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', ...(process.env.NTFY_TOKEN ? { Authorization: `Bearer ${process.env.NTFY_TOKEN}` } : {}) },
+      body: JSON.stringify({ topic, title: labNo(title).slice(0, 120), message: labNo(message).slice(0, 400) || ' ', priority, tags, click })
+    });
+    clearTimeout(t);
+    return { sent: r.ok };
+  } catch (e) { return { error: String(e.message || e) }; }
+}
+// Money first: paid orders, sales and sign-offs ring loud; everything else is a normal buzz.
+const URGENT = /\b(paid|sold|sale|order|refund|dispute|failed|declined|expired)\b/i;
+const tagsFor = (s) => /paid|sold|sale|order/i.test(s) ? ['moneybag'] : /commission/i.test(s) ? ['package'] : /message|reply|note/i.test(s) ? ['speech_balloon'] : /email/i.test(s) ? ['email'] : ['bell'];
+const textOf = (html, text) => text || String(html || '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ');
+
 async function send({ to, subject, html, text, headers }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { skipped: 'RESEND_API_KEY not set' };
@@ -26,6 +50,7 @@ async function send({ to, subject, html, text, headers }) {
   });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Resend ${r.status}: ${body.message || JSON.stringify(body)}`);
+  if ([].concat(to).includes(LAB_TO())) await ping({ title: subject, message: textOf(html, text).replace(/^\s*(hi|hello)[^,]*,/i, ''), priority: URGENT.test(subject) ? 4 : 3, tags: tagsFor(subject) });
   return body;
 }
 
@@ -33,11 +58,26 @@ async function send({ to, subject, html, text, headers }) {
 function svc(path, opts = {}) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY not set');
+  // lab_inbox inserts come back with the rows actually written (duplicates ignored by ref return nothing), so each new line pings once.
+  const inbox = /^lab_inbox\b/.test(path) && opts.method === 'POST';
+  if (inbox) opts = { ...opts, headers: { ...(opts.headers || {}), Prefer: String((opts.headers || {}).Prefer || '').replace(/return=minimal/, '').replace(/^,|,$/g, '').concat(',return=representation').replace(/^,/, '') } };
   return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     ...opts,
     // New sb_secret_ keys go in apikey only (not JWTs); legacy service_role JWTs also need Bearer.
     headers: { apikey: key, ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }), 'Content-Type': 'application/json', Prefer: 'return=representation', ...(opts.headers || {}) }
-  }).then(async (r) => { const j = await r.json().catch(() => null); if (!r.ok) throw new Error(`Supabase ${r.status}: ${JSON.stringify(j)}`); return j; });
+  }).then(async (r) => {
+    const j = await r.json().catch(() => null); if (!r.ok) throw new Error(`Supabase ${r.status}: ${JSON.stringify(j)}`);
+    // A new lab_inbox line (emails, forms, sign-ups, suggestions) also buzzes the phone. Lines tied to a specimen
+    // skip this: those flows already send the lab an alert email, which pings once.
+    if (inbox && Array.isArray(j)) {
+      for (const x of j.filter((x) => x && !x.specimen_id)) {
+        const signup = /^sub:|bench access|sign-?up|new reader/i.test(`${x.ref} ${x.subject}`);
+        await ping({ title: x.subject || (x.kind === 'email' ? 'New email' : 'Lab inbox'), message: [x.sender, x.preview].filter(Boolean).join(' · '),
+          priority: signup ? 2 : 3, tags: [x.kind === 'email' ? 'email' : signup ? 'wave' : 'inbox_tray'] });
+      }
+    }
+    return j;
+  });
 }
 /* who is calling, from their Supabase session token */
 async function whoIs(event) {
@@ -108,4 +148,4 @@ const withKey = (url, no) => { try { const u = new URL(url); if (no) u.searchPar
 async function mailAddress() {
   try { const [r] = await svc('lab_settings?id=eq.1&select=mail_address'); return (r && r.mail_address) || process.env.MAIL_ADDRESS || ''; } catch (e) { return process.env.MAIL_ADDRESS || ''; }
 }
-module.exports = { benchKey, benchCheck, withKey, sign, track, joinUrl, mailAddress, unsubToken, unsubUrl, SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };
+module.exports = { ping, benchKey, benchCheck, withKey, sign, track, joinUrl, mailAddress, unsubToken, unsubUrl, SITE, LAB_TO, esc, money, send, svc, whoIs, isLabAdmin, layout, p, facts, quote, plain, json };
