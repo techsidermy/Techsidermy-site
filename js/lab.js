@@ -1982,7 +1982,7 @@
     btn.disabled = true; btn.textContent = 'Applying…';
     const used = new Set();
     for (const r of REFINED_PARTS) {
-      const hit = state.parts.find((p) => !used.has(p.id) && (norm(p.item) === norm(r.item) || (r.from && norm(p.item) === norm(r.from))));
+      const hit = state.parts.find((p) => !used.has(p.id) && !p.bought && (norm(p.item) === norm(r.item) || (r.from && norm(p.item) === norm(r.from))));
       const row = { section: r.section, item: r.item, pick: r.pick, price: r.price, url: r.url, sort: r.sort, per_piece: !!r.per_piece };
       const q = hit ? db.from('parts').update(row).eq('id', hit.id).select().single() : db.from('parts').insert(row).select().single();
       const { data, error } = await q;
@@ -2003,7 +2003,7 @@
     const P = state.parts, sections = [...new Set(P.map((x) => x.section))];
     const left = P.filter((x) => !x.bought).reduce((a, x) => a + Number(x.price || 0), 0);
     $('#view').innerHTML = `
-      ${head(`${P.filter((x) => x.bought).length} of ${P.length} bought · ${money(left, true)} to go`, 'Parts list', (refinedPending() ? '<button class="lab-link" type="button" id="apply-refined">Apply essentials list</button> ' : '') + '<button class="lab-link" type="button" id="new-part">+ Add part</button>')}
+      ${head(`${P.filter((x) => x.bought).length} of ${P.length} bought · ${money(left, true)} to go`, 'Parts list', '<button class="lab-link" type="button" id="new-part">+ Add part</button>')}
       ${sections.map((sec) => `<section class="due-group"><h2 class="label">${esc(sec)}</h2><ul class="parts">
         ${P.filter((x) => x.section === sec).map((x) => `<li class="${x.bought ? 'done' : ''}">
           <input type="checkbox" id="pt-${x.id}" data-bought="${x.id}" ${x.bought ? 'checked' : ''}>
