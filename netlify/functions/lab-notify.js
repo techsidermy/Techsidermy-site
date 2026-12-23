@@ -26,7 +26,7 @@ exports.handler = async (event) => {
     if (!m) return M.json(404, { error: 'no such message' });
     mail = {
       subject: `New message from the lab${numLine ? ' · ' + numLine : ''}`,
-      html: M.layout({ preheader: m.body.slice(0, 90), eyebrow: `${numLine || 'Your submission'} · ${x.device}`, title: 'A note from the bench',
+      html: M.layout({ preheader: m.body.slice(0, 90), eyebrow: `${numLine || (x.kind === 'request' ? 'Your commission' : 'Your submission')} · ${x.device}`, title: 'A note from the bench',
         body: M.p(`Hi ${M.esc(first)},`) + M.quote(m.body) + M.p('Reply on your status page so it stays with your specimen, or just reply to this email.'), cta: status }),
       text: M.plain(`Hi ${first},`, m.body, `Reply on your status page: ${M.SITE}/status`)
     };
